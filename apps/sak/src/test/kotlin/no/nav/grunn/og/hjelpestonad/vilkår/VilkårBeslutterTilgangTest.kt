@@ -34,7 +34,7 @@ import org.springframework.test.web.servlet.post
 import java.util.UUID
 
 /**
- * Beslutter leser vilkårene i totrinnskontrollen, men kan ikke lagre eller slette dem.
+ * Beslutter leser vilkårene i totrinnskontrollen, men kan ikke lagre eller slette dem. Lesetilgang leser det samme.
  * Kjører med ekte method security og sikkerhetsfilter. Hver 403 på lagring og sletting har en kontroll
  * der saksbehandler med samme csrf og body kommer forbi rollesjekken, slik at 403 bare kan komme fra rollen.
  */
@@ -100,6 +100,15 @@ class VilkårBeslutterTilgangTest {
 
     @ParameterizedTest
     @EnumSource(VilkårEndepunkt::class)
+    @WithMockUser(roles = ["LESETILGANG"])
+    fun `lesetilgang med tilgang får hente vilkåret`(vilkårEndepunkt: VilkårEndepunkt) {
+        mockMvc.get(url(vilkårEndepunkt)).andExpect { status { isOk() } }
+
+        verify(exactly = 1) { tilgangService.validerTilgangTilBehandling(behandlingId) }
+    }
+
+    @ParameterizedTest
+    @EnumSource(VilkårEndepunkt::class)
     @WithMockUser(roles = ["BESLUTTER"])
     fun `personavslag gir 403 for beslutter og henter ikke vilkåret`(vilkårEndepunkt: VilkårEndepunkt) {
         every { tilgangService.validerTilgangTilBehandling(behandlingId) } throws avslag
@@ -111,8 +120,8 @@ class VilkårBeslutterTilgangTest {
 
     @ParameterizedTest
     @EnumSource(VilkårEndepunkt::class)
-    @WithMockUser(roles = ["LESETILGANG"])
-    fun `uten saksbehandler- eller beslutterrollen får ikke hente vilkåret`(vilkårEndepunkt: VilkårEndepunkt) {
+    @WithMockUser
+    fun `bruker uten rolle får ikke hente vilkåret`(vilkårEndepunkt: VilkårEndepunkt) {
         mockMvc.get(url(vilkårEndepunkt)).andExpect { status { isForbidden() } }
 
         verify(exactly = 0) { tilgangService.validerTilgangTilBehandling(any()) }
@@ -121,8 +130,8 @@ class VilkårBeslutterTilgangTest {
 
     @ParameterizedTest
     @EnumSource(VilkårEndepunkt::class)
-    @WithMockUser(roles = ["BESLUTTER"])
-    fun `beslutter får ikke lagre vilkåret`(vilkårEndepunkt: VilkårEndepunkt) {
+    @WithMockUser(roles = ["BESLUTTER", "LESETILGANG"])
+    fun `beslutter og lesetilgang får ikke lagre vilkåret`(vilkårEndepunkt: VilkårEndepunkt) {
         lagre(vilkårEndepunkt).andExpect { status { isForbidden() } }
 
         verify(exactly = 0) { tilgangService.validerTilgangTilBehandling(any()) }
@@ -131,8 +140,8 @@ class VilkårBeslutterTilgangTest {
 
     @ParameterizedTest
     @EnumSource(VilkårEndepunkt::class)
-    @WithMockUser(roles = ["BESLUTTER"])
-    fun `beslutter får ikke slette vilkåret`(vilkårEndepunkt: VilkårEndepunkt) {
+    @WithMockUser(roles = ["BESLUTTER", "LESETILGANG"])
+    fun `beslutter og lesetilgang får ikke slette vilkåret`(vilkårEndepunkt: VilkårEndepunkt) {
         slett(vilkårEndepunkt).andExpect { status { isForbidden() } }
 
         verify(exactly = 0) { tilgangService.validerTilgangTilBehandling(any()) }

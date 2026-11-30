@@ -88,8 +88,8 @@ class TrygdetidControllerTest {
     }
 
     @Test
-    @WithMockUser(roles = ["LESETILGANG"])
-    fun `uten saksbehandler- eller beslutterrollen får ikke hente trygdetid`() {
+    @WithMockUser
+    fun `bruker uten rolle får ikke hente trygdetid`() {
         mockMvc.get(url).andExpect { status { isForbidden() } }
 
         verify(exactly = 0) { tilgangService.validerTilgangTilBehandling(any()) }
@@ -99,6 +99,16 @@ class TrygdetidControllerTest {
     @Test
     @WithMockUser(roles = ["BESLUTTER"])
     fun `beslutter med tilgang får hente trygdetid`() {
+        every { trygdetidService.hentPerioder(behandlingId) } returns emptyList()
+
+        mockMvc.get(url).andExpect { status { isOk() } }
+
+        verify(exactly = 1) { tilgangService.validerTilgangTilBehandling(behandlingId) }
+    }
+
+    @Test
+    @WithMockUser(roles = ["LESETILGANG"])
+    fun `lesetilgang med tilgang får hente trygdetid`() {
         every { trygdetidService.hentPerioder(behandlingId) } returns emptyList()
 
         mockMvc.get(url).andExpect { status { isOk() } }

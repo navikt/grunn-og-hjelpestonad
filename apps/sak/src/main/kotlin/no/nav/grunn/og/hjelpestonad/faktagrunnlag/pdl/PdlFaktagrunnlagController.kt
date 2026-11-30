@@ -19,7 +19,7 @@ class PdlFaktagrunnlagController(
     private val tilgangService: TilgangService,
 ) {
     @GetMapping("/medlemskap")
-    @PreAuthorize("hasRole('SAKSBEHANDLER') or hasRole('BESLUTTER')")
+    @PreAuthorize("hasRole('SAKSBEHANDLER') or hasRole('BESLUTTER') or hasRole('LESETILGANG')")
     fun hentMedlemskapFaktagrunnlag(
         @PathVariable behandlingId: UUID,
     ): ResponseEntity<MedlemskapFaktagrunnlagResponse> {
@@ -28,7 +28,7 @@ class PdlFaktagrunnlagController(
     }
 
     @GetMapping("/falsk-identitet")
-    @PreAuthorize("hasRole('SAKSBEHANDLER') or hasRole('BESLUTTER')")
+    @PreAuthorize("hasRole('SAKSBEHANDLER') or hasRole('BESLUTTER') or hasRole('LESETILGANG')")
     fun hentFalskIdentitet(
         @PathVariable behandlingId: UUID,
     ): ResponseEntity<FalskIdentitetResponse> {

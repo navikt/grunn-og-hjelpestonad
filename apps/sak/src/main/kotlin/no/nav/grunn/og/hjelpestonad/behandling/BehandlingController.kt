@@ -56,7 +56,7 @@ class BehandlingController(
     }
 
     @GetMapping("/fagsak/{fagsakId}")
-    @PreAuthorize("hasRole('SAKSBEHANDLER') or hasRole('BESLUTTER')")
+    @PreAuthorize("hasRole('SAKSBEHANDLER') or hasRole('BESLUTTER') or hasRole('LESETILGANG')")
     fun hentBehandlinger(
         @PathVariable fagsakId: UUID,
     ): ResponseEntity<List<BehandlingResponse>> {
@@ -72,7 +72,7 @@ class BehandlingController(
     }
 
     @GetMapping("/{behandlingId}")
-    @PreAuthorize("hasRole('SAKSBEHANDLER') or hasRole('BESLUTTER')")
+    @PreAuthorize("hasRole('SAKSBEHANDLER') or hasRole('BESLUTTER') or hasRole('LESETILGANG')")
     fun hentBehandling(
         @PathVariable behandlingId: UUID,
     ): ResponseEntity<BehandlingResponse> {

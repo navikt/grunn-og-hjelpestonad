@@ -25,7 +25,7 @@ import org.springframework.test.web.servlet.get
 import java.util.UUID
 
 /**
- * Beslutter henter behandlingen og behandlingene i fagsaken for å vise totrinnskontrollen.
+ * Beslutter henter behandlingen og behandlingene i fagsaken for å vise totrinnskontrollen. Lesetilgang henter det samme.
  * Kjører med ekte method security og sikkerhetsfilter.
  */
 @WebMvcTest(controllers = [BehandlingController::class])
@@ -97,6 +97,16 @@ class BehandlingBeslutterTilgangTest {
     }
 
     @Test
+    @WithMockUser(roles = ["LESETILGANG"])
+    fun `lesetilgang med tilgang får hente behandlingen og behandlingene i fagsaken`() {
+        mockMvc.get(behandlingUrl).andExpect { status { isOk() } }
+        mockMvc.get(behandlingerIFagsakUrl).andExpect { status { isOk() } }
+
+        verify(exactly = 1) { tilgangService.validerTilgangTilBehandling(behandling.id) }
+        verify(exactly = 1) { tilgangService.validerTilgangTilFagsak(fagsakId) }
+    }
+
+    @Test
     @WithMockUser(roles = ["BESLUTTER"])
     fun `personavslag gir 403 for beslutter og henter ikke behandlingen`() {
         every { tilgangService.validerTilgangTilBehandling(behandling.id) } throws avslag
@@ -117,8 +127,8 @@ class BehandlingBeslutterTilgangTest {
     }
 
     @Test
-    @WithMockUser(roles = ["LESETILGANG"])
-    fun `uten saksbehandler- eller beslutterrollen får ikke hente behandlinger`() {
+    @WithMockUser
+    fun `bruker uten rolle får ikke hente behandlinger`() {
         mockMvc.get(behandlingUrl).andExpect { status { isForbidden() } }
         mockMvc.get(behandlingerIFagsakUrl).andExpect { status { isForbidden() } }
 

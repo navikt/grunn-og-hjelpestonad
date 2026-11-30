@@ -5,6 +5,8 @@ import no.nav.grunn.og.hjelpestonad.security.Rolle
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider
 import org.springframework.core.annotation.AnnotatedElementUtils
 import org.springframework.core.env.MapPropertySource
@@ -23,8 +25,9 @@ import java.lang.reflect.Method
  * eller det er bevisst unntatt. Et nytt endepunkt får testen til å feile til det er klassifisert.
  * Se ADR-0009.
  *
- * Registeret holder også oversikt over hvilke endepunkter rollen beslutter slipper inn på.
+ * Registeret holder også oversikt over hvilke endepunkter rollene beslutter og lesetilgang slipper inn på.
  * Beslutter leser vilkår og trygdetid i totrinnskontrollen, men endrer dem ikke.
+ * Lesetilgang leser det samme som beslutter, men gjør ingen av beslutterens handlinger.
  */
 class EndepunktRegisterTest {
     @Test
@@ -67,20 +70,26 @@ class EndepunktRegisterTest {
 
     @Test
     fun `beslutter slipper bare inn på endepunktene i listen`() {
-        val handlereBeslutterSlipperInnPå =
-            alleHandlermetoder()
-                .filterValues { handlermetode -> rolleSlipperInn(Rolle.BESLUTTER, handlermetode) == true }
-                .keys
-
         assertEquals(
             BESLUTTER_SLIPPER_INN.sorted(),
-            handlereBeslutterSlipperInnPå.sorted(),
+            handlereRollenSlipperInnPå(Rolle.BESLUTTER).sorted(),
             "Endepunkter som åpnes for beslutter, må legges i BESLUTTER_SLIPPER_INN",
         )
     }
 
     @Test
-    fun `beslutter kan lese vilkår og trygdetid, men ikke endre dem`() {
+    fun `lesetilgang slipper bare inn på endepunktene i listen`() {
+        assertEquals(
+            LESETILGANG_SLIPPER_INN.sorted(),
+            handlereRollenSlipperInnPå(Rolle.LESETILGANG).sorted(),
+            "Lesetilgang skal lese det samme som beslutter. Endepunkter som bare beslutter skal slippe inn på, " +
+                "må legges i BESLUTTER_HANDLINGER",
+        )
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Rolle::class, names = ["BESLUTTER", "LESETILGANG"])
+    fun `rollen kan lese vilkår og trygdetid, men ikke endre dem`(rolle: Rolle) {
         val handlereForVilkårOgTrygdetid =
             alleHandlermetoder().filterValues { handlermetode ->
                 val stiForController =
@@ -103,9 +112,14 @@ class EndepunktRegisterTest {
                     .contentEquals(arrayOf(RequestMethod.GET))
 
             assertEquals(true, rolleSlipperInn(Rolle.SAKSBEHANDLER, handlermetode), "Saksbehandler må slippe inn på $handlernavn")
-            assertEquals(erLesing, rolleSlipperInn(Rolle.BESLUTTER, handlermetode), "Beslutter skal bare lese: $handlernavn")
+            assertEquals(erLesing, rolleSlipperInn(rolle, handlermetode), "$rolle skal bare lese: $handlernavn")
         }
     }
+
+    private fun handlereRollenSlipperInnPå(rolle: Rolle): Set<String> =
+        alleHandlermetoder()
+            .filterValues { handlermetode -> rolleSlipperInn(rolle, handlermetode) == true }
+            .keys
 
     // Samme vurdering som method security gjør i kjøring: @PreAuthorize på metoden overstyrer den på klassen.
     // Gir null når handleren ikke har @PreAuthorize.
@@ -237,6 +251,17 @@ class EndepunktRegisterTest {
                 "VilkårMedlemskapController#hentMedlemskapPerioder",
                 "ÅrsakBehandlingController#hentÅrsakBehandling",
             )
+
+        // Beslutterens handlinger i totrinnskontrollen. Lesetilgang slipper ikke inn på dem.
+        private val BESLUTTER_HANDLINGER =
+            setOf(
+                "BrevController#lagBrevTask",
+                "IverksettVedtaksbrevController#lagIverksettVedtaksbrevTask",
+                "IverksettVedtaksbrevController#distribuerVedtaksbrev",
+            )
+
+        // Handlere med @PreAuthorize som slipper inn en bruker som bare har rollen lesetilgang.
+        private val LESETILGANG_SLIPPER_INN = BESLUTTER_SLIPPER_INN - BESLUTTER_HANDLINGER
 
         // Prosessering har gruppekrav uten personsjekk (ADR-0009); øvrige peker ikke på en person.
         private val UTEN_PERSONSJEKK =

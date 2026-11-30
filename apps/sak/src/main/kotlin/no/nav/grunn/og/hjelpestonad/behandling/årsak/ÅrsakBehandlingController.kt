@@ -28,7 +28,7 @@ class ÅrsakBehandlingController(
     private val tilgangService: TilgangService,
 ) {
     @GetMapping("/{behandlingId}")
-    @PreAuthorize("hasRole('SAKSBEHANDLER') or hasRole('BESLUTTER')")
+    @PreAuthorize("hasRole('SAKSBEHANDLER') or hasRole('BESLUTTER') or hasRole('LESETILGANG')")
     fun hentÅrsakBehandling(
         @PathVariable behandlingId: UUID,
     ): ResponseEntity<ÅrsakBehandlingResponse> {
