@@ -82,6 +82,7 @@ export const TrygdetidSeksjon: React.FC<{
         key={periode.id}
         fraOgMedDato={periode.fraOgMedDato}
         tilOgMedDato={periode.tilOgMedDato}
+        sistEndretIBehandlingId={periode.sistEndretIBehandlingId}
         detaljer={[
           {
             etikett: "Trygdetidsbrøk",

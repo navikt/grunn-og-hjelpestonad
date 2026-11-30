@@ -8,6 +8,7 @@ import java.util.UUID
 data class VilkårMedlemskapResponse(
     val id: UUID,
     val behandlingId: UUID,
+    val sistEndretIBehandlingId: UUID,
     val regelverk: Regelverk,
     val vurdering: Vurdering,
     val begrunnelse: String,
@@ -29,6 +30,7 @@ fun VilkårMedlemskap.tilResponse() =
     VilkårMedlemskapResponse(
         id = this.id,
         behandlingId = this.behandlingId,
+        sistEndretIBehandlingId = this.sistEndretIBehandlingId,
         regelverk = this.regelverk,
         vurdering = this.vurdering,
         begrunnelse = this.begrunnelse,

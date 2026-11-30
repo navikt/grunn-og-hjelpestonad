@@ -24,10 +24,20 @@ interface PeriodeMedBegrunnelse<SELV : PeriodeMedBegrunnelse<SELV>> : Periodiser
     val sporbar: Sporbar
 
     /**
+     * Behandlingen der perioden sist ble lagt inn, endret, forkortet eller delt. Følger med uendret
+     * når perioden kopieres til en ny behandling, så den viser om perioden er vurdert i denne
+     * behandlingen eller arvet fra en tidligere. Settes av [PeriodeMedBegrunnelseService] og [medNyPeriode].
+     */
+    val sistEndretIBehandlingId: UUID
+
+    /**
      * Kopi med ny id, gitt behandling og ny sporbarhet. Brukes når en revurdering arver periodene
-     * fra forrige behandling. Alle andre felter følger med uendret.
+     * fra forrige behandling. Alle andre felter, også [sistEndretIBehandlingId], følger med uendret.
      */
     fun kopierTilBehandling(behandlingId: UUID): SELV
+
+    /** Kopi som er markert som sist endret i [behandlingId]. */
+    fun medSistEndretIBehandling(behandlingId: UUID): SELV
 
     /**
      * Perioder med samme nøkkel ligger på samme tidslinje og forkorter hverandre ved overlapp.

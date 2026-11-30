@@ -14,6 +14,7 @@ import kotlin.test.Test
 
 class VilkårMedNyPeriodeTest {
     private val behandlingId = UUID.randomUUID()
+    private val forrigeBehandlingId = UUID.randomUUID()
 
     private fun dato(verdi: String?) = verdi?.let(LocalDate::parse)
 
@@ -190,6 +191,47 @@ class VilkårMedNyPeriodeTest {
         val rest = resultat.medDatoer("2025-07-01", "2025-12-31")
         assertThat(rest.id).isNotEqualTo(nabo.id)
         assertThat(resultat).hasSize(2)
+    }
+
+    @Test
+    fun `arvet periode som blir forkortet, er sist endret i gjeldende behandling`() {
+        val arvet = medlemskap("2025-01-01", "2025-06-30").copy(sistEndretIBehandlingId = forrigeBehandlingId)
+        val ny = nyMedlemskap("2025-03-01", "2025-12-31")
+
+        val rest = listOf(arvet).medNyPeriode(ny).medDatoer("2025-01-01", "2025-02-28")
+
+        assertThat(rest.sistEndretIBehandlingId).isEqualTo(behandlingId)
+    }
+
+    @Test
+    fun `begge delene av en arvet periode som blir delt, er sist endret i gjeldende behandling`() {
+        val arvet = medlemskap("2025-01-01", "2025-12-31").copy(sistEndretIBehandlingId = forrigeBehandlingId)
+        val ny = nyMedlemskap("2025-06-01", "2025-06-30")
+
+        val resultat = listOf(arvet).medNyPeriode(ny)
+
+        assertThat(resultat.medDatoer("2025-01-01", "2025-05-31").sistEndretIBehandlingId).isEqualTo(behandlingId)
+        assertThat(resultat.medDatoer("2025-07-01", "2025-12-31").sistEndretIBehandlingId).isEqualTo(behandlingId)
+    }
+
+    @Test
+    fun `arvet periode som ikke blir berørt, beholder behandlingen den sist ble endret i`() {
+        val arvet = medlemskap("2024-01-01", "2024-06-30").copy(sistEndretIBehandlingId = forrigeBehandlingId)
+        val ny = nyMedlemskap("2025-01-01", "2025-12-31")
+
+        val resultat = listOf(arvet).medNyPeriode(ny)
+
+        assertThat(resultat.medDatoer("2024-01-01", "2024-06-30").sistEndretIBehandlingId).isEqualTo(forrigeBehandlingId)
+    }
+
+    @Test
+    fun `arvet diagnoseperiode med en annen kode beholder behandlingen den sist ble endret i, selv om den overlapper`() {
+        val arvet = diagnose("2025-01-01", "2025-12-31", kode = "K900").copy(sistEndretIBehandlingId = forrigeBehandlingId)
+        val ny = diagnose("2025-06-01", "2025-06-30", kode = "H833")
+
+        val resultat = listOf(arvet).medNyPeriode(ny)
+
+        assertThat(resultat.single { it.kode == "K900" }.sistEndretIBehandlingId).isEqualTo(forrigeBehandlingId)
     }
 
     @Test

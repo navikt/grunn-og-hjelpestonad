@@ -242,6 +242,46 @@ class VilkårRepositoryTest(
     }
 
     @Test
+    fun `vilkårsperiodene lagrer behandlingen de sist ble endret i`() {
+        val forrigeBehandlingId = opprettBehandling()
+        val behandlingId = opprettBehandling()
+        val medlemskap =
+            VilkårMedlemskap(
+                behandlingId = behandlingId,
+                sistEndretIBehandlingId = forrigeBehandlingId,
+                regelverk = Regelverk.NASJONALE_REGLER,
+                vurdering = Vurdering.JA,
+            )
+        val diagnose = diagnose(behandlingId, "E109").copy(sistEndretIBehandlingId = forrigeBehandlingId)
+        val ekstrautgifter =
+            VilkårEkstrautgifter(behandlingId = behandlingId, sistEndretIBehandlingId = forrigeBehandlingId, vurdering = Vurdering.NEI)
+
+        vilkårMedlemskapRepository.insert(medlemskap)
+        vilkårDiagnoseRepository.insert(diagnose)
+        vilkårEkstrautgifterRepository.insert(ekstrautgifter)
+
+        assertThat(vilkårMedlemskapRepository.findByBehandlingId(behandlingId).single().sistEndretIBehandlingId).isEqualTo(forrigeBehandlingId)
+        assertThat(vilkårDiagnoseRepository.findByBehandlingId(behandlingId).single().sistEndretIBehandlingId).isEqualTo(forrigeBehandlingId)
+        assertThat(vilkårEkstrautgifterRepository.findByBehandlingId(behandlingId).single().sistEndretIBehandlingId).isEqualTo(forrigeBehandlingId)
+    }
+
+    @Test
+    fun `databasen avviser sist endret i en behandling som ikke finnes`() {
+        val behandlingId = opprettBehandling()
+
+        assertThatThrownBy {
+            vilkårMedlemskapRepository.insert(
+                VilkårMedlemskap(
+                    behandlingId = behandlingId,
+                    sistEndretIBehandlingId = UUID.randomUUID(),
+                    regelverk = Regelverk.NASJONALE_REGLER,
+                    vurdering = Vurdering.JA,
+                ),
+            )
+        }.hasStackTraceContaining("sist_endret_i_behandling_id")
+    }
+
+    @Test
     fun `sletting av behandlingen sletter vilkårsperiodene`() {
         val behandlingId = opprettBehandling()
         vilkårMedlemskapRepository.insert(
