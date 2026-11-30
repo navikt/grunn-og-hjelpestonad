@@ -6,6 +6,8 @@ import no.nav.grunn.og.hjelpestonad.endringshistorikk.EndringshistorikkService
 import no.nav.grunn.og.hjelpestonad.tilgangskontroll.TilgangService
 import org.springframework.http.ResponseEntity
 import org.springframework.security.access.prepost.PreAuthorize
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
@@ -13,14 +15,6 @@ import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
 
 data class OpprettRequest(
-    val fagsakId: UUID,
-)
-
-data class HentRequest(
-    val behandlingId: UUID,
-)
-
-data class HentBehandlingerRequest(
     val fagsakId: UUID,
 )
 
@@ -61,31 +55,31 @@ class BehandlingController(
         return ResponseEntity.noContent().build()
     }
 
-    @PostMapping("/hentBehandlinger")
+    @GetMapping("/fagsak/{fagsakId}")
+    @PreAuthorize("hasRole('SAKSBEHANDLER') or hasRole('BESLUTTER')")
     fun hentBehandlinger(
-        @RequestBody hentBehandlingerRequest: HentBehandlingerRequest,
+        @PathVariable fagsakId: UUID,
     ): ResponseEntity<List<BehandlingResponse>> {
-        val fagsakId = hentBehandlingerRequest.fagsakId
         tilgangService.validerTilgangTilFagsak(fagsakId)
 
         val behandlinger = behandlingService.hentBehandlingerFraFagsak(fagsakId)
         return ResponseEntity.ok(
-            behandlinger?.map {
+            behandlinger.map {
                 val sisteEndring = endringshistorikkService.hentSisteEndring(it.id)
                 it.tilResponse(sisteEndring)
             },
         )
     }
 
-    @PostMapping("/hent")
+    @GetMapping("/{behandlingId}")
+    @PreAuthorize("hasRole('SAKSBEHANDLER') or hasRole('BESLUTTER')")
     fun hentBehandling(
-        @RequestBody hentRequest: HentRequest,
+        @PathVariable behandlingId: UUID,
     ): ResponseEntity<BehandlingResponse> {
-        val behandlingId = hentRequest.behandlingId
         tilgangService.validerTilgangTilBehandling(behandlingId)
 
-        val behandling = behandlingService.hentBehandling(behandlingId)
-        val sisteEndring = behandling?.let { endringshistorikkService.hentSisteEndring(it.id) }
-        return ResponseEntity.ok(behandling?.tilResponse(sisteEndring))
+        val behandling = behandlingService.hentBehandlingEllerKast(behandlingId)
+        val sisteEndring = endringshistorikkService.hentSisteEndring(behandling.id)
+        return ResponseEntity.ok(behandling.tilResponse(sisteEndring))
     }
 }

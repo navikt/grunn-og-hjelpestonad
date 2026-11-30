@@ -211,6 +211,8 @@ class EndepunktRegisterTest {
         // Handlere uten @PreAuthorize er ikke med, de har ikke rollekrav.
         private val BESLUTTER_SLIPPER_INN =
             setOf(
+                "BehandlingController#hentBehandling",
+                "BehandlingController#hentBehandlinger",
                 "BeslutterController#hentTotrinnskontrollStatus",
                 "BrevController#lagBrevTask",
                 "BrevController#hentMellomlagretBrev",
