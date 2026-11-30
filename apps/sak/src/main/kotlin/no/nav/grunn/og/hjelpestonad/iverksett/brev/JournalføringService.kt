@@ -23,7 +23,6 @@ import no.nav.grunn.og.hjelpestonad.iverksett.brev.metadata.tilMetadata
 import no.nav.grunn.og.hjelpestonad.pdl.Navn
 import no.nav.grunn.og.hjelpestonad.pdl.PdlService
 import no.nav.grunn.og.hjelpestonad.saf.BrukerIdType
-import org.apache.commons.lang3.NotImplementedException
 import org.springframework.stereotype.Service
 import java.util.UUID
 

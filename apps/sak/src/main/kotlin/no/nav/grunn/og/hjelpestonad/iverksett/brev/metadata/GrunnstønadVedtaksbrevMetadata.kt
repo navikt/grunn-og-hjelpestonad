@@ -16,6 +16,6 @@ object GrunnstønadVedtaksbrevMetadata : Dokumentmetadata {
     override val kanal: String? = null
     override val dokumenttype: Dokumenttype = Dokumenttype.VEDTAKSBREV_GRUNNSTØNAD // kodeverk her, eller bare et navn vi legger på?
     override val tittel: String? = null
-    override val brevkode: String = "GRU_BREV_GRUNNSTØNAD_VEDTAK" // usikker TDO sjekk denne
+    override val brevkode: String = "NAV 06-03.01" // usikker TDO sjekk denne
     override val dokumentKategori: Dokumentkategori = Dokumentkategori.VB
 }
