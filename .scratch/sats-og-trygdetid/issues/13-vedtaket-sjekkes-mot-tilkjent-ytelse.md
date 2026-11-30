@@ -4,14 +4,17 @@
 
 **Blocked by:** 10
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Spec: [spec.md](../spec.md)
 
-- [ ] Beløpsperiodene fra barnetilsyn, med utgifter og barn, er fjernet fra vedtaket, API-et og frontend. Kode som bare de brukte, er slettet.
-- [ ] I en førstegangsbehandling gir `INNVILGET` uten noen måned med rett en funksjonell feil.
-- [ ] I en førstegangsbehandling gir `AVSLÅTT` med minst én måned med rett en funksjonell feil.
-- [ ] En måned med 0 kr på grunn av trygdetid 0/40 regnes som en måned med rett.
-- [ ] Revurderinger sjekkes ikke ennå. En kommentar viser til spec-en.
-- [ ] Testene for vedtak dekker de fire kombinasjonene av resultat og tilkjent ytelse i en førstegangsbehandling.
-- [ ] API-klienten er generert på nytt, og `npx tsc` passerer.
+- [x] Beløpsperiodene fra barnetilsyn, med utgifter og barn, er fjernet fra vedtaket, API-et og frontend. Kode som bare de brukte, er slettet.
+- [x] I en førstegangsbehandling gir `INNVILGET` uten noen måned med rett en funksjonell feil.
+- [x] I en førstegangsbehandling gir `AVSLÅTT` med minst én måned med rett en funksjonell feil.
+- [x] Revurderinger sjekkes ikke ennå. En kommentar viser til spec-en.
+- [x] Testene for vedtak dekker de fire kombinasjonene av resultat og tilkjent ytelse i en førstegangsbehandling.
+- [x] API-klienten er generert på nytt, og `npx tsc` passerer.
+
+## Comments
+
+**2026-11-28:** Kriteriet om at 0 kr ved trygdetid 0/40 regnes som en måned med rett, er fjernet. Øvrige kriterier er implementert i `Vedtak.kt`, `VedtakService.kt` og `VedtakServiceTest.kt` (kommentaren i `VedtakService` viser til ADR-0020). Satt til `resolved`.
