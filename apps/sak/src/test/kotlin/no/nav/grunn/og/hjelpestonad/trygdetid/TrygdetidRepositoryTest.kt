@@ -79,6 +79,24 @@ class TrygdetidRepositoryTest(
     }
 
     @Test
+    fun `begrunnelse på 2000 tegn godtas for trygdetid`() {
+        val behandlingId = opprettBehandling()
+
+        assertThatCode {
+            trygdetidRepository.insert(trygdetid(behandlingId, begrunnelse = "a".repeat(2000)))
+        }.doesNotThrowAnyException()
+    }
+
+    @Test
+    fun `begrunnelse på 2001 tegn avvises for trygdetid`() {
+        val behandlingId = opprettBehandling()
+
+        assertThatThrownBy {
+            trygdetidRepository.insert(trygdetid(behandlingId, begrunnelse = "a".repeat(2001)))
+        }.hasStackTraceContaining("trygdetid_begrunnelse_maks_lengde")
+    }
+
+    @Test
     fun `under 0 og over 40 år avvises`() {
         val behandlingId = opprettBehandling()
 
