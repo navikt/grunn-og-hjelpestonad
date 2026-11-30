@@ -28,6 +28,7 @@ class OppgaveController(
     private val tilgangService: TilgangService,
 ) {
     @PostMapping("/ansvarlig-saksbehandler")
+    @PreAuthorize("hasRole('SAKSBEHANDLER') or hasRole('BESLUTTER')")
     fun hentAnsvarligSaksbehandler(
         @RequestBody request: HentAnsvarligSaksbehandlerRequest,
     ): ResponseEntity<AnsvarligSaksbehandlerResponse> {

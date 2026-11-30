@@ -20,6 +20,7 @@ class VilkårMedlemskapController(
     private val tilgangService: TilgangService,
 ) {
     @GetMapping
+    @PreAuthorize("hasRole('SAKSBEHANDLER') or hasRole('BESLUTTER')")
     fun hentMedlemskapPerioder(
         @PathVariable behandlingId: UUID,
     ): ResponseEntity<List<VilkårMedlemskapResponse>> {

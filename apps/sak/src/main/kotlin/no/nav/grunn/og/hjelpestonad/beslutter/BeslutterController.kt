@@ -46,6 +46,7 @@ class BeslutterController(
     }
 
     @GetMapping("/totrinnskontroll-status/{behandlingId}")
+    @PreAuthorize("hasRole('SAKSBEHANDLER') or hasRole('BESLUTTER')")
     fun hentTotrinnskontrollStatus(
         @PathVariable behandlingId: UUID,
     ): ResponseEntity<TotrinnskontrollStatusResponse> {
