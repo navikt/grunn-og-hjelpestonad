@@ -13,7 +13,7 @@ class OpprettOppgaveTask(
     private val oppgaveService: OppgaveService,
 ) : TaskStep<OpprettOppgaveTaskData> {
     override val type = TYPE
-    override val retry = retryMedVentetider(ventetider = emptyList())
+    override val retry = lagEksponentiellBackoffPolicy()
 
     private val logger = LoggerFactory.getLogger(this::class.java)
 
