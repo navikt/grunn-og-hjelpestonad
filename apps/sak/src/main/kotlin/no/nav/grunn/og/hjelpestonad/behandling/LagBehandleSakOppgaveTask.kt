@@ -5,7 +5,7 @@ import efterlatte.prosessering.TaskStep
 import efterlatte.prosessering.spring.TaskService
 import no.nav.grunn.og.hjelpestonad.oppgave.OppgaveService
 import no.nav.grunn.og.hjelpestonad.saksbehandler.EntraProxyClient
-import no.nav.grunn.og.hjelpestonad.task.lagRetryPolicy
+import no.nav.grunn.og.hjelpestonad.task.lagEksponentiellBackoffPolicy
 import no.nav.grunn.og.hjelpestonad.task.lagTaskType
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
@@ -21,7 +21,7 @@ class LagBehandleSakOppgaveTask(
     private val logger = LoggerFactory.getLogger(this::class.java)
 
     override val type = TYPE
-    override val retry = lagRetryPolicy()
+    override val retry = lagEksponentiellBackoffPolicy()
 
     override fun utfor(kontekst: TaskKontekst<OpprettOppgavePayload>) {
         logger.info("LagBehandleSakOppgaveTask task: ${kontekst.payload.behandlingsId}, saksbehandler: ${kontekst.payload.saksbehandler}")

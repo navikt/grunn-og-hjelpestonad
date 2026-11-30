@@ -10,7 +10,7 @@ fun retryMedVentetider(ventetider: List<Duration>): RetryPolicy =
         ventetider[antallFeil - 1]
     }
 
-fun lagRetryPolicy(
+fun lagEksponentiellBackoffPolicy(
     startVentetid: Duration = 30.seconds,
     maksVentetid: Duration = 1.hours,
     maksSamletVentetid: Duration = 12.hours,
