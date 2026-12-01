@@ -395,7 +395,6 @@ export const zVilkårMedlemskapRequest = z.object({
 export const zVilkårMedlemskapResponse = z.object({
     id: z.uuid(),
     behandlingId: z.uuid(),
-    sistEndretIBehandlingId: z.uuid(),
     regelverk: z.enum(['NASJONALE_REGLER', 'EØS_FORORDNINGEN']),
     vurdering: z.enum(['JA', 'NEI']),
     begrunnelse: z.string(),
@@ -438,7 +437,6 @@ export const zVilkårEkstrautgifterRequest = z.object({
 export const zVilkårEkstrautgifterResponse = z.object({
     id: z.uuid(),
     behandlingId: z.uuid(),
-    sistEndretIBehandlingId: z.uuid(),
     vurdering: z.enum(['JA', 'NEI']),
     sats: z.enum([
         'SATS_1',
@@ -468,7 +466,6 @@ export const zVilkårDiagnoseRequest = z.object({
 export const zVilkårDiagnoseResponse = z.object({
     id: z.uuid(),
     behandlingId: z.uuid(),
-    sistEndretIBehandlingId: z.uuid(),
     diagnose: zDiagnosekodeResponse,
     erYrkesskade: z.boolean(),
     vurdering: z.enum(['JA', 'NEI']),
@@ -495,7 +492,6 @@ export const zTrygdetidRequest = z.object({
 export const zTrygdetidResponse = z.object({
     id: z.uuid(),
     behandlingId: z.uuid(),
-    sistEndretIBehandlingId: z.uuid(),
     antallÅr: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
     kilde: z.enum([
         'ALDERSPENSJON',
@@ -870,6 +866,15 @@ export const zSøkDiagnosekoderBody = zDiagnosekodeSøkRequest;
  * OK
  */
 export const zSøkDiagnosekoderResponse = z.array(zDiagnosekodeResponse);
+
+export const zFyllUtBehandlingPath = z.object({
+    behandlingId: z.uuid()
+});
+
+/**
+ * Behandlingen er fylt ut med standardverdier for dev.
+ */
+export const zFyllUtBehandlingResponse = z.void();
 
 export const zOppdaterBrevmottakereBody = z.array(zBrevmottakerRequest);
 
