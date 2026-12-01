@@ -342,6 +342,7 @@ export type VilkårMedlemskapRequest = {
 export type VilkårMedlemskapResponse = {
     id: string;
     behandlingId: string;
+    sistEndretIBehandlingId: string;
     regelverk: 'NASJONALE_REGLER' | 'EØS_FORORDNINGEN';
     vurdering: 'JA' | 'NEI';
     begrunnelse: string;
@@ -368,6 +369,7 @@ export type VilkårEkstrautgifterRequest = {
 export type VilkårEkstrautgifterResponse = {
     id: string;
     behandlingId: string;
+    sistEndretIBehandlingId: string;
     vurdering: 'JA' | 'NEI';
     sats?: 'SATS_1' | 'SATS_2' | 'SATS_3' | 'SATS_4' | 'SATS_5' | 'SATS_6' | null;
     ekstrautgifter: Array<Ekstrautgift>;
@@ -390,6 +392,7 @@ export type VilkårDiagnoseRequest = {
 export type VilkårDiagnoseResponse = {
     id: string;
     behandlingId: string;
+    sistEndretIBehandlingId: string;
     diagnose: DiagnosekodeResponse;
     erYrkesskade: boolean;
     vurdering: 'JA' | 'NEI';
@@ -411,6 +414,7 @@ export type TrygdetidRequest = {
 export type TrygdetidResponse = {
     id: string;
     behandlingId: string;
+    sistEndretIBehandlingId: string;
     antallÅr: number;
     kilde: 'ALDERSPENSJON' | 'UFØRETRYGD' | 'MIGRERING' | 'INGEN';
     begrunnelse: string;
@@ -448,6 +452,27 @@ export type OpprettRequest = {
 
 export type OpprettBehandlingResponse = {
     behandlingId: string;
+};
+
+export type HentRequest = {
+    behandlingId: string;
+};
+
+export type BehandlingResponse = {
+    id: string;
+    fagsakId: string;
+    forrigeBehandlingId?: string | null;
+    status: 'OPPRETTET' | 'UTREDES' | 'FATTER_VEDTAK' | 'IVERKSETTER_VEDTAK' | 'FERDIGSTILT';
+    sistEndret: string;
+    sistEndretAv: string;
+    opprettet: string;
+    opprettetAv: string;
+    resultat: 'INNVILGET' | 'OPPHØRT' | 'AVSLÅTT' | 'IKKE_SATT' | 'HENLAGT';
+    gjeldendeSteg: 'ÅRSAK' | 'INNGANGSVILKÅR' | 'SATS_OG_TRYGDETID' | 'VEDTAK_OG_BREV';
+};
+
+export type HentBehandlingerRequest = {
+    fagsakId: string;
 };
 
 export type HenleggRequest = {
@@ -542,19 +567,6 @@ export type TotrinnskontrollDto = {
 export type TotrinnskontrollStatusResponse = {
     status: 'TOTRINNSKONTROLL_UNDERKJENT' | 'KAN_FATTE_VEDTAK' | 'IKKE_AUTORISERT' | 'UAKTUELT';
     totrinnskontroll?: TotrinnskontrollDto | null;
-};
-
-export type BehandlingResponse = {
-    id: string;
-    fagsakId: string;
-    forrigeBehandlingId?: string | null;
-    status: 'OPPRETTET' | 'UTREDES' | 'FATTER_VEDTAK' | 'IVERKSETTER_VEDTAK' | 'FERDIGSTILT';
-    sistEndret: string;
-    sistEndretAv: string;
-    opprettet: string;
-    opprettetAv: string;
-    resultat: 'INNVILGET' | 'OPPHØRT' | 'AVSLÅTT' | 'IKKE_SATT' | 'HENLAGT';
-    gjeldendeSteg: 'ÅRSAK' | 'INNGANGSVILKÅR' | 'SATS_OG_TRYGDETID' | 'VEDTAK_OG_BREV';
 };
 
 export type FalskIdentitetResponse = {
@@ -797,21 +809,6 @@ export type SøkDiagnosekoderResponses = {
 };
 
 export type SøkDiagnosekoderResponse = SøkDiagnosekoderResponses[keyof SøkDiagnosekoderResponses];
-
-export type FyllUtBehandlingData = {
-    body?: never;
-    path: {
-        behandlingId: string;
-    };
-    query?: never;
-    url: '/api/dev/behandling/{behandlingId}/fyll-ut';
-};
-
-export type FyllUtBehandlingResponses = {
-    204: void;
-};
-
-export type FyllUtBehandlingResponse = FyllUtBehandlingResponses[keyof FyllUtBehandlingResponses];
 
 export type OppdaterBrevmottakereData = {
     body: Array<BrevmottakerRequest>;
@@ -1080,6 +1077,32 @@ export type OpprettBehandlingResponses = {
 };
 
 export type OpprettBehandlingResponse2 = OpprettBehandlingResponses[keyof OpprettBehandlingResponses];
+
+export type HentBehandlingData = {
+    body: HentRequest;
+    path?: never;
+    query?: never;
+    url: '/api/behandling/hent';
+};
+
+export type HentBehandlingResponses = {
+    200: BehandlingResponse;
+};
+
+export type HentBehandlingResponse = HentBehandlingResponses[keyof HentBehandlingResponses];
+
+export type HentBehandlingerData = {
+    body: HentBehandlingerRequest;
+    path?: never;
+    query?: never;
+    url: '/api/behandling/hentBehandlinger';
+};
+
+export type HentBehandlingerResponses = {
+    200: Array<BehandlingResponse>;
+};
+
+export type HentBehandlingerResponse = HentBehandlingerResponses[keyof HentBehandlingerResponses];
 
 export type HenleggBehandlingData = {
     body: HenleggRequest;
@@ -1383,21 +1406,6 @@ export type HentTotrinnskontrollStatusResponses = {
 
 export type HentTotrinnskontrollStatusResponse = HentTotrinnskontrollStatusResponses[keyof HentTotrinnskontrollStatusResponses];
 
-export type HentBehandlingData = {
-    body?: never;
-    path: {
-        behandlingId: string;
-    };
-    query?: never;
-    url: '/api/behandling/{behandlingId}';
-};
-
-export type HentBehandlingResponses = {
-    200: BehandlingResponse;
-};
-
-export type HentBehandlingResponse = HentBehandlingResponses[keyof HentBehandlingResponses];
-
 export type HentPerioderMedOppfylteInngangsvilkårData = {
     body?: never;
     path: {
@@ -1449,21 +1457,6 @@ export type HentFalskIdentitetResponses = {
 };
 
 export type HentFalskIdentitetResponse = HentFalskIdentitetResponses[keyof HentFalskIdentitetResponses];
-
-export type HentBehandlingerData = {
-    body?: never;
-    path: {
-        fagsakId: string;
-    };
-    query?: never;
-    url: '/api/behandling/fagsak/{fagsakId}';
-};
-
-export type HentBehandlingerResponses = {
-    200: Array<BehandlingResponse>;
-};
-
-export type HentBehandlingerResponse = HentBehandlingerResponses[keyof HentBehandlingerResponses];
 
 export type SlettMedlemskapPeriodeData = {
     body?: never;
