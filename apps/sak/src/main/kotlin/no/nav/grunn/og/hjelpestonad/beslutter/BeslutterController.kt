@@ -33,6 +33,7 @@ class BeslutterController(
     }
 
     @PostMapping("/beslutt-vedtak/{behandlingId}")
+    @PreAuthorize("hasRole('BESLUTTER')")
     fun besluttVedtak(
         @PathVariable behandlingId: UUID,
         @RequestBody beslutteVedtakRequest: BeslutteVedtakRequest,
