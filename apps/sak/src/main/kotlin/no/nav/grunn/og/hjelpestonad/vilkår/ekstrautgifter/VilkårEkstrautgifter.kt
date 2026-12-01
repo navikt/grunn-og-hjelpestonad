@@ -15,6 +15,7 @@ data class VilkårEkstrautgifter(
     @Id
     override val id: UUID = UUID.randomUUID(),
     override val behandlingId: UUID,
+    override val sistEndretIBehandlingId: UUID = behandlingId,
     override val vurdering: Vurdering,
     val sats: Sats? = null,
     override val begrunnelse: String = "",
@@ -39,6 +40,8 @@ data class VilkårEkstrautgifter(
     fun medEkstrautgifter(ekstrautgifter: List<Ekstrautgift>) = copy(ekstrautgiftDiagnoser = ekstrautgifter.tilRader())
 
     override fun kopierTilBehandling(behandlingId: UUID) = copy(id = UUID.randomUUID(), behandlingId = behandlingId, sporbar = Sporbar())
+
+    override fun medSistEndretIBehandling(behandlingId: UUID) = copy(sistEndretIBehandlingId = behandlingId)
 
     override fun kopierMedTidsrom(
         id: UUID,
