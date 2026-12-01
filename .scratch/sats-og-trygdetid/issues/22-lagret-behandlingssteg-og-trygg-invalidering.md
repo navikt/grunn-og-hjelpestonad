@@ -78,5 +78,3 @@ Gjenstår:
 - Flyten er ikke prøvd i nettleser.
 - Slettingen av tilkjent ytelse fjernes i en egen PR, som også erstatter ticket 11.
 - Et lagret vedtak kan sendes til beslutter etter at grunnlaget er endret. Det bør bli en egen ticket.
-
-**2026-11-28:** Stegstyring, `V59`, redigerbarhetssjekk i `ÅrsakBehandlingService`, stegsjekk i `OppdragSimuleringService.simulerPåNytt` og `BeslutterService.sendTilBeslutter` er på plass på `main`. Lukket som `resolved`. Det som fortsatt gjenstår (fjerne sletting av tilkjent ytelse i `PeriodeMedBegrunnelseService`, fjerne ubrukt `validerHarNåddStegHvisRedigerbar`, uttømmende `nesteSteg`-håndtering i `inngangsvilkår.tsx` og nettlesertest) er flyttet til [ticket 25](25-fjern-sletting-av-tilkjent-ytelse-og-rydd-stegstyring.md).
