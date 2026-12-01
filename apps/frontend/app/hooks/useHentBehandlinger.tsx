@@ -34,7 +34,7 @@ export function useHentBehandlinger(fagsakId: string | undefined) {
 
       try {
         const { data } = await hentBehandlingerApi({
-          body: { fagsakId },
+          path: { fagsakId },
           signal,
           throwOnError: true,
         });

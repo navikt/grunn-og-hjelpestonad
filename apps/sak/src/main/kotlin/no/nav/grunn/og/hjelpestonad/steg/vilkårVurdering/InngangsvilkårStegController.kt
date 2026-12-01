@@ -64,6 +64,7 @@ class InngangsvilkårStegController(
     }
 
     @GetMapping("/perioder")
+    @PreAuthorize("hasRole('SAKSBEHANDLER') or hasRole('BESLUTTER') or hasRole('LESETILGANG')")
     fun hentPerioderMedOppfylteInngangsvilkår(
         @PathVariable behandlingId: UUID,
     ): ResponseEntity<List<PeriodeMedOppfylteInngangsvilkårResponse>> {

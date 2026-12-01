@@ -8,7 +8,7 @@ Henting av trygdetid er utenfor omfang. Når den kommer, må teamet avgjøre om 
 
 **Blocked by:** 02, 05, 06
 
-**Status:** ready-for-human
+**Status:** resolved
 
 Spec: [spec.md](../spec.md)
 
@@ -22,6 +22,7 @@ Spec: [spec.md](../spec.md)
 - [x] Trygdetid utenfor periodene med oppfylte inngangsvilkår markeres ikke i listen.
 - [x] Testene dekker servicen, repositoryet med CHECK-constraints og kopieringen.
 - [x] Registeret som sjekker tilgangskontroll på endepunkter, er oppdatert, og API-klienten er generert på nytt.
+- [x] Oppretting, redigering, sletting, lesevisning og feiltilstander er testet i nettleseren.
 
 ## Comments
 
@@ -30,3 +31,4 @@ Spec: [spec.md](../spec.md)
 - Trygdetid bruker den felles periodekoden (`usePeriodeMedBegrunnelseSkjema`, `PeriodeKort`, `usePeriodeEndringer`). Den ble skilt ut fra vilkårene i samme branch, så medlemskap, diagnose og ekstrautgifter er også endret. Det legges ikke til frontendtester.
 - Verifisert med TypeScript, ESLint på endrede frontendfiler og alle 43 eksisterende frontendtester. Backendtestene fra PR #151 er ikke kjørt på nytt.
 - Status er `ready-for-human` fordi oppretting, redigering, sletting, lesevisning og feiltilstander fortsatt må kontrolleres i nettleser.
+- **2026-11-28:** Testet i nettleseren og satt til `resolved`. Kolonnen `teller` ble senere døpt om til `antall_aar` i `V60__trygdetid_antall_aar.sql`.

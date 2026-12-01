@@ -88,11 +88,41 @@ class TrygdetidControllerTest {
     }
 
     @Test
-    @WithMockUser(roles = ["BESLUTTER", "LESETILGANG"])
-    fun `uten saksbehandlerrollen får ikke hente trygdetid`() {
+    @WithMockUser
+    fun `bruker uten rolle får ikke hente trygdetid`() {
         mockMvc.get(url).andExpect { status { isForbidden() } }
 
         verify(exactly = 0) { tilgangService.validerTilgangTilBehandling(any()) }
+        verify(exactly = 0) { trygdetidService.hentPerioder(any()) }
+    }
+
+    @Test
+    @WithMockUser(roles = ["BESLUTTER"])
+    fun `beslutter med tilgang får hente trygdetid`() {
+        every { trygdetidService.hentPerioder(behandlingId) } returns emptyList()
+
+        mockMvc.get(url).andExpect { status { isOk() } }
+
+        verify(exactly = 1) { tilgangService.validerTilgangTilBehandling(behandlingId) }
+    }
+
+    @Test
+    @WithMockUser(roles = ["LESETILGANG"])
+    fun `lesetilgang med tilgang får hente trygdetid`() {
+        every { trygdetidService.hentPerioder(behandlingId) } returns emptyList()
+
+        mockMvc.get(url).andExpect { status { isOk() } }
+
+        verify(exactly = 1) { tilgangService.validerTilgangTilBehandling(behandlingId) }
+    }
+
+    @Test
+    @WithMockUser(roles = ["BESLUTTER"])
+    fun `personavslag gir 403 for beslutter på GET og henter ikke trygdetid`() {
+        every { tilgangService.validerTilgangTilBehandling(behandlingId) } throws avslag
+
+        mockMvc.get(url).andExpect { status { isForbidden() } }
+
         verify(exactly = 0) { trygdetidService.hentPerioder(any()) }
     }
 

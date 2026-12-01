@@ -53,7 +53,7 @@ class BrevController(
     }
 
     @GetMapping("/hentMellomlagretBrev/{behandlingId}")
-    @PreAuthorize("hasRole('SAKSBEHANDLER') or hasRole('BESLUTTER')")
+    @PreAuthorize("hasRole('SAKSBEHANDLER') or hasRole('BESLUTTER') or hasRole('LESETILGANG')")
     @Operation(
         summary = "Henter mellomlagret brev",
         description = "Returnerer brevJson for gitt behandlingId",

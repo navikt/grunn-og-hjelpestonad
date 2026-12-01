@@ -20,6 +20,7 @@ class VilkårEkstrautgifterController(
     private val tilgangService: TilgangService,
 ) {
     @GetMapping
+    @PreAuthorize("hasRole('SAKSBEHANDLER') or hasRole('BESLUTTER') or hasRole('LESETILGANG')")
     fun hentEkstrautgifterPerioder(
         @PathVariable behandlingId: UUID,
     ): ResponseEntity<List<VilkårEkstrautgifterResponse>> {

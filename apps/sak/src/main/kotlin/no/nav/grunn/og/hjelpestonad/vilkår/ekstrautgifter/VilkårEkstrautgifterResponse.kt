@@ -8,6 +8,7 @@ import java.util.UUID
 data class VilkårEkstrautgifterResponse(
     val id: UUID,
     val behandlingId: UUID,
+    val sistEndretIBehandlingId: UUID,
     val vurdering: Vurdering,
     val sats: Sats?,
     val ekstrautgifter: List<Ekstrautgift>,
@@ -33,6 +34,7 @@ fun VilkårEkstrautgifter.tilResponse() =
     VilkårEkstrautgifterResponse(
         id = id,
         behandlingId = behandlingId,
+        sistEndretIBehandlingId = sistEndretIBehandlingId,
         vurdering = vurdering,
         sats = sats,
         ekstrautgifter = ekstrautgifter,

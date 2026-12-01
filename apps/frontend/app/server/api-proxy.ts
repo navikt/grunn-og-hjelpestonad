@@ -51,6 +51,9 @@ export function lagApiProxy(
   backendApiPrefix = "/api"
 ) {
   return async (req: Request, res: Response) => {
+    // Svarene fra backend har personopplysninger. Nettleseren skal ikke lagre dem i HTTP-cachen.
+    res.setHeader("Cache-Control", "no-store");
+
     let token: string | undefined;
 
     try {
