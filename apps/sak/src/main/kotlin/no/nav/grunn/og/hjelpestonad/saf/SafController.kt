@@ -31,7 +31,7 @@ class SafController(
         return ResponseEntity.ok(data)
     }
 
-    @PreAuthorize("hasRole('SAKSBEHANDLER') or hasRole('BESLUTTER')")
+    @PreAuthorize("hasRole('SAKSBEHANDLER') or hasRole('BESLUTTER') or hasRole('LESETILGANG')")
     @GetMapping(
         path = ["/{journalpostId}/dokument-pdf/{dokumentInfoId}", "/{journalpostId}/dokument-pdf/{dokumentInfoId}/{filnavn}"],
         produces = [MediaType.APPLICATION_PDF_VALUE],
