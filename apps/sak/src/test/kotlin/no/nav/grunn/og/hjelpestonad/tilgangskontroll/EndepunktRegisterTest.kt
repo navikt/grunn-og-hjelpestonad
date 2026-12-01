@@ -244,23 +244,19 @@ class EndepunktRegisterTest {
         private const val VILKÅR_STI = "/api/behandling/{behandlingId}/vilkar/"
         private const val TRYGDETID_STI = "/api/behandling/{behandlingId}/trygdetid"
 
-        // Handlere med @PreAuthorize som slipper inn en bruker som bare har rollen beslutter.
+        // Handlere med @PreAuthorize som slipper inn en bruker som bare har rollen lesetilgang.
         // Handlere uten @PreAuthorize er ikke med, de har ikke rollekrav.
-        private val BESLUTTER_SLIPPER_INN =
+        private val LESETILGANG_SLIPPER_INN =
             setOf(
                 "BehandlingController#hentBehandling",
                 "BehandlingController#hentBehandlinger",
                 "BeslutterController#hentTotrinnskontrollStatus",
-                "BrevController#lagBrevTask",
                 "BrevController#hentMellomlagretBrev",
                 "EndringshistorikkController#hentEndringshistorikk",
                 "FagsakController#hentFagsak",
-                "FordelOppgaveController#fordelOppgave",
                 "InfotrygdController#hentStønaderForPerson",
                 "InfotrygdController#hentGjeldendePerioderForPerson",
                 "InngangsvilkårStegController#hentPerioderMedOppfylteInngangsvilkår",
-                "IverksettVedtaksbrevController#lagIverksettVedtaksbrevTask",
-                "IverksettVedtaksbrevController#distribuerVedtaksbrev",
                 "OppdragSimuleringController#hentSimulering",
                 "OppgaveController#hentAnsvarligSaksbehandler",
                 "PdlFaktagrunnlagController#hentMedlemskapFaktagrunnlag",
@@ -279,14 +275,14 @@ class EndepunktRegisterTest {
         // Beslutterens handlinger som endrer data, også utenfor totrinnskontrollen. Lesetilgang slipper ikke inn på dem.
         private val BESLUTTER_HANDLINGER =
             setOf(
+                "BeslutterController#besluttVedtak",
                 "BrevController#lagBrevTask",
                 "FordelOppgaveController#fordelOppgave",
                 "IverksettVedtaksbrevController#lagIverksettVedtaksbrevTask",
                 "IverksettVedtaksbrevController#distribuerVedtaksbrev",
             )
 
-        // Handlere med @PreAuthorize som slipper inn en bruker som bare har rollen lesetilgang.
-        private val LESETILGANG_SLIPPER_INN = BESLUTTER_SLIPPER_INN - BESLUTTER_HANDLINGER
+        private val BESLUTTER_SLIPPER_INN = LESETILGANG_SLIPPER_INN + BESLUTTER_HANDLINGER
 
         // Prosessering har gruppekrav uten personsjekk (ADR-0009); øvrige peker ikke på en person.
         private val UTEN_PERSONSJEKK =
