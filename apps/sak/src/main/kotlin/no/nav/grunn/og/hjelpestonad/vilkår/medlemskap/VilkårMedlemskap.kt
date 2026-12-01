@@ -19,6 +19,7 @@ data class VilkårMedlemskap(
     @Id
     override val id: UUID = UUID.randomUUID(),
     override val behandlingId: UUID,
+    override val sistEndretIBehandlingId: UUID = behandlingId,
     override val vurdering: Vurdering,
     override val begrunnelse: String = "",
     override val fraOgMedDato: LocalDate? = null,
@@ -28,6 +29,8 @@ data class VilkårMedlemskap(
     val regelverk: Regelverk,
 ) : VilkårPeriode<VilkårMedlemskap> {
     override fun kopierTilBehandling(behandlingId: UUID) = copy(id = UUID.randomUUID(), behandlingId = behandlingId, sporbar = Sporbar())
+
+    override fun medSistEndretIBehandling(behandlingId: UUID) = copy(sistEndretIBehandlingId = behandlingId)
 
     override fun kopierMedTidsrom(
         id: UUID,

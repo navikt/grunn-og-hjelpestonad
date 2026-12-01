@@ -7,6 +7,7 @@ import java.util.UUID
 data class TrygdetidResponse(
     val id: UUID,
     val behandlingId: UUID,
+    val sistEndretIBehandlingId: UUID,
     val antallÅr: Int,
     val kilde: TrygdetidKilde,
     val begrunnelse: String,
@@ -27,6 +28,7 @@ fun Trygdetid.tilResponse() =
     TrygdetidResponse(
         id = this.id,
         behandlingId = this.behandlingId,
+        sistEndretIBehandlingId = this.sistEndretIBehandlingId,
         antallÅr = this.antallÅr,
         kilde = this.kilde,
         begrunnelse = this.begrunnelse,

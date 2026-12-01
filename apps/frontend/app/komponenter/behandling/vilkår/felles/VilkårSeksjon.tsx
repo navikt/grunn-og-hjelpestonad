@@ -35,7 +35,12 @@ export interface VilkårGruppering<T> {
   className?: string;
 }
 
-export function VilkårSeksjon<T extends FellesVilkårPeriodeFelter & { erVilkårOppfylt: boolean }>({
+export function VilkårSeksjon<
+  T extends FellesVilkårPeriodeFelter & {
+    erVilkårOppfylt: boolean;
+    sistEndretIBehandlingId: string;
+  },
+>({
   nøkkel,
   perioder,
   hentefeilTekst,

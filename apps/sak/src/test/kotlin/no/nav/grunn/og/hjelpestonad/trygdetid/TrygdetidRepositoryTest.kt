@@ -45,6 +45,16 @@ class TrygdetidRepositoryTest(
     }
 
     @Test
+    fun `trygdetid lagrer behandlingen den sist ble endret i`() {
+        val forrigeBehandlingId = opprettBehandling()
+        val behandlingId = opprettBehandling()
+
+        trygdetidRepository.insert(trygdetid(behandlingId).copy(sistEndretIBehandlingId = forrigeBehandlingId))
+
+        assertThat(trygdetidRepository.findByBehandlingId(behandlingId).single().sistEndretIBehandlingId).isEqualTo(forrigeBehandlingId)
+    }
+
+    @Test
     fun `MIGRERING lagres og hentes på behandling`() {
         val behandlingId = opprettBehandling()
         val trygdetid = trygdetid(behandlingId, antallÅr = 25, kilde = TrygdetidKilde.MIGRERING)
@@ -79,6 +89,24 @@ class TrygdetidRepositoryTest(
     }
 
     @Test
+    fun `begrunnelse på 2000 tegn godtas for trygdetid`() {
+        val behandlingId = opprettBehandling()
+
+        assertThatCode {
+            trygdetidRepository.insert(trygdetid(behandlingId, begrunnelse = "a".repeat(2000)))
+        }.doesNotThrowAnyException()
+    }
+
+    @Test
+    fun `begrunnelse på 2001 tegn avvises for trygdetid`() {
+        val behandlingId = opprettBehandling()
+
+        assertThatThrownBy {
+            trygdetidRepository.insert(trygdetid(behandlingId, begrunnelse = "a".repeat(2001)))
+        }.hasStackTraceContaining("trygdetid_begrunnelse_maks_lengde")
+    }
+
+    @Test
     fun `under 0 og over 40 år avvises`() {
         val behandlingId = opprettBehandling()
 
@@ -97,9 +125,10 @@ class TrygdetidRepositoryTest(
 
         assertThatThrownBy {
             jdbcTemplate.update(
-                "INSERT INTO trygdetid (id, behandling_id, antall_aar, kilde, opprettet_av, opprettet_tid, endret_av, endret_tid) " +
-                    "VALUES (?, ?, 10, 'ANNET', 'test', now(), 'test', now())",
+                "INSERT INTO trygdetid (id, behandling_id, sist_endret_i_behandling_id, antall_aar, kilde, opprettet_av, opprettet_tid, endret_av, endret_tid) " +
+                    "VALUES (?, ?, ?, 10, 'ANNET', 'test', now(), 'test', now())",
                 UUID.randomUUID(),
+                behandlingId,
                 behandlingId,
             )
         }.hasStackTraceContaining("trygdetid_kilde_gyldig")

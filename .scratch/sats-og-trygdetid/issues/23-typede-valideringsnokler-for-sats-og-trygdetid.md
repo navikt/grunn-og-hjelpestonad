@@ -1,6 +1,6 @@
 # Bruk typede valideringsnøkler i feiloppsummeringen for sats og trygdetid
 
-Status: ready-for-human
+Status: resolved
 
 ## Bakgrunn
 
@@ -21,13 +21,13 @@ Spec: [Sats og trygdetid](../spec.md).
 
 ## Akseptkriterier
 
-- [ ] OpenAPI og genererte typer angir nøyaktig hvilke feilnøkler som er tillatt. Backend mapper interne feil eksplisitt, uten en reservegren som behandler ukjente nøkler som ekstrautgifter.
-- [ ] En ny responsnøkkel gir TypeScript-feil i tabellen etter at API-typene er regenerert, inntil siden håndterer nøkkelen.
-- [ ] Ingen nøkkelbaserte ternary-uttrykk eller foreldreløs `vilkår`-gren gjenstår i feiloppsummeringen.
-- [ ] Høyst én feil per nøkkel er sikret og testet, også når både medlemskap og diagnose mangler. Feilinformasjonen beholdes, og React-`key` er unik uten indeks.
-- [ ] Lenker navigerer til inngangsvilkår eller åpner og fokuserer riktig seksjon for ekstrautgifter og trygdetid, også ved gjentatte klikk.
-- [ ] Feiloppsummeringen får fortsatt fokus ved valideringsfeil. Overskriften følger steg 1.
-- [ ] Backend-tester dekker responsnøkler og flere inngangsvilkårsfeil. Frontend verifiseres med `pnpm exec tsc`, relevante tester, lint og formatkontroll. Feilnavigeringen prøves i nettleseren.
+- [x] OpenAPI og genererte typer angir nøyaktig hvilke feilnøkler som er tillatt. Backend mapper interne feil eksplisitt, uten en reservegren som behandler ukjente nøkler som ekstrautgifter.
+- [x] En ny responsnøkkel gir TypeScript-feil i tabellen etter at API-typene er regenerert, inntil siden håndterer nøkkelen.
+- [x] Ingen nøkkelbaserte ternary-uttrykk eller foreldreløs `vilkår`-gren gjenstår i feiloppsummeringen.
+- [x] Høyst én feil per nøkkel er sikret og testet, også når både medlemskap og diagnose mangler. Feilinformasjonen beholdes, og React-`key` er unik uten indeks.
+- [x] Lenker navigerer til inngangsvilkår eller åpner og fokuserer riktig seksjon for ekstrautgifter og trygdetid, også ved gjentatte klikk.
+- [x] Feiloppsummeringen får fortsatt fokus ved valideringsfeil. Overskriften følger steg 1.
+- [x] Backend-tester dekker responsnøkler og flere inngangsvilkårsfeil. Frontend verifiseres med `pnpm exec tsc`, relevante tester, lint og formatkontroll. Feilnavigeringen prøves i nettleseren.
 
 ## Berørt kode
 
@@ -43,3 +43,5 @@ Ingen nye beregningsregler eller stegstyring. Behold generell feilvisning ved an
 ## Comments
 
 Brukeren ønsker denne oppryddingen i en egen PR.
+
+**2026-11-28:** Verifisert implementert på `main` (`Valideringsnøkkel`, `SatsOgTrygdetidControllerTest`, genererte typer og `feilnavigering` i `satsOgTrygdetid.tsx`) og satt til `resolved`.

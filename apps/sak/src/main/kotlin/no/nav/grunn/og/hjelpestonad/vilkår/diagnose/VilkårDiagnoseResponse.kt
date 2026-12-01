@@ -8,6 +8,7 @@ import java.util.UUID
 data class VilkårDiagnoseResponse(
     val id: UUID,
     val behandlingId: UUID,
+    val sistEndretIBehandlingId: UUID,
     val diagnose: DiagnosekodeResponse,
     val erYrkesskade: Boolean,
     val vurdering: Vurdering,
@@ -31,6 +32,7 @@ fun VilkårDiagnose.tilResponse() =
     VilkårDiagnoseResponse(
         id = this.id,
         behandlingId = this.behandlingId,
+        sistEndretIBehandlingId = this.sistEndretIBehandlingId,
         diagnose = DiagnosekodeResponse(kode = this.kode, tekst = this.tekst),
         erYrkesskade = this.erYrkesskade,
         vurdering = this.vurdering,

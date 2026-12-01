@@ -95,7 +95,9 @@ abstract class PeriodeMedBegrunnelseService<P : PeriodeMedBegrunnelse<P>, R : Pe
         validerBegrunnelse(request.begrunnelse)
         val eksisterendePeriode = request.id?.let { hentPeriodePåBehandling(behandlingId, it) }
         valider(request = request, behandlingId = behandlingId, eksisterendePeriode = eksisterendePeriode)
-        val periode = eksisterendePeriode?.oppdaterMed(request) ?: nyPeriode(behandlingId, request)
+        val periode =
+            (eksisterendePeriode?.oppdaterMed(request) ?: nyPeriode(behandlingId, request))
+                .medSistEndretIBehandling(behandlingId)
 
         val perioder = repository.findByBehandlingId(behandlingId).medNyPeriode(periode)
         validerTidslinje(perioder)

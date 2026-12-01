@@ -1,6 +1,6 @@
 # Lagre behandlingssteg og krev ny fullføring etter grunnlagsendringer
 
-Status: ready-for-human
+Status: resolved
 
 ## Bakgrunn
 
