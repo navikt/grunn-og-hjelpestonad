@@ -60,7 +60,7 @@ class BeregnTilkjentYtelseServiceTest {
     }
 
     @Test
-    fun `beregning beholder desimaler og åpen sluttdato frem til oppdrag`() {
+    fun `beregning lagrer tilkjent ytelse med desimaler og åpen periode`() {
         val tilkjentYtelse = slot<TilkjentYtelse>()
         every { tilkjentYtelseService.lagre(capture(tilkjentYtelse)) } returns Unit
         service.beregnOgLagreTilkjentYtelse(behandlingId)

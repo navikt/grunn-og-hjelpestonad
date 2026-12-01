@@ -22,6 +22,7 @@ import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -132,8 +133,8 @@ class OppdragClientTest {
         listOf(PATH, IVERKSETT_PATH).forEach { path ->
             val forespørsel = wireMockServer.findAll(postRequestedFor(urlEqualTo(path))).single()
             val utbetalingsperiode = jacksonObjectMapper().readTree(forespørsel.bodyAsString)["utbetalingsperiode"][0]
-            assertEquals(true, utbetalingsperiode.has("vedtakdatoTom"))
-            assertEquals(true, utbetalingsperiode["vedtakdatoTom"].isNull)
+            assertTrue(utbetalingsperiode.has("vedtakdatoTom"))
+            assertTrue(utbetalingsperiode["vedtakdatoTom"].isNull)
         }
     }
 
