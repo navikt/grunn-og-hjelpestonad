@@ -133,10 +133,7 @@ export default function ArsakBehandling() {
         </VStack>
       </Box>
 
-      <StegNavigering
-        stegPath={STEG_PATH}
-        nesteDisabled={laster || (!erLesevisning && !erLagret)}
-      />
+      <StegNavigering stegPath={STEG_PATH} nesteDisabled={laster || !erLagret} />
     </VStack>
   );
 }
