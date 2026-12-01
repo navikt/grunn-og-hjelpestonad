@@ -14,17 +14,11 @@ data class HentAnsvarligSaksbehandlerRequest(
     val behandlingId: UUID,
 )
 
-data class FordelOppgaveRequest(
-    val behandlingId: UUID,
-    val saksbehandler: String,
-)
-
 @RestController
 @PreAuthorize("hasRole('SAKSBEHANDLER')")
 @RequestMapping(path = ["/api/oppgave"])
 class OppgaveController(
     private val ansvarligSaksbehandlerService: AnsvarligSaksbehandlerService,
-    private val oppgaveService: OppgaveService,
     private val tilgangService: TilgangService,
 ) {
     @PostMapping("/ansvarlig-saksbehandler")
@@ -35,18 +29,5 @@ class OppgaveController(
         tilgangService.validerTilgangTilBehandling(request.behandlingId)
         val ansvarligSaksbehandler = ansvarligSaksbehandlerService.hentAnsvarligSaksbehandler(request.behandlingId)
         return ResponseEntity.ok(ansvarligSaksbehandler)
-    }
-
-    @PostMapping("/fordel")
-    fun fordelOppgave(
-        @RequestBody request: FordelOppgaveRequest,
-    ): ResponseEntity<Long> {
-        tilgangService.validerTilgangTilBehandling(request.behandlingId)
-        val oppgaveId =
-            oppgaveService.fordelOppgave(
-                behandlingId = request.behandlingId,
-                saksbehandler = request.saksbehandler,
-            )
-        return ResponseEntity.ok(oppgaveId)
     }
 }

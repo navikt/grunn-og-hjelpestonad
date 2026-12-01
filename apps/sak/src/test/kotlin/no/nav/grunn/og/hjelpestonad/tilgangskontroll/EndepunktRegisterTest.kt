@@ -3,10 +3,12 @@ package no.nav.grunn.og.hjelpestonad.tilgangskontroll
 import no.nav.grunn.og.hjelpestonad.beslutter.BeslutterController
 import no.nav.grunn.og.hjelpestonad.security.Rolle
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
+import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider
 import org.springframework.core.annotation.AnnotatedElementUtils
 import org.springframework.core.env.MapPropertySource
@@ -116,6 +118,27 @@ class EndepunktRegisterTest {
         }
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = ["dev", "local-mock"])
+    fun `fordel oppgave finnes når dev eller local-mock er aktiv uten prod`(profil: String) {
+        assertTrue(
+            "FordelOppgaveController#fordelOppgave" in alleHandlermetoder(listOf(profil)).keys,
+            "FordelOppgaveController skal være aktiv for profilen $profil",
+        )
+    }
+
+    // Tom streng er ingen aktiv profil. Kombinasjonene med prod skal aldri slippe inn fordel oppgave.
+    @ParameterizedTest
+    @ValueSource(strings = ["", "ukjent", "prod", "dev,prod", "local-mock,prod", "ukjent,prod"])
+    fun `fordel oppgave finnes ikke uten dev eller local-mock og aldri med prod`(aktiveProfiler: String) {
+        val profiler = aktiveProfiler.split(",").filter(String::isNotBlank)
+
+        assertFalse(
+            "FordelOppgaveController#fordelOppgave" in alleHandlermetoder(profiler).keys,
+            "FordelOppgaveController skal ikke være aktiv for profilene $profiler",
+        )
+    }
+
     private fun handlereRollenSlipperInnPå(rolle: Rolle): Set<String> =
         alleHandlermetoder()
             .filterValues { handlermetode -> rolleSlipperInn(rolle, handlermetode) == true }
@@ -135,12 +158,12 @@ class EndepunktRegisterTest {
 
     private fun alleHandlere(): Set<String> = alleHandlermetoder().keys
 
-    private fun alleHandlermetoder(): Map<String, Method> {
+    private fun alleHandlermetoder(aktiveProfiler: List<String> = listOf("dev")): Map<String, Method> {
         // Skanneren tar hensyn til @Profile og @ConditionalOnProperty. "dev" tar med controllere som bare finnes i dev,
         // som UnleashController, og egenskapene slår på controllere som ellers er av.
         val miljø =
             StandardEnvironment().apply {
-                setActiveProfiles("dev")
+                setActiveProfiles(*aktiveProfiler.toTypedArray())
                 propertySources.addFirst(MapPropertySource("endepunktregister", PÅSLÅTTE_CONTROLLERE))
             }
         val skanner = ClassPathScanningCandidateComponentProvider(false, miljø)
@@ -194,7 +217,7 @@ class EndepunktRegisterTest {
                 "OppdragIverksettingController#iverksettMotOppdrag",
                 "OppdragIverksettingController#hentOppdragStatus",
                 "OppgaveController#hentAnsvarligSaksbehandler",
-                "OppgaveController#fordelOppgave",
+                "FordelOppgaveController#fordelOppgave",
                 "PdlController#hentPerson",
                 "SafController#hentJournalPostForBrukerId",
                 "SafController#hentDokumentSomPdf",
@@ -232,6 +255,7 @@ class EndepunktRegisterTest {
                 "BrevController#hentMellomlagretBrev",
                 "EndringshistorikkController#hentEndringshistorikk",
                 "FagsakController#hentFagsak",
+                "FordelOppgaveController#fordelOppgave",
                 "InfotrygdController#hentStønaderForPerson",
                 "InfotrygdController#hentGjeldendePerioderForPerson",
                 "InngangsvilkårStegController#hentPerioderMedOppfylteInngangsvilkår",
@@ -252,10 +276,11 @@ class EndepunktRegisterTest {
                 "ÅrsakBehandlingController#hentÅrsakBehandling",
             )
 
-        // Beslutterens handlinger i totrinnskontrollen. Lesetilgang slipper ikke inn på dem.
+        // Beslutterens handlinger som endrer data, også utenfor totrinnskontrollen. Lesetilgang slipper ikke inn på dem.
         private val BESLUTTER_HANDLINGER =
             setOf(
                 "BrevController#lagBrevTask",
+                "FordelOppgaveController#fordelOppgave",
                 "IverksettVedtaksbrevController#lagIverksettVedtaksbrevTask",
                 "IverksettVedtaksbrevController#distribuerVedtaksbrev",
             )
