@@ -395,7 +395,6 @@ export const zVilkårMedlemskapRequest = z.object({
 export const zVilkårMedlemskapResponse = z.object({
     id: z.uuid(),
     behandlingId: z.uuid(),
-    sistEndretIBehandlingId: z.uuid(),
     regelverk: z.enum(['NASJONALE_REGLER', 'EØS_FORORDNINGEN']),
     vurdering: z.enum(['JA', 'NEI']),
     begrunnelse: z.string(),
@@ -438,7 +437,6 @@ export const zVilkårEkstrautgifterRequest = z.object({
 export const zVilkårEkstrautgifterResponse = z.object({
     id: z.uuid(),
     behandlingId: z.uuid(),
-    sistEndretIBehandlingId: z.uuid(),
     vurdering: z.enum(['JA', 'NEI']),
     sats: z.enum([
         'SATS_1',
@@ -468,7 +466,6 @@ export const zVilkårDiagnoseRequest = z.object({
 export const zVilkårDiagnoseResponse = z.object({
     id: z.uuid(),
     behandlingId: z.uuid(),
-    sistEndretIBehandlingId: z.uuid(),
     diagnose: zDiagnosekodeResponse,
     erYrkesskade: z.boolean(),
     vurdering: z.enum(['JA', 'NEI']),
@@ -495,7 +492,6 @@ export const zTrygdetidRequest = z.object({
 export const zTrygdetidResponse = z.object({
     id: z.uuid(),
     behandlingId: z.uuid(),
-    sistEndretIBehandlingId: z.uuid(),
     antallÅr: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
     kilde: z.enum([
         'ALDERSPENSJON',
@@ -543,44 +539,6 @@ export const zOpprettRequest = z.object({
 
 export const zOpprettBehandlingResponse = z.object({
     behandlingId: z.uuid()
-});
-
-export const zHentRequest = z.object({
-    behandlingId: z.uuid()
-});
-
-export const zBehandlingResponse = z.object({
-    id: z.uuid(),
-    fagsakId: z.uuid(),
-    forrigeBehandlingId: z.uuid().nullish(),
-    status: z.enum([
-        'OPPRETTET',
-        'UTREDES',
-        'FATTER_VEDTAK',
-        'IVERKSETTER_VEDTAK',
-        'FERDIGSTILT'
-    ]),
-    sistEndret: z.iso.datetime({ local: true }),
-    sistEndretAv: z.string(),
-    opprettet: z.iso.datetime({ local: true }),
-    opprettetAv: z.string(),
-    resultat: z.enum([
-        'INNVILGET',
-        'OPPHØRT',
-        'AVSLÅTT',
-        'IKKE_SATT',
-        'HENLAGT'
-    ]),
-    gjeldendeSteg: z.enum([
-        'ÅRSAK',
-        'INNGANGSVILKÅR',
-        'SATS_OG_TRYGDETID',
-        'VEDTAK_OG_BREV'
-    ])
-});
-
-export const zHentBehandlingerRequest = z.object({
-    fagsakId: z.uuid()
 });
 
 export const zHenleggRequest = z.object({
@@ -734,6 +692,36 @@ export const zTotrinnskontrollStatusResponse = z.object({
     totrinnskontroll: zTotrinnskontrollDto.nullish()
 });
 
+export const zBehandlingResponse = z.object({
+    id: z.uuid(),
+    fagsakId: z.uuid(),
+    forrigeBehandlingId: z.uuid().nullish(),
+    status: z.enum([
+        'OPPRETTET',
+        'UTREDES',
+        'FATTER_VEDTAK',
+        'IVERKSETTER_VEDTAK',
+        'FERDIGSTILT'
+    ]),
+    sistEndret: z.iso.datetime({ local: true }),
+    sistEndretAv: z.string(),
+    opprettet: z.iso.datetime({ local: true }),
+    opprettetAv: z.string(),
+    resultat: z.enum([
+        'INNVILGET',
+        'OPPHØRT',
+        'AVSLÅTT',
+        'IKKE_SATT',
+        'HENLAGT'
+    ]),
+    gjeldendeSteg: z.enum([
+        'ÅRSAK',
+        'INNGANGSVILKÅR',
+        'SATS_OG_TRYGDETID',
+        'VEDTAK_OG_BREV'
+    ])
+});
+
 export const zFalskIdentitetResponse = z.object({
     harFalskIdentitet: z.boolean()
 });
@@ -878,6 +866,15 @@ export const zSøkDiagnosekoderBody = zDiagnosekodeSøkRequest;
  * OK
  */
 export const zSøkDiagnosekoderResponse = z.array(zDiagnosekodeResponse);
+
+export const zFyllUtBehandlingPath = z.object({
+    behandlingId: z.uuid()
+});
+
+/**
+ * Behandlingen er fylt ut med standardverdier for dev.
+ */
+export const zFyllUtBehandlingResponse = z.void();
 
 export const zOppdaterBrevmottakereBody = z.array(zBrevmottakerRequest);
 
@@ -1038,20 +1035,6 @@ export const zOpprettBehandlingBody = zOpprettRequest;
  * OK
  */
 export const zOpprettBehandlingResponse2 = zOpprettBehandlingResponse;
-
-export const zHentBehandlingBody = zHentRequest;
-
-/**
- * OK
- */
-export const zHentBehandlingResponse = zBehandlingResponse;
-
-export const zHentBehandlingerBody = zHentBehandlingerRequest;
-
-/**
- * OK
- */
-export const zHentBehandlingerResponse = z.array(zBehandlingResponse);
 
 export const zHenleggBehandlingBody = zHenleggRequest;
 
@@ -1236,6 +1219,15 @@ export const zHentTotrinnskontrollStatusPath = z.object({
  */
 export const zHentTotrinnskontrollStatusResponse = zTotrinnskontrollStatusResponse;
 
+export const zHentBehandlingPath = z.object({
+    behandlingId: z.uuid()
+});
+
+/**
+ * OK
+ */
+export const zHentBehandlingResponse = zBehandlingResponse;
+
 export const zHentPerioderMedOppfylteInngangsvilkårPath = z.object({
     behandlingId: z.uuid()
 });
@@ -1262,6 +1254,15 @@ export const zHentFalskIdentitetPath = z.object({
  * OK
  */
 export const zHentFalskIdentitetResponse = zFalskIdentitetResponse;
+
+export const zHentBehandlingerPath = z.object({
+    fagsakId: z.uuid()
+});
+
+/**
+ * OK
+ */
+export const zHentBehandlingerResponse = z.array(zBehandlingResponse);
 
 export const zSlettMedlemskapPeriodePath = z.object({
     behandlingId: z.uuid(),
