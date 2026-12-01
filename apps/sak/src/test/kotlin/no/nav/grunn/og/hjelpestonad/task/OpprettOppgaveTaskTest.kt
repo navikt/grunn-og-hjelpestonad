@@ -17,8 +17,8 @@ class OpprettOppgaveTaskTest {
     private val task = OpprettOppgaveTask(oppgaveService)
 
     @Test
-    fun `oppgaveopprettelse forsøkes ikke på nytt automatisk`() {
-        assertThat(task.retry.maxAntallFeil).isEqualTo(1)
+    fun `oppgaveopprettelse er konfigurert for automatisk nytt forsøk`() {
+        assertThat(task.retry.maxAntallFeil).isGreaterThan(1)
     }
 
     @Test
