@@ -342,6 +342,7 @@ export type VilkårMedlemskapRequest = {
 export type VilkårMedlemskapResponse = {
     id: string;
     behandlingId: string;
+    sistEndretIBehandlingId: string;
     regelverk: 'NASJONALE_REGLER' | 'EØS_FORORDNINGEN';
     vurdering: 'JA' | 'NEI';
     begrunnelse: string;
@@ -368,6 +369,7 @@ export type VilkårEkstrautgifterRequest = {
 export type VilkårEkstrautgifterResponse = {
     id: string;
     behandlingId: string;
+    sistEndretIBehandlingId: string;
     vurdering: 'JA' | 'NEI';
     sats?: 'SATS_1' | 'SATS_2' | 'SATS_3' | 'SATS_4' | 'SATS_5' | 'SATS_6' | null;
     ekstrautgifter: Array<Ekstrautgift>;
@@ -390,6 +392,7 @@ export type VilkårDiagnoseRequest = {
 export type VilkårDiagnoseResponse = {
     id: string;
     behandlingId: string;
+    sistEndretIBehandlingId: string;
     diagnose: DiagnosekodeResponse;
     erYrkesskade: boolean;
     vurdering: 'JA' | 'NEI';
@@ -411,6 +414,7 @@ export type TrygdetidRequest = {
 export type TrygdetidResponse = {
     id: string;
     behandlingId: string;
+    sistEndretIBehandlingId: string;
     antallÅr: number;
     kilde: 'ALDERSPENSJON' | 'UFØRETRYGD' | 'MIGRERING' | 'INGEN';
     begrunnelse: string;
@@ -797,21 +801,6 @@ export type SøkDiagnosekoderResponses = {
 };
 
 export type SøkDiagnosekoderResponse = SøkDiagnosekoderResponses[keyof SøkDiagnosekoderResponses];
-
-export type FyllUtBehandlingData = {
-    body?: never;
-    path: {
-        behandlingId: string;
-    };
-    query?: never;
-    url: '/api/dev/behandling/{behandlingId}/fyll-ut';
-};
-
-export type FyllUtBehandlingResponses = {
-    204: void;
-};
-
-export type FyllUtBehandlingResponse = FyllUtBehandlingResponses[keyof FyllUtBehandlingResponses];
 
 export type OppdaterBrevmottakereData = {
     body: Array<BrevmottakerRequest>;
