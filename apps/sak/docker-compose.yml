@@ -42,7 +42,7 @@ services:
                           "claims": {
                             "NAVident": "B123456",
                             "groups": [
-                              "7ce9d1d2-d149-4324-832b-8d459762a102"
+                              "84c4a287-abd6-46c1-bf93-dbf90f1a326d"
                             ],
                             "name": "Mock Beslutter",
                             "preferred_username": "mock.beslutter@nav.no",
