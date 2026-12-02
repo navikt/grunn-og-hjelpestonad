@@ -16,7 +16,6 @@ import {
 } from "~/komponenter/behandling/vilkår/felles/valideringsfeilFra";
 import { feilmeldingFra } from "~/komponenter/behandling/vilkår/felles/feilmeldingFra";
 import { useStegNavigering } from "~/hooks/useStegNavigering";
-import { useErLesevisning } from "~/hooks/useErLesevisning";
 import { useApiKall } from "~/komponenter/behandling/vilkår/felles/useApiKall";
 
 export function meta(_: Route.MetaArgs) {
@@ -29,7 +28,6 @@ export default function SatsOgTrygdetid() {
   const { behandlingId, hentBehandlingPåNytt } = useBehandlingContext();
   const navigate = useNavigate();
   const { navigerTilNeste } = useStegNavigering(STEG_PATH);
-  const erLesevisning = useErLesevisning();
   const { kall: fullførSteg, laster: fullfører } =
     useApiKall<Parameters<typeof fullførSatsOgTrygdetid>[0]>(fullførSatsOgTrygdetid);
   const [valideringsfeil, settValideringsfeil] = useState<Valideringsfeil[]>([]);
@@ -129,7 +127,7 @@ export default function SatsOgTrygdetid() {
       )}
       <StegNavigering
         stegPath={STEG_PATH}
-        onNeste={erLesevisning ? navigerTilNeste : fullfør}
+        onNeste={fullfør}
         nesteLaster={fullfører}
         nesteDisabled={fullfører || !behandlingId}
       />
