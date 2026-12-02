@@ -86,35 +86,6 @@ class PdlClient(
         }
     }
 
-    fun hentFamilieRelasjoner(request: PdlRequest): FamilieRelasjonerResponse? {
-        logger.info("Utfører PDL-operasjon: hentFamilieRelasjoner")
-        try {
-            val pdlResponse =
-                pdlRestClient
-                    .post()
-                    .uri("/graphql")
-                    .headers { it.addAll(lagPdlOnBehalfOfHeaders()) }
-                    .body(request)
-                    .retrieve()
-                    .body(PdlResponseFamilierelasjoner::class.java)
-
-            håndterPdlErrors(pdlResponse?.errors, "hentFamilieRelasjoner")
-            return pdlResponse?.data
-        } catch (e: Exception) {
-            when (e) {
-                is PdlException, is ManglerTilgangIPdlException -> {
-                    throw e
-                }
-
-                else -> {
-                    logger.error("Feil ved kall til PDL")
-                    secureLogger.error("Feil ved kall til PDL", e)
-                    throw PdlException("Teknisk feil ved henting av navn fra PDL", e)
-                }
-            }
-        }
-    }
-
     fun hentFaktagrunnlag(request: PdlRequest): PersonFaktagrunnlag? {
         logger.info("Utfører PDL-operasjon: hentFaktagrunnlag")
         try {
@@ -193,9 +164,9 @@ class PdlClient(
     private fun pdlHeaders(): HttpHeaders =
         HttpHeaders().apply {
             contentType = MediaType.APPLICATION_JSON
-            set("Tema", "EYO")
-            set("behandlingsnummer", "B373")
-            set("Permissive-Mode", "true") // Dropper validering av behandlingskatalog. Fjernes når app skal ut i prod
+            set("Tema", "GRU")
+            // https://behandlingskatalog.ansatt.nav.no/process/purpose/GRUNN_OG_HJELPESTOENAD/6de784cf-0106-4c6b-b166-c9baaa7e3496
+            set("behandlingsnummer", "B1340")
         }
 
     private fun håndterPdlErrors(

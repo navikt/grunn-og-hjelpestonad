@@ -236,6 +236,63 @@ class PeriodeMedBegrunnelseServiceTest {
     }
 
     @Test
+    fun `endret arvet periode er sist endret i gjeldende behandling`() {
+        val arvet = TestPeriode(behandlingId = behandlingId, sistEndretIBehandlingId = FORRIGE_BEHANDLING_ID, begrunnelse = "Arvet", fraOgMedDato = null, tilOgMedDato = null)
+        every { repository.findById(arvet.id) } returns Optional.of(arvet)
+        every { repository.findByBehandlingId(behandlingId) } returns listOf(arvet)
+        val lagredePerioder = slot<List<TestPeriode>>()
+        every { repository.insertAll(capture(lagredePerioder)) } answers { firstArg() }
+
+        val endretPeriode = service.lagrePeriode(behandlingId, TestPeriodeRequest(id = arvet.id, begrunnelse = "Vurdert på nytt"))
+
+        assertThat(endretPeriode.sistEndretIBehandlingId).isEqualTo(behandlingId)
+        assertThat(lagredePerioder.captured.single().sistEndretIBehandlingId).isEqualTo(behandlingId)
+    }
+
+    @Test
+    fun `ny periode er sist endret i gjeldende behandling`() {
+        val nyPeriode = service.lagrePeriode(behandlingId, TestPeriodeRequest())
+
+        assertThat(nyPeriode.sistEndretIBehandlingId).isEqualTo(behandlingId)
+    }
+
+    @Test
+    fun `arvet periode som ikke blir berørt når en annen periode lagres, beholder behandlingen den sist ble endret i`() {
+        val arvet =
+            TestPeriode(
+                behandlingId = behandlingId,
+                sistEndretIBehandlingId = FORRIGE_BEHANDLING_ID,
+                begrunnelse = "Arvet",
+                fraOgMedDato = LocalDate.of(2024, 1, 1),
+                tilOgMedDato = LocalDate.of(2024, 12, 31),
+            )
+        every { repository.findByBehandlingId(behandlingId) } returns listOf(arvet)
+        val lagredePerioder = slot<List<TestPeriode>>()
+        every { repository.insertAll(capture(lagredePerioder)) } answers { firstArg() }
+
+        service.lagrePeriode(behandlingId, TestPeriodeRequest(fraOgMedDato = LocalDate.of(2025, 1, 1)))
+
+        assertThat(lagredePerioder.captured.single { it.id == arvet.id }.sistEndretIBehandlingId).isEqualTo(FORRIGE_BEHANDLING_ID)
+    }
+
+    @Test
+    fun `kopi av en kopi peker til behandlingen perioden sist ble endret i`() {
+        val førsteRevurderingId = UUID.randomUUID()
+        val andreRevurderingId = UUID.randomUUID()
+        val vurdert = TestPeriode(behandlingId = behandlingId, begrunnelse = "Vurdert", fraOgMedDato = null, tilOgMedDato = null)
+        every { repository.findByBehandlingId(behandlingId) } returns listOf(vurdert)
+
+        val førsteKopi = service.kopierPerioder(fraBehandlingId = behandlingId, tilBehandlingId = førsteRevurderingId).single()
+        every { repository.findByBehandlingId(førsteRevurderingId) } returns listOf(førsteKopi)
+        val andreKopi = service.kopierPerioder(fraBehandlingId = førsteRevurderingId, tilBehandlingId = andreRevurderingId).single()
+
+        assertThat(førsteKopi.behandlingId).isEqualTo(førsteRevurderingId)
+        assertThat(førsteKopi.sistEndretIBehandlingId).isEqualTo(behandlingId)
+        assertThat(andreKopi.behandlingId).isEqualTo(andreRevurderingId)
+        assertThat(andreKopi.sistEndretIBehandlingId).isEqualTo(behandlingId)
+    }
+
+    @Test
     fun `for lang begrunnelse avvises uten lagring eller historikk`() {
         assertFailsWith<UgyldigInput> {
             service.lagrePeriode(behandlingId, TestPeriodeRequest(begrunnelse = "a".repeat(2001)))
@@ -273,12 +330,15 @@ class PeriodeMedBegrunnelseServiceTest {
     data class TestPeriode(
         override val id: UUID = UUID.randomUUID(),
         override val behandlingId: UUID,
+        override val sistEndretIBehandlingId: UUID = behandlingId,
         override val begrunnelse: String,
         override val fraOgMedDato: LocalDate?,
         override val tilOgMedDato: LocalDate?,
         override val sporbar: Sporbar = Sporbar(),
     ) : PeriodeMedBegrunnelse<TestPeriode> {
         override fun kopierTilBehandling(behandlingId: UUID) = copy(id = UUID.randomUUID(), behandlingId = behandlingId, sporbar = Sporbar())
+
+        override fun medSistEndretIBehandling(behandlingId: UUID) = copy(sistEndretIBehandlingId = behandlingId)
 
         override fun kopierMedTidsrom(
             id: UUID,
@@ -330,6 +390,8 @@ class PeriodeMedBegrunnelseServiceTest {
 
     private companion object {
         const val HEMMELIG_BEGRUNNELSE = "Diabetes type 1"
+
+        val FORRIGE_BEHANDLING_ID: UUID = UUID.fromString("00000000-0000-0000-0000-000000000001")
 
         // Andre typer enn VILKÅR_VURDERING_*, slik at testen viser at servicen ikke har dem hardkodet.
         val OPPRETTET = EndringType.SENDT_TIL_BESLUTTER

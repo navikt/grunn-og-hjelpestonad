@@ -13,6 +13,8 @@ import no.nav.grunn.og.hjelpestonad.fagsak.domain.Personident
 import no.nav.grunn.og.hjelpestonad.fagsak.domain.StønadType
 import no.nav.grunn.og.hjelpestonad.vilkår.diagnose.VilkårDiagnose
 import no.nav.grunn.og.hjelpestonad.vilkår.diagnose.VilkårDiagnoseRepository
+import no.nav.grunn.og.hjelpestonad.vilkår.ekstrautgifter.VilkårEkstrautgifter
+import no.nav.grunn.og.hjelpestonad.vilkår.ekstrautgifter.VilkårEkstrautgifterRepository
 import no.nav.grunn.og.hjelpestonad.vilkår.medlemskap.Regelverk
 import no.nav.grunn.og.hjelpestonad.vilkår.medlemskap.VilkårMedlemskap
 import no.nav.grunn.og.hjelpestonad.vilkår.medlemskap.VilkårMedlemskapRepository
@@ -27,10 +29,14 @@ import java.util.UUID
 class VilkårRepositoryTest(
     private val vilkårMedlemskapRepository: VilkårMedlemskapRepository,
     private val vilkårDiagnoseRepository: VilkårDiagnoseRepository,
+    private val vilkårEkstrautgifterRepository: VilkårEkstrautgifterRepository,
     private val behandlingRepository: BehandlingRepository,
     private val fagsakRepository: FagsakRepository,
     private val fagsakPersonRepository: FagsakPersonRepository,
 ) : SpringContextTest() {
+    private val begrunnelsePåMaksLengde = "a".repeat(2000)
+    private val forLangBegrunnelse = "a".repeat(2001)
+
     @Test
     fun `medlemskap lagres og hentes på behandling`() {
         val behandlingId = opprettBehandling()
@@ -48,6 +54,38 @@ class VilkårRepositoryTest(
         val lagret = vilkårMedlemskapRepository.findByBehandlingId(behandlingId)
         assertThat(lagret).hasSize(1)
         assertThat(lagret.single().regelverk).isEqualTo(Regelverk.EØS_FORORDNINGEN)
+    }
+
+    @Test
+    fun `databasen godtar medlemskap med begrunnelse på 2000 tegn`() {
+        val behandlingId = opprettBehandling()
+
+        assertThatCode {
+            vilkårMedlemskapRepository.insert(
+                VilkårMedlemskap(
+                    behandlingId = behandlingId,
+                    regelverk = Regelverk.NASJONALE_REGLER,
+                    vurdering = Vurdering.JA,
+                    begrunnelse = begrunnelsePåMaksLengde,
+                ),
+            )
+        }.doesNotThrowAnyException()
+    }
+
+    @Test
+    fun `databasen avviser medlemskap med begrunnelse på 2001 tegn`() {
+        val behandlingId = opprettBehandling()
+
+        assertThatThrownBy {
+            vilkårMedlemskapRepository.insert(
+                VilkårMedlemskap(
+                    behandlingId = behandlingId,
+                    regelverk = Regelverk.NASJONALE_REGLER,
+                    vurdering = Vurdering.JA,
+                    begrunnelse = forLangBegrunnelse,
+                ),
+            )
+        }.hasStackTraceContaining("vilkar_medlemskap_begrunnelse_maks_lengde")
     }
 
     @Test
@@ -148,11 +186,99 @@ class VilkårRepositoryTest(
     }
 
     @Test
+    fun `databasen godtar diagnose med begrunnelse på 2000 tegn`() {
+        val behandlingId = opprettBehandling()
+
+        assertThatCode {
+            vilkårDiagnoseRepository.insert(diagnose(behandlingId, "E109", begrunnelse = begrunnelsePåMaksLengde))
+        }.doesNotThrowAnyException()
+    }
+
+    @Test
+    fun `databasen avviser diagnose med begrunnelse på 2001 tegn`() {
+        val behandlingId = opprettBehandling()
+
+        assertThatThrownBy {
+            vilkårDiagnoseRepository.insert(diagnose(behandlingId, "E109", begrunnelse = forLangBegrunnelse))
+        }.hasStackTraceContaining("vilkar_diagnose_begrunnelse_maks_lengde")
+    }
+
+    @Test
+    fun `databasen godtar ekstrautgifter med begrunnelse på 2000 tegn`() {
+        val behandlingId = opprettBehandling()
+
+        assertThatCode {
+            vilkårEkstrautgifterRepository.insert(
+                VilkårEkstrautgifter(
+                    behandlingId = behandlingId,
+                    vurdering = Vurdering.NEI,
+                    begrunnelse = begrunnelsePåMaksLengde,
+                ),
+            )
+        }.doesNotThrowAnyException()
+    }
+
+    @Test
+    fun `databasen avviser ekstrautgifter med begrunnelse på 2001 tegn`() {
+        val behandlingId = opprettBehandling()
+
+        assertThatThrownBy {
+            vilkårEkstrautgifterRepository.insert(
+                VilkårEkstrautgifter(
+                    behandlingId = behandlingId,
+                    vurdering = Vurdering.NEI,
+                    begrunnelse = forLangBegrunnelse,
+                ),
+            )
+        }.hasStackTraceContaining("vilkar_ekstrautgifter_begrunnelse_maks_lengde")
+    }
+
+    @Test
     fun `databasen avviser diagnose uten kode`() {
         val behandlingId = opprettBehandling()
 
         assertThatThrownBy { vilkårDiagnoseRepository.insert(diagnose(behandlingId, "   ")) }
             .hasStackTraceContaining("vilkar_diagnose_kode_ikke_tom")
+    }
+
+    @Test
+    fun `vilkårsperiodene lagrer behandlingen de sist ble endret i`() {
+        val forrigeBehandlingId = opprettBehandling()
+        val behandlingId = opprettBehandling()
+        val medlemskap =
+            VilkårMedlemskap(
+                behandlingId = behandlingId,
+                sistEndretIBehandlingId = forrigeBehandlingId,
+                regelverk = Regelverk.NASJONALE_REGLER,
+                vurdering = Vurdering.JA,
+            )
+        val diagnose = diagnose(behandlingId, "E109").copy(sistEndretIBehandlingId = forrigeBehandlingId)
+        val ekstrautgifter =
+            VilkårEkstrautgifter(behandlingId = behandlingId, sistEndretIBehandlingId = forrigeBehandlingId, vurdering = Vurdering.NEI)
+
+        vilkårMedlemskapRepository.insert(medlemskap)
+        vilkårDiagnoseRepository.insert(diagnose)
+        vilkårEkstrautgifterRepository.insert(ekstrautgifter)
+
+        assertThat(vilkårMedlemskapRepository.findByBehandlingId(behandlingId).single().sistEndretIBehandlingId).isEqualTo(forrigeBehandlingId)
+        assertThat(vilkårDiagnoseRepository.findByBehandlingId(behandlingId).single().sistEndretIBehandlingId).isEqualTo(forrigeBehandlingId)
+        assertThat(vilkårEkstrautgifterRepository.findByBehandlingId(behandlingId).single().sistEndretIBehandlingId).isEqualTo(forrigeBehandlingId)
+    }
+
+    @Test
+    fun `databasen avviser sist endret i en behandling som ikke finnes`() {
+        val behandlingId = opprettBehandling()
+
+        assertThatThrownBy {
+            vilkårMedlemskapRepository.insert(
+                VilkårMedlemskap(
+                    behandlingId = behandlingId,
+                    sistEndretIBehandlingId = UUID.randomUUID(),
+                    regelverk = Regelverk.NASJONALE_REGLER,
+                    vurdering = Vurdering.JA,
+                ),
+            )
+        }.hasStackTraceContaining("sist_endret_i_behandling_id")
     }
 
     @Test
@@ -174,13 +300,14 @@ class VilkårRepositoryTest(
         kode: String,
         erYrkesskade: Boolean = false,
         fraOgMedDato: LocalDate? = null,
+        begrunnelse: String = "Test",
     ) = VilkårDiagnose(
         behandlingId = behandlingId,
         kode = kode,
         tekst = "Tekst fra kodeverket",
         erYrkesskade = erYrkesskade,
         vurdering = Vurdering.JA,
-        begrunnelse = "Test",
+        begrunnelse = begrunnelse,
         fraOgMedDato = fraOgMedDato,
     )
 

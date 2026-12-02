@@ -6,7 +6,7 @@
 
 **Blocked by:** 04, 07, 08, 15
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Spec: [spec.md](../spec.md)
 

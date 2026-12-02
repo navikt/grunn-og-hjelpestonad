@@ -1,5 +1,6 @@
 import React from "react";
 import { Button, FormSummary, HStack, Heading, Tag, VStack } from "@navikt/ds-react";
+import { useBehandlingContext } from "~/fellesContext/BehandlingContext";
 import { visPeriode } from "./useVilkårSkjema";
 
 export interface Detalj {
@@ -34,6 +35,7 @@ export function PeriodeRedigering({
 export function PeriodeKort({
   fraOgMedDato,
   tilOgMedDato,
+  sistEndretIBehandlingId,
   erVilkårOppfylt,
   detaljer,
   onEndre,
@@ -44,6 +46,7 @@ export function PeriodeKort({
 }: {
   fraOgMedDato?: string | null;
   tilOgMedDato?: string | null;
+  sistEndretIBehandlingId: string;
   erVilkårOppfylt?: boolean;
   detaljer: Detalj[];
   onEndre?: () => void;
@@ -51,6 +54,8 @@ export function PeriodeKort({
   sletter?: boolean;
   opptatt?: boolean;
 }) {
+  const { behandlingId } = useBehandlingContext();
+  const erFraTidligereBehandling = sistEndretIBehandlingId !== behandlingId;
   const status =
     erVilkårOppfylt === undefined
       ? undefined
@@ -61,15 +66,22 @@ export function PeriodeKort({
   return (
     <FormSummary>
       <FormSummary.Header>
-        <HStack gap="space-12" align="center" wrap={false}>
+        <HStack gap="space-12" align="center">
           <FormSummary.Heading level="3">
             {visPeriode(fraOgMedDato, tilOgMedDato)}
           </FormSummary.Heading>
-          {status && (
-            <Tag variant="strong" size="small" data-color={status.farge}>
-              {status.tekst}
-            </Tag>
-          )}
+          <HStack gap="space-8" align="center">
+            {status && (
+              <Tag variant="strong" size="small" data-color={status.farge}>
+                {status.tekst}
+              </Tag>
+            )}
+            {erFraTidligereBehandling && (
+              <Tag variant="moderate" size="small" data-color="neutral">
+                Vurdert i tidligere behandling
+              </Tag>
+            )}
+          </HStack>
         </HStack>
       </FormSummary.Header>
 

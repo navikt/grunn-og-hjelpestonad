@@ -22,6 +22,7 @@ data class Trygdetid(
     @Id
     override val id: UUID = UUID.randomUUID(),
     override val behandlingId: UUID,
+    override val sistEndretIBehandlingId: UUID = behandlingId,
     /** Trygdetiden i hele år, fra alderspensjonen eller uføretrygden. Er alltid 40 når kilden er [TrygdetidKilde.INGEN]. */
     @Column("antall_aar")
     val antallÅr: Int,
@@ -33,6 +34,8 @@ data class Trygdetid(
     override val sporbar: Sporbar = Sporbar(),
 ) : PeriodeMedBegrunnelse<Trygdetid> {
     override fun kopierTilBehandling(behandlingId: UUID) = copy(id = UUID.randomUUID(), behandlingId = behandlingId, sporbar = Sporbar())
+
+    override fun medSistEndretIBehandling(behandlingId: UUID) = copy(sistEndretIBehandlingId = behandlingId)
 
     override fun kopierMedTidsrom(
         id: UUID,

@@ -46,6 +46,9 @@ open class SpringContextTest {
         jdbcAggregateOperations.deleteAll(Vedtak::class.java)
         jdbcAggregateOperations.deleteAll(ÅrsakBehandling::class.java)
         jdbcAggregateOperations.deleteAll(Brev::class.java)
+        // Periodene peker til behandlingen de sist ble endret i, som kan være en annen enn sin egen.
+        // De må slettes før behandlingene, ellers stopper fremmednøkkelen slettingen.
+        PERIODETABELLER.forEach { jdbcTemplate.update("DELETE FROM $it") }
         jdbcAggregateOperations.deleteAll(Behandling::class.java)
         jdbcTemplate.update("DELETE FROM prosessering_task_hendelse")
         jdbcTemplate.update("DELETE FROM prosessering_task")
@@ -55,5 +58,9 @@ open class SpringContextTest {
 
     private fun resetWiremockServers() {
         applicationContext.getBeansOfType(WireMockServer::class.java).values.forEach(WireMockServer::resetRequests)
+    }
+
+    private companion object {
+        val PERIODETABELLER = listOf("vilkar_medlemskap", "vilkar_diagnose", "vilkar_ekstrautgifter", "trygdetid")
     }
 }

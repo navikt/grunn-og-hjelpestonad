@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
 
 @RestController
-@PreAuthorize("hasRole('SAKSBEHANDLER') or hasRole('BESLUTTER')")
+@PreAuthorize("hasRole('SAKSBEHANDLER') or hasRole('BESLUTTER') or hasRole('LESETILGANG')")
 @RequestMapping(path = ["/api/endringshistorikk"])
 @Tag(name = "EndringshistorikkController", description = "Endepunkter for endringshistorikk")
 class EndringshistorikkController(
