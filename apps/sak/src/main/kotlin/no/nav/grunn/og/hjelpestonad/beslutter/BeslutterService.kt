@@ -133,7 +133,6 @@ class BeslutterService(
 
     private fun lagBrevPdfTask(behandlingId: UUID): LagPdfTask.LagBrevPdfTaskData = LagPdfTask.LagBrevPdfTaskData(behandlingId)
 
-
     private fun lagInformerInfotrygdTask(
         vedtak: Vedtak,
         behandlingId: UUID,

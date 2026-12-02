@@ -21,7 +21,6 @@ class BrevService(
     private val entraProxyClient: EntraProxyClient,
     private val ansvarligSaksbehandlerService: AnsvarligSaksbehandlerService,
 ) {
-
     @Transactional
     fun mellomlagreBrev(
         behandlingId: UUID,
