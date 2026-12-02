@@ -57,23 +57,6 @@ class PdlService(
         return PersonResponse(navnListe.first(), fødselsdato.first().foedselsdato)
     }
 
-    fun hentForeldrePersonidenter(personident: String): List<String> =
-        hentFamilieRelasjoner(personident)
-            ?.filter { it.relatertPersonsRolle in listOf(Familierolle.FAR, Familierolle.MOR, Familierolle.MEDMOR) }
-            ?.mapNotNull { it.relatertPersonsIdent }
-            ?: emptyList()
-
-    private fun hentFamilieRelasjoner(personident: String): List<ForelderBarnRelasjon>? {
-        val request =
-            PdlRequest(
-                query = graphqlQuery("/pdl/hent_familie_relasjoner.graphql"),
-                variables = mapOf("ident" to personident),
-            )
-        val data: FamilieRelasjonerResponse = pdlClient.hentFamilieRelasjoner(request = request) ?: return null
-
-        return data.hentPerson?.forelderBarnRelasjon
-    }
-
     fun hentFaktagrunnlag(personident: String): PersonFaktagrunnlag {
         val request =
             PdlRequest(
