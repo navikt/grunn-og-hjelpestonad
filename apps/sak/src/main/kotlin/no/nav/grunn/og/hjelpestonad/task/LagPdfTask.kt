@@ -9,8 +9,6 @@ import no.nav.grunn.og.hjelpestonad.brev.FamilieDokumentClient
 import no.nav.grunn.og.hjelpestonad.oppdrag.IverksettOppdragTask
 import no.nav.grunn.og.hjelpestonad.unleash.FeatureToggle
 import no.nav.grunn.og.hjelpestonad.unleash.UnleashService
-import no.nav.grunn.og.hjelpestonad.vedtak.VedtakService
-import no.nav.grunn.og.hjelpestonad.vedtak.endrerUtbetaling
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import java.time.LocalDateTime
@@ -21,7 +19,6 @@ class LagPdfTask(
     val brevService: BrevService,
     private val familieDokumentClient: FamilieDokumentClient,
     private val taskService: TaskService,
-    private val vedtakService: VedtakService,
     private val totrinnskontrollService: TotrinnskontrollService,
     private val unleashService: UnleashService,
 ) : TaskStep<LagPdfTask.LagBrevPdfTaskData> {
@@ -47,14 +44,11 @@ class LagPdfTask(
     }
 
     private fun opprettNesteTask(behandlingId: UUID) {
-        val vedtak = vedtakService.hentVedtakEllerKast(behandlingId)
-
         taskService.opprett(
             IverksettOppdragTask.TYPE,
             IverksettOppdragTask.IverksettOppdragTaskData(
                 behandlingId = behandlingId,
                 saksbehandlerId = totrinnskontrollService.hentSaksbehandlerSomSendteTilBeslutter(behandlingId),
-                endrerUtbetaling = vedtak.resultatType.endrerUtbetaling(),
             ),
         )
     }

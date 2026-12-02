@@ -8,6 +8,9 @@ import io.mockk.verify
 import no.nav.grunn.og.hjelpestonad.iverksett.brev.JournalførVedtaksbrevTask
 import no.nav.grunn.og.hjelpestonad.iverksett.brev.JournalførVedtaksbrevTask.JournalførVedtaksbrevTaskData
 import no.nav.grunn.og.hjelpestonad.tilkjentytelse.AndelTilkjentYtelse
+import no.nav.grunn.og.hjelpestonad.vedtak.ResultatType
+import no.nav.grunn.og.hjelpestonad.vedtak.Vedtak
+import no.nav.grunn.og.hjelpestonad.vedtak.VedtakService
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
@@ -19,10 +22,11 @@ import java.util.UUID
 import kotlin.time.Duration.Companion.minutes
 
 class IverksettOppdragTaskTest {
+    private val vedtakService= mockk<VedtakService>()
     private val oppdragIverksettingService = mockk<OppdragIverksettingService>()
     private val klokke = Clock.fixed(Instant.parse("2026-11-13T20:00:00Z"), ZoneOffset.UTC)
     private val taskService = mockk<TaskService>(relaxed = true)
-    private val task = IverksettOppdragTask(oppdragIverksettingService, klokke, taskService)
+    private val task = IverksettOppdragTask(oppdragIverksettingService, klokke, taskService, vedtakService)
 
     @Test
     fun `feil ved sending prøves igjen etter 15 minutter uten å opprette statustask`() {
@@ -31,6 +35,7 @@ class IverksettOppdragTaskTest {
         val kontekst = kontekst(behandlingId, saksbehandlerId)
         val sendingFeilet = IllegalStateException("Sending feilet")
         every { oppdragIverksettingService.iverksett(behandlingId, saksbehandlerId) } throws sendingFeilet
+        every { vedtakService.hentVedtakEllerKast(behandlingId) } returns vedtak(behandlingId)
 
         assertThatThrownBy { task.utfor(kontekst) }.isSameAs(sendingFeilet)
 
@@ -48,6 +53,7 @@ class IverksettOppdragTaskTest {
         val kontekst = kontekst(behandlingId, saksbehandlerId)
         every { oppdragIverksettingService.iverksett(behandlingId, saksbehandlerId) } returns
             Iverksettingsresultat.Sendt(oppdragResultat = oppdragResultat())
+        every { vedtakService.hentVedtakEllerKast(behandlingId) } returns vedtak(behandlingId)
 
         task.utfor(kontekst)
 
@@ -66,6 +72,7 @@ class IverksettOppdragTaskTest {
         val behandlingId = UUID.randomUUID()
         val saksbehandlerId = "Z123456"
         val kontekst = kontekst(behandlingId, saksbehandlerId)
+        every { vedtakService.hentVedtakEllerKast(behandlingId) } returns vedtak(behandlingId)
         every { oppdragIverksettingService.iverksett(behandlingId, saksbehandlerId) } returns
             Iverksettingsresultat.AlleredeIverksatt(oppdragResultat = oppdragResultat(OppdragStatus.LAGT_PÅ_KØ))
 
@@ -88,6 +95,7 @@ class IverksettOppdragTaskTest {
         val kontekst = kontekst(behandlingId, saksbehandlerId)
         every { oppdragIverksettingService.iverksett(behandlingId, saksbehandlerId) } returns
             Iverksettingsresultat.AlleredeIverksatt(oppdragResultat = oppdragResultat(OppdragStatus.KVITTERT_OK))
+        every { vedtakService.hentVedtakEllerKast(behandlingId) } returns vedtak(behandlingId)
 
         task.utfor(kontekst)
 
@@ -104,8 +112,8 @@ class IverksettOppdragTaskTest {
     @Test
     fun `vedtak som ikke endrer utbetaling sendes ikke til oppdrag og går rett til journalføring`() {
         val behandlingId = UUID.randomUUID()
-        val kontekst = kontekst(behandlingId, "Z123456", endrerUtbetaling = false)
-
+        val kontekst = kontekst(behandlingId, "Z123456")
+        every { vedtakService.hentVedtakEllerKast(behandlingId) } returns vedtak(behandlingId, ResultatType.AVSLÅTT)
         task.utfor(kontekst)
 
         verify(exactly = 0) { oppdragIverksettingService.iverksett(any(), any()) }
@@ -113,11 +121,14 @@ class IverksettOppdragTaskTest {
         verifiserIngenNesteTask(kontekst)
     }
 
+    private fun vedtak(behandlingId: UUID, resultatType: ResultatType = ResultatType.INNVILGET): Vedtak = Vedtak(behandlingId = behandlingId, resultatType = resultatType, saksbehandlerIdent = "Z123456", opprettetAv = "Z123456")
+
     @Test
     fun `ingenting å sende oppretter ikke statustask`() {
         val behandlingId = UUID.randomUUID()
         val saksbehandlerId = "Z123456"
         val kontekst = kontekst(behandlingId, saksbehandlerId)
+        every { vedtakService.hentVedtakEllerKast(behandlingId) } returns vedtak(behandlingId)
         every { oppdragIverksettingService.iverksett(behandlingId, saksbehandlerId) } returns Iverksettingsresultat.IngentingÅSende
 
         task.utfor(kontekst)
@@ -131,6 +142,7 @@ class IverksettOppdragTaskTest {
         val kontekst = kontekst(behandlingId, "Z123456")
         every { oppdragIverksettingService.iverksett(behandlingId, "Z123456") } returns
             Iverksettingsresultat.IngenEndring(oppdragResultat = oppdragResultat(OppdragStatus.INGEN_ENDRING))
+        every { vedtakService.hentVedtakEllerKast(behandlingId) } returns vedtak(behandlingId)
 
         task.utfor(kontekst)
 
@@ -140,9 +152,10 @@ class IverksettOppdragTaskTest {
     @Test
     fun `allerede iverksatt oppdrag overlater feilkvittering til statustasken`() {
         val behandlingId = UUID.randomUUID()
-        val kontekst = kontekst(behandlingId, "Z123456", endrerUtbetaling = true)
+        val kontekst = kontekst(behandlingId, "Z123456")
         every { oppdragIverksettingService.iverksett(behandlingId, "Z123456") } returns
             Iverksettingsresultat.AlleredeIverksatt(oppdragResultat("KVITTERT_FUNKSJONELL_FEIL"))
+        every { vedtakService.hentVedtakEllerKast(behandlingId) } returns vedtak(behandlingId)
 
         task.utfor(kontekst)
 
@@ -161,6 +174,7 @@ class IverksettOppdragTaskTest {
         val behandlingId = UUID.randomUUID()
         val saksbehandlerId = "Z654321"
         val kontekst = kontekst(behandlingId, saksbehandlerId)
+        every { vedtakService.hentVedtakEllerKast(behandlingId) } returns vedtak(behandlingId)
         every { oppdragIverksettingService.iverksett(behandlingId, saksbehandlerId) } returns Iverksettingsresultat.IngentingÅSende
 
         task.utfor(kontekst)
@@ -171,9 +185,8 @@ class IverksettOppdragTaskTest {
     private fun kontekst(
         behandlingId: UUID,
         saksbehandlerId: String,
-        endrerUtbetaling: Boolean = true,
     ) = mockk<TaskKontekst<IverksettOppdragTask.IverksettOppdragTaskData>>(relaxed = true) {
-        every { this@mockk.payload } returns IverksettOppdragTask.IverksettOppdragTaskData(behandlingId, saksbehandlerId, endrerUtbetaling)
+        every { this@mockk.payload } returns IverksettOppdragTask.IverksettOppdragTaskData(behandlingId, saksbehandlerId)
     }
 
     private fun verifiserIngenNesteTask(kontekst: TaskKontekst<IverksettOppdragTask.IverksettOppdragTaskData>) {

@@ -309,7 +309,7 @@ class VedtakServiceTest {
         assertThat(behandling.status).isEqualTo(BehandlingStatus.IVERKSETTER_VEDTAK)
         assertThat(lagretVedtak?.resultatType).isEqualTo(ResultatType.AVSLÅTT)
         verify(exactly = 0) {
-            taskService.opprett(IverksettOppdragTask.TYPE, IverksettOppdragTask.IverksettOppdragTaskData(behandlingId, "Z123456", true), any(), any())
+            taskService.opprett(IverksettOppdragTask.TYPE, IverksettOppdragTask.IverksettOppdragTaskData(behandlingId, "Z123456"), any(), any())
         }
     }
 

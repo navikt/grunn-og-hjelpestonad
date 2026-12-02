@@ -6,7 +6,10 @@ import efterlatte.prosessering.TaskStep
 import efterlatte.prosessering.spring.TaskService
 import no.nav.grunn.og.hjelpestonad.iverksett.brev.JournalførVedtaksbrevTask
 import no.nav.grunn.og.hjelpestonad.iverksett.brev.JournalførVedtaksbrevTask.JournalførVedtaksbrevTaskData
+import no.nav.grunn.og.hjelpestonad.oppdrag.Iverksettingsresultat.IngentingÅSende
 import no.nav.grunn.og.hjelpestonad.task.lagTaskType
+import no.nav.grunn.og.hjelpestonad.vedtak.VedtakService
+import no.nav.grunn.og.hjelpestonad.vedtak.endrerUtbetaling
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import java.time.Clock
@@ -31,18 +34,47 @@ class IverksettOppdragTask(
     private val oppdragIverksettingService: OppdragIverksettingService,
     private val clock: Clock = Clock.systemDefaultZone(),
     private val taskService: TaskService,
+    private val vedtakService: VedtakService,
 ) : TaskStep<IverksettOppdragTask.IverksettOppdragTaskData> {
     private val logger = LoggerFactory.getLogger(this::class.java)
     override val type = TYPE
     override val retry = RetryPolicy(maxAntallFeil = 3) { 15.minutes }
 
     override fun utfor(kontekst: TaskKontekst<IverksettOppdragTaskData>) {
-        if (kontekst.payload.endrerUtbetaling) {
-            iverksett(kontekst)
-        } else {
-            opprettJournalføringForVedtakUtenEndring(kontekst.payload.behandlingId)
+        val behandlingId = kontekst.payload.behandlingId
+
+
+            val iverksettingsresultat = iverksettingsresultat(behandlingId, kontekst)
+
+            when (iverksettingsresultat) {
+                is Iverksettingsresultat.Sendt,
+                is Iverksettingsresultat.AlleredeIverksatt,
+                    -> {
+                    opprettHentOppdragStatusTask(kontekst, behandlingId)
+                }
+                // Ingenting er sendt til OS, så det finnes ingen kvittering å hente.
+                IngentingÅSende,
+                is Iverksettingsresultat.IngenEndring,
+                    -> {
+                    opprettJournalføringForVedtakUtenEndring(kontekst.payload.behandlingId)
+                    logger.info("Behandling={} er ikke iverksatt mot oppdrag fordi den ikke endrer utbetalingen", behandlingId)
+                }
+            }
         }
+
+
+
+private fun iverksettingsresultat(
+    behandlingId: UUID,
+    kontekst: TaskKontekst<IverksettOppdragTaskData>,
+): Iverksettingsresultat {
+    val vedtak = vedtakService.hentVedtakEllerKast(behandlingId)
+
+    return when (vedtak.resultatType.endrerUtbetaling()) {
+        false -> IngentingÅSende
+        true -> oppdragIverksettingService.iverksett(behandlingId, kontekst.payload.saksbehandlerId)
     }
+}
 
     private fun opprettJournalføringForVedtakUtenEndring(behandlingId: UUID) {
         // lag journalfør Task
@@ -50,27 +82,6 @@ class IverksettOppdragTask(
             JournalførVedtaksbrevTask.TYPE,
             JournalførVedtaksbrevTaskData(behandlingId),
         )
-    }
-
-    private fun iverksett(kontekst: TaskKontekst<IverksettOppdragTaskData>) {
-        val behandlingId = kontekst.payload.behandlingId
-        val iverksettingsresultat = oppdragIverksettingService.iverksett(behandlingId, kontekst.payload.saksbehandlerId)
-
-        when (iverksettingsresultat) {
-            is Iverksettingsresultat.Sendt,
-            is Iverksettingsresultat.AlleredeIverksatt,
-            -> {
-                opprettHentOppdragStatusTask(kontekst, behandlingId)
-            }
-
-            // Ingenting er sendt til OS, så det finnes ingen kvittering å hente. Tasken er ferdig.
-            Iverksettingsresultat.IngentingÅSende,
-            is Iverksettingsresultat.IngenEndring,
-            -> {
-                opprettJournalføringForVedtakUtenEndring(kontekst.payload.behandlingId)
-                logger.info("Behandling={} er ikke iverksatt mot oppdrag fordi den ikke endrer utbetalingen", behandlingId)
-            }
-        }
     }
 
     private fun opprettHentOppdragStatusTask(
@@ -96,6 +107,5 @@ class IverksettOppdragTask(
     data class IverksettOppdragTaskData(
         val behandlingId: UUID,
         val saksbehandlerId: String,
-        val endrerUtbetaling: Boolean,
     )
 }

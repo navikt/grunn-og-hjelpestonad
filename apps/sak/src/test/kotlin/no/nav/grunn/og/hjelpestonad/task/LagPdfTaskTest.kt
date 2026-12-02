@@ -12,9 +12,7 @@ import no.nav.grunn.og.hjelpestonad.brev.FamilieDokumentClient
 import no.nav.grunn.og.hjelpestonad.oppdrag.IverksettOppdragTask
 import no.nav.grunn.og.hjelpestonad.unleash.FeatureToggle
 import no.nav.grunn.og.hjelpestonad.unleash.UnleashService
-import no.nav.grunn.og.hjelpestonad.vedtak.ResultatType
-import no.nav.grunn.og.hjelpestonad.vedtak.Vedtak
-import no.nav.grunn.og.hjelpestonad.vedtak.VedtakService
+
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import java.util.UUID
 import kotlin.test.Test
@@ -23,7 +21,6 @@ class LagPdfTaskTest {
     private val brevService = mockk<BrevService>(relaxed = true)
     private val familieDokumentClient = mockk<FamilieDokumentClient>()
     private val taskService = mockk<TaskService>(relaxed = true)
-    private val vedtakService = mockk<VedtakService>()
     private val totrinnskontrollService = mockk<TotrinnskontrollService>()
     private val unleashService = mockk<UnleashService>()
     private val pdfTask =
@@ -31,7 +28,6 @@ class LagPdfTaskTest {
             brevService = brevService,
             familieDokumentClient = familieDokumentClient,
             taskService = taskService,
-            vedtakService = vedtakService,
             totrinnskontrollService = totrinnskontrollService,
             unleashService = unleashService,
         )
@@ -47,7 +43,6 @@ class LagPdfTaskTest {
         every { brevService.hentBrev(behandlingId) } returns brev
         every { brevService.lagHtml(brev) } returns html
         every { familieDokumentClient.genererPdfFraHtml(html) } returns pdfBytes
-        every { vedtakService.hentVedtakEllerKast(behandlingId) } returns vedtak(behandlingId, ResultatType.INNVILGET)
         every { totrinnskontrollService.hentSaksbehandlerSomSendteTilBeslutter(behandlingId) } returns saksbehandlerId
 
         pdfTask.utfor(kontekst(behandlingId))
@@ -57,7 +52,7 @@ class LagPdfTaskTest {
         verify(exactly = 1) {
             taskService.opprett(
                 IverksettOppdragTask.TYPE,
-                IverksettOppdragTask.IverksettOppdragTaskData(behandlingId, saksbehandlerId, endrerUtbetaling = true),
+                IverksettOppdragTask.IverksettOppdragTaskData(behandlingId, saksbehandlerId),
                 any(),
                 any(),
             )
@@ -69,7 +64,6 @@ class LagPdfTaskTest {
         val behandlingId = UUID.randomUUID()
         val saksbehandlerId = "Z123456"
         every { unleashService.erAktivert(FeatureToggle.LAG_PDF) } returns false
-        every { vedtakService.hentVedtakEllerKast(behandlingId) } returns vedtak(behandlingId, ResultatType.INNVILGET)
         every { totrinnskontrollService.hentSaksbehandlerSomSendteTilBeslutter(behandlingId) } returns saksbehandlerId
 
         pdfTask.utfor(kontekst(behandlingId))
@@ -80,7 +74,7 @@ class LagPdfTaskTest {
         verify(exactly = 1) {
             taskService.opprett(
                 IverksettOppdragTask.TYPE,
-                IverksettOppdragTask.IverksettOppdragTaskData(behandlingId, saksbehandlerId, endrerUtbetaling = true),
+                IverksettOppdragTask.IverksettOppdragTaskData(behandlingId, saksbehandlerId),
                 any(),
                 any(),
             )
@@ -92,7 +86,6 @@ class LagPdfTaskTest {
         val behandlingId = UUID.randomUUID()
         val saksbehandlerId = "Z123456"
         every { unleashService.erAktivert(FeatureToggle.LAG_PDF) } returns false
-        every { vedtakService.hentVedtakEllerKast(behandlingId) } returns vedtak(behandlingId, ResultatType.AVSLÅTT)
         every { totrinnskontrollService.hentSaksbehandlerSomSendteTilBeslutter(behandlingId) } returns saksbehandlerId
 
         pdfTask.utfor(kontekst(behandlingId))
@@ -100,7 +93,7 @@ class LagPdfTaskTest {
         verify(exactly = 1) {
             taskService.opprett(
                 IverksettOppdragTask.TYPE,
-                IverksettOppdragTask.IverksettOppdragTaskData(behandlingId, saksbehandlerId, endrerUtbetaling = false),
+                IverksettOppdragTask.IverksettOppdragTaskData(behandlingId, saksbehandlerId),
                 any(),
                 any(),
             )
@@ -141,16 +134,6 @@ class LagPdfTaskTest {
         mockk<TaskKontekst<LagPdfTask.LagBrevPdfTaskData>>(relaxed = true) {
             every { this@mockk.payload } returns LagPdfTask.LagBrevPdfTaskData(behandlingId)
         }
-
-    private fun vedtak(
-        behandlingId: UUID,
-        resultatType: ResultatType,
-    ) = Vedtak(
-        behandlingId = behandlingId,
-        resultatType = resultatType,
-        saksbehandlerIdent = "Z123456",
-        opprettetAv = "Z123456",
-    )
 
     private fun verifyIngenIverksettingTask() {
         verify(exactly = 0) { taskService.opprett<Any>(any(), any(), any(), any()) }
