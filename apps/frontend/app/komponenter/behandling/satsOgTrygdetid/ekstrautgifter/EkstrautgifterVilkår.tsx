@@ -12,6 +12,11 @@ import {
   hentEkstrautgifterPerioderFraBackend,
   useEkstrautgifterVilkårApi,
 } from "./useEkstrautgifterVilkår";
+import {
+  harInstitusjonsoppholdGrunnlag,
+  InstitusjonsoppholdFaktagrunnlag,
+} from "~/komponenter/behandling/faktagrunnlag/institusjon/InstitusjonsoppholdFaktagrunnlag";
+import { useInstitusjonsoppholdFaktagrunnlag } from "~/komponenter/behandling/faktagrunnlag/institusjon/useInstitusjonsoppholdFaktagrunnlag";
 import { useEkstrautgifterVilkårSkjema } from "./useEkstrautgifterVilkårSkjema";
 import { EkstrautgifterSkjema } from "./EkstrautgifterSkjema";
 import { hentUnikeDiagnoserVurdertTilJa, lagDiagnoseVisning } from "./diagnoser";
@@ -23,6 +28,7 @@ export const EkstrautgifterVilkår: React.FC<{
   const ekstrautgiftPerioder = usePerioder(behandlingId, hentEkstrautgifterPerioderFraBackend);
   const diagnosePerioder = usePerioder(behandlingId, hentDiagnosePerioderFraBackend);
   const { lagreEkstrautgifter, slettEkstrautgifter } = useEkstrautgifterVilkårApi();
+  const institusjonsopphold = useInstitusjonsoppholdFaktagrunnlag(behandlingId);
 
   const diagnoser = hentUnikeDiagnoserVurdertTilJa(diagnosePerioder.data);
   const visDiagnose = lagDiagnoseVisning(diagnosePerioder.data);
@@ -93,6 +99,11 @@ export const EkstrautgifterVilkår: React.FC<{
       endringer={endringer}
       leggTil={{ tekst: "Legg til periode", åpne: skjema.åpneNyPeriode }}
       åpneVedFeil={åpneVedFeil}
+      grunnlag={
+        harInstitusjonsoppholdGrunnlag(institusjonsopphold) ? (
+          <InstitusjonsoppholdFaktagrunnlag tilstand={institusjonsopphold} />
+        ) : undefined
+      }
     >
       <div aria-live="polite">{diagnoseMelding}</div>
       {henterDiagnoser && (

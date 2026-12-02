@@ -5,11 +5,11 @@ import type { OpplysningResponse } from "~/api/generated/types.gen";
 import { useBehandlingContext } from "~/fellesContext/BehandlingContext";
 import { useErLesevisning } from "~/hooks/useErLesevisning";
 import { formaterIsoDatoTid } from "~/utils/utils";
-import { feilmeldingFra } from "../vilkår/felles/feilmeldingFra";
-import { visDato } from "../vilkår/felles/useVilkårSkjema";
-import { useVilkårContext } from "../vilkår/VilkårContext";
+import { feilmeldingFra } from "../../vilkår/felles/feilmeldingFra";
+import { visDato } from "../../vilkår/felles/useVilkårSkjema";
+import { useVilkårContext } from "../../vilkår/VilkårContext";
 import { MedlemskapOpplysningstabell } from "./MedlemskapOpplysningstabell";
-import { lagDødsfallVarselTekst } from "./dødsfallVarselTekst";
+import { lagDødsfallVarselTekst } from "../dødsfall/dødsfallVarselTekst";
 
 export const MedlemskapFaktagrunnlag: React.FC = () => {
   const { behandlingId } = useBehandlingContext();

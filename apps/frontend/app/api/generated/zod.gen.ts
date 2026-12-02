@@ -730,6 +730,25 @@ export const zFalskIdentitetResponse = z.object({
     harFalskIdentitet: z.boolean()
 });
 
+export const zInstitusjonsoppholdResponse = z.object({
+    oppholdId: z.coerce.bigint().min(BigInt('-9223372036854775808'), { error: 'Invalid value: Expected int64 to be >= -9223372036854775808' }).max(BigInt('9223372036854775807'), { error: 'Invalid value: Expected int64 to be <= 9223372036854775807' }),
+    institusjonstype: z.string().nullish(),
+    kategori: z.string().nullish(),
+    varighet: z.string().nullish(),
+    startdato: z.iso.date(),
+    faktiskSluttdato: z.iso.date().nullish(),
+    forventetSluttdato: z.iso.date().nullish(),
+    forventetGjenopptagelsesdato: z.iso.date().nullish(),
+    tilleggsinformasjon: z.string().nullish(),
+    kilde: z.string(),
+    endringstidspunkt: z.iso.datetime({ local: true }).nullish()
+});
+
+export const zInstitusjonsoppholdFaktagrunnlagResponse = z.object({
+    hentetTidspunkt: z.iso.datetime({ local: true }).nullish(),
+    institusjonsopphold: z.array(zInstitusjonsoppholdResponse)
+});
+
 export const zSøkPersonBody = zSøkRequest;
 
 /**
@@ -1278,3 +1297,21 @@ export const zSlettTrygdetidPeriodePath = z.object({
     behandlingId: z.uuid(),
     trygdetidId: z.uuid()
 });
+
+export const zInnhentFaktagrunnlagFraInst2Path = z.object({
+    behandlingId: z.uuid()
+});
+
+/**
+ * OK
+ */
+export const zInnhentFaktagrunnlagFraInst2Response = zInstitusjonsoppholdFaktagrunnlagResponse;
+
+export const zHentInstitusjonsoppholdFaktagrunnlagPath = z.object({
+    behandlingId: z.uuid()
+});
+
+/**
+ * OK
+ */
+export const zHentInstitusjonsoppholdFaktagrunnlagResponse = zInstitusjonsoppholdFaktagrunnlagResponse;
