@@ -18,6 +18,7 @@ import { useErLesevisning } from "~/hooks/useErLesevisning";
 import type { ÅrsakType } from "~/types/årsak";
 import type { StegPath } from "~/komponenter/navbar/BehandlingFaner";
 import { StegNavigering } from "~/komponenter/behandling/StegNavigering";
+import { DevFyllUtBehandling } from "~/komponenter/behandling/årsak/DevFyllUtBehandling";
 
 export function meta(_: Route.MetaArgs) {
   return [{ title: "Årsak behandling" }];
@@ -78,6 +79,8 @@ export default function ArsakBehandling() {
 
   return (
     <VStack gap="space-24">
+      <DevFyllUtBehandling />
+
       <Box shadow="dialog" background="neutral-soft" padding="space-24" borderRadius="4">
         <VStack gap="space-24" style={{ position: "relative" }}>
           <VStack gap="space-16">
