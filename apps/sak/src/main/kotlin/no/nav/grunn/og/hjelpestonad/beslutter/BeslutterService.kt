@@ -20,8 +20,6 @@ import no.nav.grunn.og.hjelpestonad.task.LagPdfTask
 import no.nav.grunn.og.hjelpestonad.task.OpprettOppgaveTask
 import no.nav.grunn.og.hjelpestonad.task.OpprettOppgaveTaskData
 import no.nav.grunn.og.hjelpestonad.task.SendVedtakTilInfotrygdFeedTask
-import no.nav.grunn.og.hjelpestonad.vedtak.ResultatType
-import no.nav.grunn.og.hjelpestonad.vedtak.Vedtak
 import no.nav.grunn.og.hjelpestonad.vedtak.VedtakService
 import no.nav.grunn.og.hjelpestonad.vedtak.tilBehandlingResultat
 import org.springframework.http.HttpStatus
@@ -102,7 +100,7 @@ class BeslutterService(
         oppdaterBehandlingshistorikk(behandlingId)
         oppdaterBeslutterIBrevOgLagPdfTask(behandlingId)
         lagFerdigstillBeslutteroppgaveTask(behandlingId)
-        lagInformerInfotrygdTask(vedtak, behandlingId)
+        lagInformerInfotrygdTask(behandlingId)
     }
 
     private fun oppdaterBehandlingResultatOgStatus(
@@ -134,12 +132,9 @@ class BeslutterService(
     private fun lagBrevPdfTask(behandlingId: UUID): LagPdfTask.LagBrevPdfTaskData = LagPdfTask.LagBrevPdfTaskData(behandlingId)
 
     private fun lagInformerInfotrygdTask(
-        vedtak: Vedtak,
         behandlingId: UUID,
     ) {
-        if (vedtak.resultatType == ResultatType.INNVILGET) {
-            taskService.opprett(SendVedtakTilInfotrygdFeedTask.TYPE, behandlingId)
-        }
+        taskService.opprett(SendVedtakTilInfotrygdFeedTask.TYPE, behandlingId)
     }
 
     private fun validerUnderkjennelse(dto: BeslutteVedtakRequest): Pair<ÅrsakUnderkjent, String> {

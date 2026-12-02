@@ -23,26 +23,26 @@ class SendVedtakTilInfotrygdFeedTask(
 
     override fun utfor(kontekst: TaskKontekst<UUID>) {
         val behandlingId = kontekst.payload
-        val behandling =
-            behandlingService.hentBehandling(behandlingId)
-                ?: error("Fant ikke behandling med id=$behandlingId")
         val vedtak =
             vedtakService.hentVedtak(behandlingId)
                 ?: error("Fant ikke vedtak for behandling med id=$behandlingId")
 
-        check(vedtak.resultatType == ResultatType.INNVILGET) {
-            "Kan ikke sende vedtak med resultat ${vedtak.resultatType} til Infotrygd-feed"
+        // TODO sjekk om denne if'en er riktig. Skal vi ikke si ifra hvis vi opphører noe, avslår?
+        if (vedtak.resultatType == ResultatType.INNVILGET) {
+            val behandling =
+                behandlingService.hentBehandling(behandlingId)
+                    ?: error("Fant ikke behandling med id=$behandlingId")
+
+            val datoStartNyGrunnstønad =
+                tilkjentYtelseService
+                    .hentTilkjentYtelse(behandlingId)
+                    ?.andelerTilkjentYtelse
+                    ?.minOfOrNull { it.fom }
+                    ?: error("Fant ingen stønadsperiode for innvilget vedtak med behandlingId=$behandlingId")
+            val personIdent = fagsakService.hentAktivIdent(behandling.fagsakId)
+
+            infotrygdFeedClient.sendVedtak(personIdent, datoStartNyGrunnstønad)
         }
-
-        val datoStartNyGrunnstønad =
-            tilkjentYtelseService
-                .hentTilkjentYtelse(behandlingId)
-                ?.andelerTilkjentYtelse
-                ?.minOfOrNull { it.fom }
-                ?: error("Fant ingen stønadsperiode for innvilget vedtak med behandlingId=$behandlingId")
-        val personIdent = fagsakService.hentAktivIdent(behandling.fagsakId)
-
-        infotrygdFeedClient.sendVedtak(personIdent, datoStartNyGrunnstønad)
     }
 
     companion object {
