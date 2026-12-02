@@ -22,7 +22,7 @@ import java.util.UUID
 import kotlin.time.Duration.Companion.minutes
 
 class IverksettOppdragTaskTest {
-    private val vedtakService= mockk<VedtakService>()
+    private val vedtakService = mockk<VedtakService>()
     private val oppdragIverksettingService = mockk<OppdragIverksettingService>()
     private val klokke = Clock.fixed(Instant.parse("2026-11-13T20:00:00Z"), ZoneOffset.UTC)
     private val taskService = mockk<TaskService>(relaxed = true)
@@ -121,7 +121,10 @@ class IverksettOppdragTaskTest {
         verifiserIngenNesteTask(kontekst)
     }
 
-    private fun vedtak(behandlingId: UUID, resultatType: ResultatType = ResultatType.INNVILGET): Vedtak = Vedtak(behandlingId = behandlingId, resultatType = resultatType, saksbehandlerIdent = "Z123456", opprettetAv = "Z123456")
+    private fun vedtak(
+        behandlingId: UUID,
+        resultatType: ResultatType = ResultatType.INNVILGET,
+    ): Vedtak = Vedtak(behandlingId = behandlingId, resultatType = resultatType, saksbehandlerIdent = "Z123456", opprettetAv = "Z123456")
 
     @Test
     fun `ingenting å sende oppretter ikke statustask`() {

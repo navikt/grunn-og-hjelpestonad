@@ -12,7 +12,6 @@ import no.nav.grunn.og.hjelpestonad.brev.FamilieDokumentClient
 import no.nav.grunn.og.hjelpestonad.oppdrag.IverksettOppdragTask
 import no.nav.grunn.og.hjelpestonad.unleash.FeatureToggle
 import no.nav.grunn.og.hjelpestonad.unleash.UnleashService
-
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import java.util.UUID
 import kotlin.test.Test

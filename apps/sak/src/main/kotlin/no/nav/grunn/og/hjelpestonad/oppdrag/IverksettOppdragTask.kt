@@ -43,38 +43,36 @@ class IverksettOppdragTask(
     override fun utfor(kontekst: TaskKontekst<IverksettOppdragTaskData>) {
         val behandlingId = kontekst.payload.behandlingId
 
+        val iverksettingsresultat = iverksettingsresultat(behandlingId, kontekst)
 
-            val iverksettingsresultat = iverksettingsresultat(behandlingId, kontekst)
+        when (iverksettingsresultat) {
+            is Iverksettingsresultat.Sendt,
+            is Iverksettingsresultat.AlleredeIverksatt,
+            -> {
+                opprettHentOppdragStatusTask(kontekst, behandlingId)
+            }
 
-            when (iverksettingsresultat) {
-                is Iverksettingsresultat.Sendt,
-                is Iverksettingsresultat.AlleredeIverksatt,
-                    -> {
-                    opprettHentOppdragStatusTask(kontekst, behandlingId)
-                }
-                // Ingenting er sendt til OS, så det finnes ingen kvittering å hente.
-                IngentingÅSende,
-                is Iverksettingsresultat.IngenEndring,
-                    -> {
-                    opprettJournalføringForVedtakUtenEndring(kontekst.payload.behandlingId)
-                    logger.info("Behandling={} er ikke iverksatt mot oppdrag fordi den ikke endrer utbetalingen", behandlingId)
-                }
+            // Ingenting er sendt til OS, så det finnes ingen kvittering å hente.
+            IngentingÅSende,
+            is Iverksettingsresultat.IngenEndring,
+            -> {
+                opprettJournalføringForVedtakUtenEndring(kontekst.payload.behandlingId)
+                logger.info("Behandling={} er ikke iverksatt mot oppdrag fordi den ikke endrer utbetalingen", behandlingId)
             }
         }
-
-
-
-private fun iverksettingsresultat(
-    behandlingId: UUID,
-    kontekst: TaskKontekst<IverksettOppdragTaskData>,
-): Iverksettingsresultat {
-    val vedtak = vedtakService.hentVedtakEllerKast(behandlingId)
-
-    return when (vedtak.resultatType.endrerUtbetaling()) {
-        false -> IngentingÅSende
-        true -> oppdragIverksettingService.iverksett(behandlingId, kontekst.payload.saksbehandlerId)
     }
-}
+
+    private fun iverksettingsresultat(
+        behandlingId: UUID,
+        kontekst: TaskKontekst<IverksettOppdragTaskData>,
+    ): Iverksettingsresultat {
+        val vedtak = vedtakService.hentVedtakEllerKast(behandlingId)
+
+        return when (vedtak.resultatType.endrerUtbetaling()) {
+            false -> IngentingÅSende
+            true -> oppdragIverksettingService.iverksett(behandlingId, kontekst.payload.saksbehandlerId)
+        }
+    }
 
     private fun opprettJournalføringForVedtakUtenEndring(behandlingId: UUID) {
         // lag journalfør Task
