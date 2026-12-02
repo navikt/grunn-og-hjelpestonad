@@ -22,6 +22,7 @@ import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -115,6 +116,26 @@ class OppdragClientTest {
                     .withBody(body),
             ),
         )
+    }
+
+    @Test
+    fun `sender ekte null som sluttdato ved simulering og iverksetting`() {
+        val åpentUtbetalingsoppdrag =
+            utbetalingsoppdrag.copy(
+                utbetalingsperiode = utbetalingsoppdrag.utbetalingsperiode.map { it.copy(vedtakdatoTom = null) },
+            )
+        stubSvar("""{"status":"SUKSESS","data":{}}""")
+        stubSvar("""{"status":"SUKSESS","data":"OK"}""", path = IVERKSETT_PATH)
+
+        client.simuler(åpentUtbetalingsoppdrag)
+        client.iverksett(åpentUtbetalingsoppdrag)
+
+        listOf(PATH, IVERKSETT_PATH).forEach { path ->
+            val forespørsel = wireMockServer.findAll(postRequestedFor(urlEqualTo(path))).single()
+            val utbetalingsperiode = jacksonObjectMapper().readTree(forespørsel.bodyAsString)["utbetalingsperiode"][0]
+            assertTrue(utbetalingsperiode.has("vedtakdatoTom"))
+            assertTrue(utbetalingsperiode["vedtakdatoTom"].isNull)
+        }
     }
 
     @Test
