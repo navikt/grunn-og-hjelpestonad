@@ -15,7 +15,10 @@ import type {
 } from "./VilkårSeksjon";
 
 export function VilkårVurderinger<
-  T extends FellesVilkårPeriodeFelter & { erVilkårOppfylt: boolean },
+  T extends FellesVilkårPeriodeFelter & {
+    erVilkårOppfylt: boolean;
+    sistEndretIBehandlingId: string;
+  },
 >({
   perioder,
   hentefeil,
@@ -63,6 +66,7 @@ export function VilkårVurderinger<
         key={periode.id}
         fraOgMedDato={periode.fraOgMedDato}
         tilOgMedDato={periode.tilOgMedDato}
+        sistEndretIBehandlingId={periode.sistEndretIBehandlingId}
         erVilkårOppfylt={periode.erVilkårOppfylt}
         detaljer={detaljerFor(periode)}
         opptatt={endringer.opptatt}

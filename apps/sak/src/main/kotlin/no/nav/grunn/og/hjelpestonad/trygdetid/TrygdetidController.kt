@@ -20,6 +20,7 @@ class TrygdetidController(
     private val tilgangService: TilgangService,
 ) {
     @GetMapping
+    @PreAuthorize("hasRole('SAKSBEHANDLER') or hasRole('BESLUTTER') or hasRole('LESETILGANG')")
     fun hentTrygdetidPerioder(
         @PathVariable behandlingId: UUID,
     ): ResponseEntity<List<TrygdetidResponse>> {

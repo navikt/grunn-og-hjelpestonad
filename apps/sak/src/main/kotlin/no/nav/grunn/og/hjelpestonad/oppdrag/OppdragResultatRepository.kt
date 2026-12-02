@@ -45,7 +45,7 @@ data class Utbetalingsandel(
     @Id
     val id: UUID = UUID.randomUUID(),
     val fom: LocalDate,
-    val tom: LocalDate,
+    val tom: LocalDate?,
     @Column("belop")
     val beløp: Int,
     val ytelsestype: GrunnOgHjelpYtelsestype,

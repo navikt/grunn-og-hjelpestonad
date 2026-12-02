@@ -30,7 +30,7 @@ const BEHANDLING_STEG_LISTE: BehandlingSteg[] = [
   },
   {
     path: "vilkar",
-    navn: "Vilkår",
+    navn: "Inngangsvilkår",
     behandlingssteg: "INNGANGSVILKÅR",
   },
   {
@@ -104,7 +104,7 @@ export default function BehandlingLayout() {
     const hentData = async () => {
       try {
         const { data: behandlingData } = await hentBehandling({
-          body: { behandlingId },
+          path: { behandlingId },
           signal,
           throwOnError: true,
         });
@@ -170,7 +170,7 @@ export default function BehandlingLayout() {
 
     try {
       const { data } = await hentBehandling({
-        body: { behandlingId },
+        path: { behandlingId },
         throwOnError: true,
       });
 

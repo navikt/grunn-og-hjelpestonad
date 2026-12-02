@@ -115,7 +115,7 @@ class TilgangssjekkWebMvcTest {
     fun `fagsakId gir 403 ved avslag`() {
         every { tilgangService.validerTilgangTilFagsak(any()) } throws avslag
 
-        mockMvc.postJson("/api/behandling/hentBehandlinger", """{"fagsakId":"${UUID.randomUUID()}"}""").forventAvslag()
+        mockMvc.get("/api/behandling/fagsak/${UUID.randomUUID()}").forventAvslag()
 
         verify(exactly = 0) { behandlingService.hentBehandlingerFraFagsak(any()) }
     }

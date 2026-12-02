@@ -1,21 +1,35 @@
 package no.nav.grunn.og.hjelpestonad.tilgangskontroll
 
 import no.nav.grunn.og.hjelpestonad.beslutter.BeslutterController
+import no.nav.grunn.og.hjelpestonad.security.Rolle
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
+import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider
 import org.springframework.core.annotation.AnnotatedElementUtils
 import org.springframework.core.env.MapPropertySource
 import org.springframework.core.env.StandardEnvironment
 import org.springframework.core.type.filter.AnnotationTypeFilter
+import org.springframework.security.authentication.TestingAuthenticationToken
+import org.springframework.security.authorization.method.PreAuthorizeAuthorizationManager
+import org.springframework.security.util.SimpleMethodInvocation
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestMethod
 import org.springframework.web.bind.annotation.RestController
+import java.lang.reflect.Method
 
 /**
  * Sikrer at hvert REST-endepunkt er plassert: enten sjekker det tilgang til person via TilgangService,
  * eller det er bevisst unntatt. Et nytt endepunkt får testen til å feile til det er klassifisert.
  * Se ADR-0009.
+ *
+ * Registeret holder også oversikt over hvilke endepunkter rollene beslutter og lesetilgang slipper inn på.
+ * Beslutter leser vilkår og trygdetid i totrinnskontrollen, men endrer dem ikke.
+ * Lesetilgang leser det samme som beslutter, men gjør ingen av beslutterens handlinger.
  */
 class EndepunktRegisterTest {
     @Test
@@ -56,12 +70,100 @@ class EndepunktRegisterTest {
         )
     }
 
-    private fun alleHandlere(): Set<String> {
+    @Test
+    fun `beslutter slipper bare inn på endepunktene i listen`() {
+        assertEquals(
+            BESLUTTER_SLIPPER_INN.sorted(),
+            handlereRollenSlipperInnPå(Rolle.BESLUTTER).sorted(),
+            "Endepunkter som åpnes for beslutter, må legges i BESLUTTER_SLIPPER_INN",
+        )
+    }
+
+    @Test
+    fun `lesetilgang slipper bare inn på endepunktene i listen`() {
+        assertEquals(
+            LESETILGANG_SLIPPER_INN.sorted(),
+            handlereRollenSlipperInnPå(Rolle.LESETILGANG).sorted(),
+            "Lesetilgang skal lese det samme som beslutter. Endepunkter som bare beslutter skal slippe inn på, " +
+                "må legges i BESLUTTER_HANDLINGER",
+        )
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Rolle::class, names = ["BESLUTTER", "LESETILGANG"])
+    fun `rollen kan lese vilkår og trygdetid, men ikke endre dem`(rolle: Rolle) {
+        val handlereForVilkårOgTrygdetid =
+            alleHandlermetoder().filterValues { handlermetode ->
+                val stiForController =
+                    AnnotatedElementUtils
+                        .findMergedAnnotation(handlermetode.declaringClass, RequestMapping::class.java)
+                        ?.path
+                        .orEmpty()
+                stiForController.any { it.startsWith(VILKÅR_STI) || it == TRYGDETID_STI }
+            }
+
+        assertTrue(handlereForVilkårOgTrygdetid.isNotEmpty(), "Fant ingen endepunkter for vilkår og trygdetid")
+        handlereForVilkårOgTrygdetid.forEach { handler ->
+            val handlernavn = handler.key
+            val handlermetode = handler.value
+            val erLesing =
+                AnnotatedElementUtils
+                    .findMergedAnnotation(handlermetode, RequestMapping::class.java)
+                    ?.method
+                    .orEmpty()
+                    .contentEquals(arrayOf(RequestMethod.GET))
+
+            assertEquals(true, rolleSlipperInn(Rolle.SAKSBEHANDLER, handlermetode), "Saksbehandler må slippe inn på $handlernavn")
+            assertEquals(erLesing, rolleSlipperInn(rolle, handlermetode), "$rolle skal bare lese: $handlernavn")
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["dev", "local-mock"])
+    fun `fordel oppgave finnes når dev eller local-mock er aktiv uten prod`(profil: String) {
+        assertTrue(
+            "FordelOppgaveController#fordelOppgave" in alleHandlermetoder(listOf(profil)).keys,
+            "FordelOppgaveController skal være aktiv for profilen $profil",
+        )
+    }
+
+    // Tom streng er ingen aktiv profil. Kombinasjonene med prod skal aldri slippe inn fordel oppgave.
+    @ParameterizedTest
+    @ValueSource(strings = ["", "ukjent", "prod", "dev,prod", "local-mock,prod", "ukjent,prod"])
+    fun `fordel oppgave finnes ikke uten dev eller local-mock og aldri med prod`(aktiveProfiler: String) {
+        val profiler = aktiveProfiler.split(",").filter(String::isNotBlank)
+
+        assertFalse(
+            "FordelOppgaveController#fordelOppgave" in alleHandlermetoder(profiler).keys,
+            "FordelOppgaveController skal ikke være aktiv for profilene $profiler",
+        )
+    }
+
+    private fun handlereRollenSlipperInnPå(rolle: Rolle): Set<String> =
+        alleHandlermetoder()
+            .filterValues { handlermetode -> rolleSlipperInn(rolle, handlermetode) == true }
+            .keys
+
+    // Samme vurdering som method security gjør i kjøring: @PreAuthorize på metoden overstyrer den på klassen.
+    // Gir null når handleren ikke har @PreAuthorize.
+    private fun rolleSlipperInn(
+        rolle: Rolle,
+        handlermetode: Method,
+    ): Boolean? {
+        val autentisering = TestingAuthenticationToken("test", null, rolle.authority())
+        return PreAuthorizeAuthorizationManager()
+            .authorize({ autentisering }, SimpleMethodInvocation(null, handlermetode))
+            ?.isGranted
+    }
+
+    private fun alleHandlere(): Set<String> = alleHandlermetoder().keys
+
+    private fun alleHandlermetoder(aktiveProfiler: List<String> = listOf("dev")): Map<String, Method> {
         // Skanneren tar hensyn til @Profile og @ConditionalOnProperty. "dev" tar med controllere som bare finnes i dev,
         // som UnleashController, og egenskapene slår på controllere som ellers er av.
         val miljø =
             StandardEnvironment().apply {
-                setActiveProfiles("dev")
+                setActiveProfiles(*aktiveProfiler.toTypedArray())
                 propertySources.addFirst(MapPropertySource("endepunktregister", PÅSLÅTTE_CONTROLLERE))
             }
         val skanner = ClassPathScanningCandidateComponentProvider(false, miljø)
@@ -73,8 +175,8 @@ class EndepunktRegisterTest {
             .flatMap { klasse ->
                 klasse.declaredMethods
                     .filter { AnnotatedElementUtils.hasAnnotation(it, RequestMapping::class.java) }
-                    .map { "${klasse.simpleName}#${it.name}" }
-            }.toSet()
+                    .map { handlermetode -> "${klasse.simpleName}#${handlermetode.name}" to handlermetode }
+            }.toMap()
     }
 
     companion object {
@@ -98,6 +200,7 @@ class EndepunktRegisterTest {
                 "BrevController#hentMellomlagretBrev",
                 "BrevmottakerController#hentBrevmottakere",
                 "BrevmottakerController#oppdaterBrevmottakere",
+                "DevFyllUtBehandlingController#fyllUtBehandling",
                 "EndringshistorikkController#hentEndringshistorikk",
                 "FagsakController#opprettFagsak",
                 "FagsakController#hentFagsak",
@@ -115,7 +218,7 @@ class EndepunktRegisterTest {
                 "OppdragIverksettingController#iverksettMotOppdrag",
                 "OppdragIverksettingController#hentOppdragStatus",
                 "OppgaveController#hentAnsvarligSaksbehandler",
-                "OppgaveController#fordelOppgave",
+                "FordelOppgaveController#fordelOppgave",
                 "PdlController#hentPerson",
                 "SafController#hentJournalPostForBrukerId",
                 "SafController#hentDokumentSomPdf",
@@ -138,6 +241,49 @@ class EndepunktRegisterTest {
                 "ÅrsakBehandlingController#hentÅrsakBehandling",
                 "ÅrsakBehandlingController#lagreÅrsakBehandling",
             )
+
+        private const val VILKÅR_STI = "/api/behandling/{behandlingId}/vilkar/"
+        private const val TRYGDETID_STI = "/api/behandling/{behandlingId}/trygdetid"
+
+        // Handlere med @PreAuthorize som slipper inn en bruker som bare har rollen lesetilgang.
+        // Handlere uten @PreAuthorize er ikke med, de har ikke rollekrav.
+        private val LESETILGANG_SLIPPER_INN =
+            setOf(
+                "BehandlingController#hentBehandling",
+                "BehandlingController#hentBehandlinger",
+                "BeslutterController#hentTotrinnskontrollStatus",
+                "BrevController#hentMellomlagretBrev",
+                "EndringshistorikkController#hentEndringshistorikk",
+                "FagsakController#hentFagsak",
+                "InfotrygdController#hentStønaderForPerson",
+                "InfotrygdController#hentGjeldendePerioderForPerson",
+                "InngangsvilkårStegController#hentPerioderMedOppfylteInngangsvilkår",
+                "OppdragSimuleringController#hentSimulering",
+                "OppgaveController#hentAnsvarligSaksbehandler",
+                "PdlFaktagrunnlagController#hentMedlemskapFaktagrunnlag",
+                "PdlFaktagrunnlagController#hentFalskIdentitet",
+                "SafController#hentJournalPostForBrukerId",
+                "SafController#hentDokumentSomPdf",
+                "SøkController#søkPerson",
+                "SøkController#søkPersonMedFagsakPersonId",
+                "TrygdetidController#hentTrygdetidPerioder",
+                "VilkårDiagnoseController#hentDiagnosePerioder",
+                "VilkårEkstrautgifterController#hentEkstrautgifterPerioder",
+                "VilkårMedlemskapController#hentMedlemskapPerioder",
+                "ÅrsakBehandlingController#hentÅrsakBehandling",
+            )
+
+        // Beslutterens handlinger som endrer data, også utenfor totrinnskontrollen. Lesetilgang slipper ikke inn på dem.
+        private val BESLUTTER_HANDLINGER =
+            setOf(
+                "BeslutterController#besluttVedtak",
+                "BrevController#lagBrevTask",
+                "FordelOppgaveController#fordelOppgave",
+                "IverksettVedtaksbrevController#lagIverksettVedtaksbrevTask",
+                "IverksettVedtaksbrevController#distribuerVedtaksbrev",
+            )
+
+        private val BESLUTTER_SLIPPER_INN = LESETILGANG_SLIPPER_INN + BESLUTTER_HANDLINGER
 
         // Prosessering har gruppekrav uten personsjekk (ADR-0009); øvrige peker ikke på en person.
         private val UTEN_PERSONSJEKK =

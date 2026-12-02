@@ -86,6 +86,7 @@ class KopierVilkårServiceTest {
         assertThat(kopi.behandlingId).isEqualTo(behandlingId)
         assertThat(kopi.vurdering).isEqualTo(Vurdering.JA)
         assertThat(kopi.id).isNotEqualTo(MEDLEMSKAP_ID)
+        assertThat(kopi.sistEndretIBehandlingId).isEqualTo(forrigeBehandlingId)
     }
 
     @Test
@@ -135,6 +136,7 @@ class KopierVilkårServiceTest {
 
         assertNotEquals(original.id, kopi.id)
         assertEquals(behandlingId, kopi.behandlingId)
+        assertEquals(forrigeBehandlingId, kopi.sistEndretIBehandlingId)
         assertNotEquals(original.sporbar.opprettetAv, kopi.sporbar.opprettetAv)
         assertEquals(original.copy(id = kopi.id, behandlingId = behandlingId, sporbar = kopi.sporbar), kopi)
     }

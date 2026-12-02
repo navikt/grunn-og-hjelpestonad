@@ -4,7 +4,7 @@
 
 **Blocked by:** 05, 06, 15
 
-**Status:** ready-for-human
+**Status:** resolved
 
 Spec: [spec.md](../spec.md). Forslagene til modell: [forslag-ekstrautgifter.html](../forslag-ekstrautgifter.html). Modellen: [ADR-0016](../../../docs/adr/ADR-0016-ekstrautgifter-som-sats-med-kobling.md).
 
@@ -37,3 +37,5 @@ Modell B, se ADR-0016.
 **2026-11-06:** Satt på vent til modellen er avklart i ticket 15.
 
 **2026-11-09:** Bygget etter modell B. På dette tidspunktet gjensto test av flyten i nettleseren. Den lokale databasen måtte nullstilles først, fordi den hadde en annen V52 fra variant A. Se sjekklisten over for oppdatert teststatus.
+
+**2026-11-28:** Testet i nettleseren og satt til `resolved`.
