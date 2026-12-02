@@ -305,7 +305,7 @@ class BeslutterServiceTest {
         verify { behandlingService.oppdaterBehandlingStatus(behandlingId, BehandlingStatus.IVERKSETTER_VEDTAK) }
         verify(exactly = 0) { behandlingService.oppdaterBehandlingStatus(behandlingId, BehandlingStatus.FERDIGSTILT) }
         verify {
-            brevService.oppdaterLagBeslutterPdfOgStartIverksetttingsTaskflyt(behandlingId)
+            brevService.leggTilBesluttersignaturIBrev(behandlingId)
         }
     }
 
@@ -323,7 +323,7 @@ class BeslutterServiceTest {
 
         beslutterService.besluttVedtak(behandlingId, BeslutteVedtakRequest(godkjent = true))
         verify {
-            brevService.oppdaterLagBeslutterPdfOgStartIverksetttingsTaskflyt(behandlingId)
+            brevService.leggTilBesluttersignaturIBrev(behandlingId)
         }
         verify { behandlingService.oppdaterBehandlingStatus(behandlingId, BehandlingStatus.IVERKSETTER_VEDTAK) }
         verify(exactly = 0) { behandlingService.oppdaterBehandlingStatus(behandlingId, BehandlingStatus.FERDIGSTILT) }
@@ -340,7 +340,7 @@ class BeslutterServiceTest {
 
         verify { behandlingService.oppdaterBehandlingResultat(behandlingId, BehandlingResultat.AVSLÅTT) }
         verify { behandlingService.oppdaterBehandlingStatus(behandlingId, BehandlingStatus.IVERKSETTER_VEDTAK) }
-        verify { brevService.oppdaterLagBeslutterPdfOgStartIverksetttingsTaskflyt(behandlingId) }
+        verify { brevService.leggTilBesluttersignaturIBrev(behandlingId) }
     }
 
     @Test

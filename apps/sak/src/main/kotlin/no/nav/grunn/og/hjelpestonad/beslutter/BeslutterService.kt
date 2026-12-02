@@ -1,6 +1,7 @@
 package no.nav.grunn.og.hjelpestonad.beslutter
 
 import efterlatte.prosessering.spring.TaskService
+import no.nav.grunn.og.hjelpestonad.behandling.BehandlingResultat
 import no.nav.grunn.og.hjelpestonad.behandling.BehandlingService
 import no.nav.grunn.og.hjelpestonad.behandling.BehandlingStatus
 import no.nav.grunn.og.hjelpestonad.behandling.BehandlingSteg
@@ -15,6 +16,7 @@ import no.nav.grunn.og.hjelpestonad.oppgave.OppgaveService
 import no.nav.grunn.og.hjelpestonad.oppgave.OppgavetypeGRU
 import no.nav.grunn.og.hjelpestonad.task.FerdigstillOppgaveTask
 import no.nav.grunn.og.hjelpestonad.task.FerdigstillOppgaveTaskData
+import no.nav.grunn.og.hjelpestonad.task.LagPdfTask
 import no.nav.grunn.og.hjelpestonad.task.OpprettOppgaveTask
 import no.nav.grunn.og.hjelpestonad.task.OpprettOppgaveTaskData
 import no.nav.grunn.og.hjelpestonad.task.SendVedtakTilInfotrygdFeedTask
@@ -95,14 +97,42 @@ class BeslutterService(
     private fun godkjennVedtak(behandlingId: UUID) {
         val vedtak = vedtakService.hentVedtakEllerKast(behandlingId)
         vedtakService.validerVedtaksresultatMotBeregning(behandlingId)
-
-        oppdaterBehandlingOgHistorikk(vedtak, behandlingId)
-
-        // start journalfør og distribuer - flyt her, eller etter iverksetting
-        brevService.oppdaterLagBeslutterPdfOgStartIverksetttingsTaskflyt(behandlingId)
+        val behandlingResultat = vedtak.resultatType.tilBehandlingResultat()
+        oppdaterBehandlingResultatOgStatus(behandlingId, behandlingResultat)
+        oppdaterBehandlingshistorikk(behandlingId)
+        oppdaterBeslutterIBrevOgLagPdfTask(behandlingId)
         lagFerdigstillBeslutteroppgaveTask(behandlingId)
         lagInformerInfotrygdTask(vedtak, behandlingId)
     }
+
+    private fun oppdaterBehandlingResultatOgStatus(
+        behandlingId: UUID,
+        behandlingResultat: BehandlingResultat,
+    ) {
+        behandlingService.oppdaterBehandlingResultat(
+            behandlingId = behandlingId,
+            resultat = behandlingResultat,
+        )
+        behandlingService.oppdaterBehandlingStatus(
+            behandlingId = behandlingId,
+            status = BehandlingStatus.IVERKSETTER_VEDTAK,
+        )
+    }
+
+    private fun oppdaterBehandlingshistorikk(behandlingId: UUID) {
+        endringshistorikkService.registrerEndring(
+            behandlingId = behandlingId,
+            endringType = EndringType.BESLUTTER_GODKJENT,
+        )
+    }
+
+    private fun oppdaterBeslutterIBrevOgLagPdfTask(behandlingId: UUID) {
+        brevService.leggTilBesluttersignaturIBrev(behandlingId)
+        taskService.opprett(LagPdfTask.TYPE, lagBrevPdfTask(behandlingId))
+    }
+
+    private fun lagBrevPdfTask(behandlingId: UUID): LagPdfTask.LagBrevPdfTaskData = LagPdfTask.LagBrevPdfTaskData(behandlingId)
+
 
     private fun lagInformerInfotrygdTask(
         vedtak: Vedtak,
@@ -111,27 +141,6 @@ class BeslutterService(
         if (vedtak.resultatType == ResultatType.INNVILGET) {
             taskService.opprett(SendVedtakTilInfotrygdFeedTask.TYPE, behandlingId)
         }
-    }
-
-    private fun oppdaterBehandlingOgHistorikk(
-        vedtak: Vedtak,
-        behandlingId: UUID,
-    ) {
-        val behandlingResultat = vedtak.resultatType.tilBehandlingResultat()
-
-        behandlingService.oppdaterBehandlingResultat(
-            behandlingId = behandlingId,
-            resultat = behandlingResultat,
-        )
-
-        behandlingService.oppdaterBehandlingStatus(
-            behandlingId = behandlingId,
-            status = BehandlingStatus.IVERKSETTER_VEDTAK,
-        )
-        endringshistorikkService.registrerEndring(
-            behandlingId = behandlingId,
-            endringType = EndringType.BESLUTTER_GODKJENT,
-        )
     }
 
     private fun validerUnderkjennelse(dto: BeslutteVedtakRequest): Pair<ÅrsakUnderkjent, String> {

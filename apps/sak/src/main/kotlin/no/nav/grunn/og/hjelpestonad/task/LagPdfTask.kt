@@ -17,14 +17,14 @@ import java.time.LocalDateTime
 import java.util.UUID
 
 @Service
-class LagPdfOgStartIverksettingTask(
+class LagPdfTask(
     val brevService: BrevService,
     private val familieDokumentClient: FamilieDokumentClient,
     private val taskService: TaskService,
     private val vedtakService: VedtakService,
     private val totrinnskontrollService: TotrinnskontrollService,
     private val unleashService: UnleashService,
-) : TaskStep<LagPdfOgStartIverksettingTask.LagBrevPdfTaskData> {
+) : TaskStep<LagPdfTask.LagBrevPdfTaskData> {
     override val type = TYPE
     private val logger = LoggerFactory.getLogger(javaClass)
 
@@ -60,7 +60,7 @@ class LagPdfOgStartIverksettingTask(
     }
 
     companion object {
-        val TYPE = lagTaskType<LagBrevPdfTaskData>(navn = "LagPdfOgStartIverksettingTask")
+        val TYPE = lagTaskType<LagBrevPdfTaskData>(navn = "LagPdfTask")
     }
 
     data class LagBrevPdfTaskData(

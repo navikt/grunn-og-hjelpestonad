@@ -1,13 +1,11 @@
 package no.nav.grunn.og.hjelpestonad.brev
 
-import efterlatte.prosessering.spring.TaskService
 import no.nav.grunn.og.hjelpestonad.behandling.BehandlingSteg
 import no.nav.grunn.og.hjelpestonad.behandling.BehandlingStegService
 import no.nav.grunn.og.hjelpestonad.brev.domain.BrevRequest
 import no.nav.grunn.og.hjelpestonad.felles.sikkerhet.SikkerhetContext
 import no.nav.grunn.og.hjelpestonad.oppgave.AnsvarligSaksbehandlerService
 import no.nav.grunn.og.hjelpestonad.saksbehandler.EntraProxyClient
-import no.nav.grunn.og.hjelpestonad.task.LagPdfOgStartIverksettingTask
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -22,9 +20,7 @@ class BrevService(
     private val behandlingStegService: BehandlingStegService,
     private val entraProxyClient: EntraProxyClient,
     private val ansvarligSaksbehandlerService: AnsvarligSaksbehandlerService,
-    private val taskService: TaskService,
 ) {
-    private fun lagBrevPdfTask(behandlingId: UUID): LagPdfOgStartIverksettingTask.LagBrevPdfTaskData = LagPdfOgStartIverksettingTask.LagBrevPdfTaskData(behandlingId)
 
     @Transactional
     fun mellomlagreBrev(
@@ -76,7 +72,7 @@ class BrevService(
     }
 
     @Transactional
-    fun oppdaterLagBeslutterPdfOgStartIverksetttingsTaskflyt(
+    fun leggTilBesluttersignaturIBrev(
         behandlingId: UUID,
     ) {
         val beslutter = SikkerhetContext.hentSaksbehandler()
@@ -89,7 +85,6 @@ class BrevService(
                 ?: error("Fant ikke brev for behandlingId=$behandlingId ved oppdatering av beslutter")
         val oppdatertBrev = eksisterendeBrev.copy(beslutter = beslutterNavn, beslutterEnhetnavn = beslutterEnhetnavn, beslutterEnhetnummer = beslutterEnhetnummer)
         brevRepository.update(oppdatertBrev)
-        taskService.opprett(LagPdfOgStartIverksettingTask.TYPE, lagBrevPdfTask(behandlingId))
     }
 
     fun lagHtml(brev: Brev): String {

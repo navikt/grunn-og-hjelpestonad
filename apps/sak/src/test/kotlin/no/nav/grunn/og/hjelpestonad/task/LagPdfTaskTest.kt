@@ -19,15 +19,15 @@ import org.assertj.core.api.Assertions.assertThatThrownBy
 import java.util.UUID
 import kotlin.test.Test
 
-class LagPdfOgStartIverksettingTaskTest {
+class LagPdfTaskTest {
     private val brevService = mockk<BrevService>(relaxed = true)
     private val familieDokumentClient = mockk<FamilieDokumentClient>()
     private val taskService = mockk<TaskService>(relaxed = true)
     private val vedtakService = mockk<VedtakService>()
     private val totrinnskontrollService = mockk<TotrinnskontrollService>()
     private val unleashService = mockk<UnleashService>()
-    private val lagPdfOgStartIverksettingTask =
-        LagPdfOgStartIverksettingTask(
+    private val LagPdfTaskTest =
+        LagPdfTask(
             brevService = brevService,
             familieDokumentClient = familieDokumentClient,
             taskService = taskService,
@@ -50,7 +50,7 @@ class LagPdfOgStartIverksettingTaskTest {
         every { vedtakService.hentVedtakEllerKast(behandlingId) } returns vedtak(behandlingId, ResultatType.INNVILGET)
         every { totrinnskontrollService.hentSaksbehandlerSomSendteTilBeslutter(behandlingId) } returns saksbehandlerId
 
-        lagPdfOgStartIverksettingTask.utfor(kontekst(behandlingId))
+        LagPdfTaskTest.utfor(kontekst(behandlingId))
 
         verify(exactly = 1) { familieDokumentClient.genererPdfFraHtml(html) }
         verify(exactly = 1) { brevService.oppdatereBrevPdf(behandlingId, pdfBytes) }
@@ -72,7 +72,7 @@ class LagPdfOgStartIverksettingTaskTest {
         every { vedtakService.hentVedtakEllerKast(behandlingId) } returns vedtak(behandlingId, ResultatType.INNVILGET)
         every { totrinnskontrollService.hentSaksbehandlerSomSendteTilBeslutter(behandlingId) } returns saksbehandlerId
 
-        lagPdfOgStartIverksettingTask.utfor(kontekst(behandlingId))
+        LagPdfTaskTest.utfor(kontekst(behandlingId))
 
         verify(exactly = 0) { brevService.hentBrev(any()) }
         verify(exactly = 0) { familieDokumentClient.genererPdfFraHtml(any()) }
@@ -95,7 +95,7 @@ class LagPdfOgStartIverksettingTaskTest {
         every { vedtakService.hentVedtakEllerKast(behandlingId) } returns vedtak(behandlingId, ResultatType.AVSLÅTT)
         every { totrinnskontrollService.hentSaksbehandlerSomSendteTilBeslutter(behandlingId) } returns saksbehandlerId
 
-        lagPdfOgStartIverksettingTask.utfor(kontekst(behandlingId))
+        LagPdfTaskTest.utfor(kontekst(behandlingId))
 
         verify(exactly = 1) {
             taskService.opprett(
@@ -113,7 +113,7 @@ class LagPdfOgStartIverksettingTaskTest {
         every { unleashService.erAktivert(FeatureToggle.LAG_PDF) } returns true
         every { brevService.hentBrev(behandlingId) } returns null
 
-        assertThatThrownBy { lagPdfOgStartIverksettingTask.utfor(kontekst(behandlingId)) }
+        assertThatThrownBy { LagPdfTaskTest.utfor(kontekst(behandlingId)) }
             .isInstanceOf(IllegalStateException::class.java)
 
         verifyIngenIverksettingTask()
@@ -130,7 +130,7 @@ class LagPdfOgStartIverksettingTaskTest {
         every { brevService.lagHtml(brev) } returns html
         every { familieDokumentClient.genererPdfFraHtml(html) } throws pdfFeil
 
-        assertThatThrownBy { lagPdfOgStartIverksettingTask.utfor(kontekst(behandlingId)) }
+        assertThatThrownBy { LagPdfTaskTest.utfor(kontekst(behandlingId)) }
             .isSameAs(pdfFeil)
 
         verify(exactly = 0) { brevService.oppdatereBrevPdf(any(), any()) }
@@ -138,8 +138,8 @@ class LagPdfOgStartIverksettingTaskTest {
     }
 
     private fun kontekst(behandlingId: UUID) =
-        mockk<TaskKontekst<LagPdfOgStartIverksettingTask.LagBrevPdfTaskData>>(relaxed = true) {
-            every { this@mockk.payload } returns LagPdfOgStartIverksettingTask.LagBrevPdfTaskData(behandlingId)
+        mockk<TaskKontekst<LagPdfTask.LagBrevPdfTaskData>>(relaxed = true) {
+            every { this@mockk.payload } returns LagPdfTask.LagBrevPdfTaskData(behandlingId)
         }
 
     private fun vedtak(

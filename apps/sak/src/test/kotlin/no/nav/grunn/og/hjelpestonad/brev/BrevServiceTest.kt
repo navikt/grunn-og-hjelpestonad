@@ -2,7 +2,6 @@ package no.nav.grunn.og.hjelpestonad.brev
 
 import EnhetResponse
 import SaksbehandlerResponse
-import efterlatte.prosessering.spring.TaskService
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
@@ -20,7 +19,6 @@ import no.nav.grunn.og.hjelpestonad.infrastruktur.exception.Feil
 import no.nav.grunn.og.hjelpestonad.infrastruktur.exception.IkkeAnsvarligSaksbehandlerFeil
 import no.nav.grunn.og.hjelpestonad.oppgave.AnsvarligSaksbehandlerService
 import no.nav.grunn.og.hjelpestonad.saksbehandler.EntraProxyClient
-import no.nav.grunn.og.hjelpestonad.task.LagPdfOgStartIverksettingTask
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.springframework.data.repository.findByIdOrNull
@@ -32,9 +30,8 @@ class BrevServiceTest {
     private val behandlingStegService = mockk<BehandlingStegService>(relaxed = true)
     private val entraProxyClient = mockk<EntraProxyClient>()
     private val ansvarligSaksbehandlerService = mockk<AnsvarligSaksbehandlerService>(relaxed = true)
-    private val taskService = mockk<TaskService>(relaxed = true)
     private val brevService =
-        BrevService(brevRepository, behandlingStegService, entraProxyClient, ansvarligSaksbehandlerService, taskService)
+        BrevService(brevRepository, behandlingStegService, entraProxyClient, ansvarligSaksbehandlerService)
 
     @Test
     fun `mellomlagreBrev insert når brev ikke finnes`() {
@@ -135,7 +132,7 @@ class BrevServiceTest {
     }
 
     @Test
-    fun `oppdaterBeslutterForBrev lagrer beslutter og oppretter brev-task`() {
+    fun `oppdaterBeslutterForBrev lagrer innlogget beslutter i html`() {
         mockkObject(SikkerhetContext)
         every { SikkerhetContext.hentSaksbehandler() } returns "Z999999"
         val behandlingId = UUID.randomUUID()
@@ -143,26 +140,11 @@ class BrevServiceTest {
         every { brevRepository.findByIdOrNull(behandlingId) } returns Brev(behandlingId = behandlingId, brevJson = gyldigBrevRequest())
         every { brevRepository.update(any()) } answers { firstArg<Brev>() }
 
-        brevService.oppdaterLagBeslutterPdfOgStartIverksetttingsTaskflyt(behandlingId)
+        brevService.leggTilBesluttersignaturIBrev(behandlingId)
 
         verify(exactly = 1) { brevRepository.update(match { it.beslutter == "Fornavn Etternavn" && it.beslutterEnhetnummer == "4415" }) }
-        verify(exactly = 1) {
-            taskService.opprett(LagPdfOgStartIverksettingTask.TYPE, match<LagPdfOgStartIverksettingTask.LagBrevPdfTaskData> { it.behandlingId == behandlingId })
-        }
 
         unmockkObject(SikkerhetContext)
-    }
-
-    @Test
-    fun `oppdaterBeslutterForBrev oppretter ikke task når brev mangler`() {
-        val behandlingId = UUID.randomUUID()
-        every { entraProxyClient.hentSaksbehandlerInfo(any()) } returns saksbehandlerResponse()
-        every { brevRepository.findByIdOrNull(behandlingId) } returns null
-
-        assertThatThrownBy { brevService.oppdaterLagBeslutterPdfOgStartIverksetttingsTaskflyt(behandlingId) }
-            .isInstanceOf(IllegalStateException::class.java)
-
-        verify(exactly = 0) { taskService.opprett<Any>(any(), any(), any(), any()) }
     }
 
     private fun saksbehandlerResponse() =

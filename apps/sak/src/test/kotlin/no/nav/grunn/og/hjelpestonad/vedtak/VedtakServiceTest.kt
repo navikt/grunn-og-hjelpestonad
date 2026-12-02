@@ -207,7 +207,7 @@ class VedtakServiceTest {
         assertThat(lagretVedtak.id).isEqualTo(opprinneligVedtak.id)
         assertThat(lagretVedtak.resultatType).isEqualTo(if (innvilgetEtterUnderkjenning) ResultatType.INNVILGET else ResultatType.AVSLÅTT)
         assertThat(behandling.resultat).isEqualTo(if (innvilgetEtterUnderkjenning) BehandlingResultat.INNVILGET else BehandlingResultat.AVSLÅTT)
-        brevService.oppdaterLagBeslutterPdfOgStartIverksetttingsTaskflyt(behandlingId)
+        brevService.leggTilBesluttersignaturIBrev(behandlingId)
     }
 
     @ParameterizedTest
@@ -254,7 +254,7 @@ class VedtakServiceTest {
             verify(exactly = 0) { behandlingService.oppdaterBehandlingStatus(behandlingId, BehandlingStatus.FERDIGSTILT) }
         }
         verify {
-            brevService.oppdaterLagBeslutterPdfOgStartIverksetttingsTaskflyt(behandlingId)
+            brevService.leggTilBesluttersignaturIBrev(behandlingId)
         }
     }
 
