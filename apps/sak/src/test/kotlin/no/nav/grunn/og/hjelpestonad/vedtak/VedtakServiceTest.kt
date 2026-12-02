@@ -182,7 +182,8 @@ class VedtakServiceTest {
         val oppgaveService = mockk<OppgaveService>(relaxed = true)
         val taskService = mockk<TaskService>(relaxed = true)
         val totrinnskontrollService = mockk<TotrinnskontrollService>(relaxed = true)
-        val beslutterService = BeslutterService(behandlingService, behandlingStegService, mockk<BrevService>(relaxed = true), endringshistorikkService, oppgaveService, totrinnskontrollService, taskService, ansvarligSaksbehandlerService, vedtakService)
+        val brevService = mockk<BrevService>(relaxed = true)
+        val beslutterService = BeslutterService(behandlingService, behandlingStegService, brevService, endringshistorikkService, oppgaveService, totrinnskontrollService, taskService, ansvarligSaksbehandlerService, vedtakService)
         every { behandlingService.hentBehandling(behandlingId) } answers { behandling }
         every { behandlingService.hentBehandlingEllerKast(behandlingId) } answers { behandling }
         every { behandlingService.oppdaterBehandlingStatus(behandlingId, any()) } answers { behandling = behandling.copy(status = secondArg()) }
@@ -203,18 +204,15 @@ class VedtakServiceTest {
         beslutterService.sendTilBeslutter(behandlingId)
         beslutterService.besluttVedtak(behandlingId, BeslutteVedtakRequest(godkjent = true))
 
-        assertThat(lagretVedtak?.id).isEqualTo(opprinneligVedtak.id)
-        assertThat(lagretVedtak?.resultatType).isEqualTo(if (innvilgetEtterUnderkjenning) ResultatType.INNVILGET else ResultatType.AVSLÅTT)
+        assertThat(lagretVedtak.id).isEqualTo(opprinneligVedtak.id)
+        assertThat(lagretVedtak.resultatType).isEqualTo(if (innvilgetEtterUnderkjenning) ResultatType.INNVILGET else ResultatType.AVSLÅTT)
         assertThat(behandling.resultat).isEqualTo(if (innvilgetEtterUnderkjenning) BehandlingResultat.INNVILGET else BehandlingResultat.AVSLÅTT)
-        assertThat(behandling.status).isEqualTo(if (innvilgetEtterUnderkjenning) BehandlingStatus.IVERKSETTER_VEDTAK else BehandlingStatus.FERDIGSTILT)
-        verify(exactly = if (innvilgetEtterUnderkjenning) 1 else 0) {
-            taskService.opprett(IverksettOppdragTask.TYPE, IverksettOppdragTask.IverksettOppdragTaskData(behandlingId, "Z123456"), any(), any())
-        }
+        brevService.oppdaterLagBeslutterPdfOgStartIverksetttingsTaskflyt(behandlingId)
     }
 
     @ParameterizedTest
     @ValueSource(booleans = [true, false])
-    fun `sending og godkjenning lagrer vedtak og starter oppdrag bare ved innvilgelse`(
+    fun `sending og godkjenning lagrer vedtak og starter iverksettingsflyt`(
         harBeregnedeAndeler: Boolean,
     ) {
         val behandlingId = UUID.randomUUID()
@@ -223,7 +221,8 @@ class VedtakServiceTest {
         val oppgaveService = mockk<OppgaveService>(relaxed = true)
         val taskService = mockk<TaskService>(relaxed = true)
         val totrinnskontrollService = mockk<TotrinnskontrollService>(relaxed = true)
-        val beslutterService = BeslutterService(behandlingService, behandlingStegService, mockk<BrevService>(relaxed = true), endringshistorikkService, oppgaveService, totrinnskontrollService, taskService, ansvarligSaksbehandlerService, vedtakService)
+        val brevService = mockk<BrevService>(relaxed = true)
+        val beslutterService = BeslutterService(behandlingService, behandlingStegService, brevService, endringshistorikkService, oppgaveService, totrinnskontrollService, taskService, ansvarligSaksbehandlerService, vedtakService)
         every { behandlingService.hentBehandling(behandlingId) } answers { behandling }
         every { behandlingService.hentBehandlingEllerKast(behandlingId) } answers { behandling }
         every { behandlingService.oppdaterBehandlingStatus(behandlingId, any()) } answers { behandling = behandling.copy(status = secondArg()) }
@@ -250,12 +249,12 @@ class VedtakServiceTest {
         beslutterService.besluttVedtak(behandlingId, BeslutteVedtakRequest(godkjent = true))
 
         verify { behandlingService.oppdaterBehandlingResultat(behandlingId, if (harBeregnedeAndeler) BehandlingResultat.INNVILGET else BehandlingResultat.AVSLÅTT) }
-        verify { behandlingService.oppdaterBehandlingStatus(behandlingId, if (harBeregnedeAndeler) BehandlingStatus.IVERKSETTER_VEDTAK else BehandlingStatus.FERDIGSTILT) }
+        verify { behandlingService.oppdaterBehandlingStatus(behandlingId, BehandlingStatus.IVERKSETTER_VEDTAK) }
         if (harBeregnedeAndeler) {
             verify(exactly = 0) { behandlingService.oppdaterBehandlingStatus(behandlingId, BehandlingStatus.FERDIGSTILT) }
         }
-        verify(exactly = if (harBeregnedeAndeler) 1 else 0) {
-            taskService.opprett(IverksettOppdragTask.TYPE, IverksettOppdragTask.IverksettOppdragTaskData(behandlingId, "Z123456"), any(), any())
+        verify {
+            brevService.oppdaterLagBeslutterPdfOgStartIverksetttingsTaskflyt(behandlingId)
         }
     }
 
@@ -307,10 +306,10 @@ class VedtakServiceTest {
         beslutterService.besluttVedtak(behandlingId, BeslutteVedtakRequest(godkjent = true))
 
         assertThat(behandling.resultat).isEqualTo(BehandlingResultat.AVSLÅTT)
-        assertThat(behandling.status).isEqualTo(BehandlingStatus.FERDIGSTILT)
+        assertThat(behandling.status).isEqualTo(BehandlingStatus.IVERKSETTER_VEDTAK)
         assertThat(lagretVedtak?.resultatType).isEqualTo(ResultatType.AVSLÅTT)
         verify(exactly = 0) {
-            taskService.opprett(IverksettOppdragTask.TYPE, IverksettOppdragTask.IverksettOppdragTaskData(behandlingId, "Z123456"), any(), any())
+            taskService.opprett(IverksettOppdragTask.TYPE, IverksettOppdragTask.IverksettOppdragTaskData(behandlingId, "Z123456", true), any(), any())
         }
     }
 

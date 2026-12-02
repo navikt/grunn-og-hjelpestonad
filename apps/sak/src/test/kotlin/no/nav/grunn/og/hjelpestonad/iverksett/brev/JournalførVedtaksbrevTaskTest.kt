@@ -6,6 +6,7 @@ import efterlatte.prosessering.TaskKontekst
 import efterlatte.prosessering.TaskProdusent
 import efterlatte.prosessering.TaskType
 import efterlatte.prosessering.Transaksjon
+import efterlatte.prosessering.spring.TaskService
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -15,7 +16,11 @@ import no.nav.grunn.og.hjelpestonad.iverksett.brev.domene.AvsenderMottakerIdType
 import no.nav.grunn.og.hjelpestonad.iverksett.brev.domene.DokumentInfoResponse
 import no.nav.grunn.og.hjelpestonad.iverksett.brev.domene.JournalpostRequest
 import no.nav.grunn.og.hjelpestonad.iverksett.brev.domene.JournalpostType
+import no.nav.grunn.og.hjelpestonad.unleash.FeatureToggle
+import no.nav.grunn.og.hjelpestonad.unleash.UnleashService
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.junit.jupiter.api.BeforeEach
 import java.time.Instant
 import java.util.UUID
 import kotlin.test.Test
@@ -24,12 +29,21 @@ class JournalførVedtaksbrevTaskTest {
     private val dokarkivClient = mockk<DokarkivClient>()
     private val journalføringService = mockk<JournalføringService>()
     private val journalpostForBehandlingService = mockk<JournalpostForBehandlingService>()
+    private val taskService = mockk<TaskService>(relaxed = true)
+    private val unleashService = mockk<UnleashService>()
     private val journalførVedtaksbrevTask =
         JournalførVedtaksbrevTask(
             dokarkivClient = dokarkivClient,
             journalføringService = journalføringService,
             journalpostForBehandlingService = journalpostForBehandlingService,
+            taskService = taskService,
+            unleashService = unleashService,
         )
+
+    @BeforeEach
+    fun setup() {
+        every { unleashService.erAktivert(any()) } returns true
+    }
 
     @Test
     fun `doTask skal journalføre vedtaksbrev for én mottaker`() {
@@ -47,6 +61,57 @@ class JournalførVedtaksbrevTaskTest {
         verify(exactly = 1) { journalføringService.lagJournalføringRequester(behandlingId) }
         verify(exactly = 1) { dokarkivClient.arkiverDokument(journalpostRequest, true) }
         verify(exactly = 1) { journalpostForBehandlingService.lagreJournalpostId(behandlingId, "123456") }
+        verify(exactly = 1) {
+            taskService.opprett(
+                DistribuerVedtaksbrevTask.TYPE,
+                DistribuerVedtaksbrevTask.DistribuerVedtaksbrevTaskData(behandlingId),
+                any(),
+                any(),
+            )
+        }
+    }
+
+    @Test
+    fun `hopper over journalføring men starter distribusjon når toggle er av`() {
+        val behandlingId = UUID.randomUUID()
+        val taskData = JournalførVedtaksbrevTask.JournalførVedtaksbrevTaskData(behandlingId)
+        every { unleashService.erAktivert(FeatureToggle.JOURNALFØR) } returns false
+
+        journalførVedtaksbrevTask.utfor(kontekst(taskData, JournalførVedtaksbrevTask.TYPE))
+
+        verify(exactly = 0) { journalføringService.lagJournalføringRequester(any()) }
+        verify(exactly = 0) { dokarkivClient.arkiverDokument(any(), any()) }
+        verify(exactly = 1) {
+            taskService.opprett(
+                DistribuerVedtaksbrevTask.TYPE,
+                DistribuerVedtaksbrevTask.DistribuerVedtaksbrevTaskData(behandlingId),
+                any(),
+                any(),
+            )
+        }
+    }
+
+    @Test
+    fun `starter ikke distribusjon når journalføring feiler`() {
+        val behandlingId = UUID.randomUUID()
+        val taskData = JournalførVedtaksbrevTask.JournalførVedtaksbrevTaskData(behandlingId)
+        val journalpostRequest = lagJournalpostRequest(behandlingId, 0)
+        val journalføringFeil = IllegalStateException("Journalføring feilet")
+        every { journalføringService.lagJournalføringRequester(behandlingId) } returns listOf(journalpostRequest)
+        every { dokarkivClient.arkiverDokument(journalpostRequest, true) } throws journalføringFeil
+
+        assertThatThrownBy {
+            journalførVedtaksbrevTask.utfor(kontekst(taskData, JournalførVedtaksbrevTask.TYPE))
+        }.isSameAs(journalføringFeil)
+
+        verify(exactly = 0) {
+            taskService.opprett(
+                DistribuerVedtaksbrevTask.TYPE,
+                any<DistribuerVedtaksbrevTask.DistribuerVedtaksbrevTaskData>(),
+                any(),
+                any(),
+            )
+        }
     }
 
     @Test
@@ -74,14 +139,11 @@ class JournalførVedtaksbrevTaskTest {
     }
 
     @Test
-    fun `opprettIverksettVedtaksbrevTask skal opprette riktig payload`() {
+    fun `payload serialiseres med behandlingId`() {
         val behandlingId = UUID.fromString("123e4567-e89b-12d3-a456-426614174000")
-        val service = IverksettVedtaksbrevService()
+        val payload = JournalførVedtaksbrevTask.JournalførVedtaksbrevTaskData(behandlingId)
 
-        val faktisk = service.opprettIverksettVedtaksbrevTask(behandlingId)
-
-        assertThat(faktisk).isEqualTo(JournalførVedtaksbrevTask.JournalførVedtaksbrevTaskData(behandlingId))
-        assertThat(JournalførVedtaksbrevTask.TYPE.serialiser(faktisk))
+        assertThat(JournalførVedtaksbrevTask.TYPE.serialiser(payload))
             .isEqualTo("""{"behandlingId":"123e4567-e89b-12d3-a456-426614174000"}""")
     }
 

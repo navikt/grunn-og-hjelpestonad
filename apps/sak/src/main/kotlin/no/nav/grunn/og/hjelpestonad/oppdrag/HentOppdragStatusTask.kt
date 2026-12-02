@@ -3,8 +3,9 @@ package no.nav.grunn.og.hjelpestonad.oppdrag
 import efterlatte.prosessering.RetryPolicy
 import efterlatte.prosessering.TaskKontekst
 import efterlatte.prosessering.TaskStep
-import no.nav.grunn.og.hjelpestonad.behandling.BehandlingService
-import no.nav.grunn.og.hjelpestonad.behandling.BehandlingStatus
+import efterlatte.prosessering.spring.TaskService
+import no.nav.grunn.og.hjelpestonad.iverksett.brev.JournalførVedtaksbrevTask
+import no.nav.grunn.og.hjelpestonad.iverksett.brev.JournalførVedtaksbrevTask.JournalførVedtaksbrevTaskData
 import no.nav.grunn.og.hjelpestonad.task.lagTaskType
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
@@ -21,7 +22,7 @@ import kotlin.time.Duration.Companion.seconds
 @Service
 class HentOppdragStatusTask(
     private val oppdragIverksettingService: OppdragIverksettingService,
-    private val behandlingService: BehandlingService,
+    private val taskService: TaskService,
 ) : TaskStep<HentOppdragStatusTask.HentOppdragStatusTaskData> {
     private val logger = LoggerFactory.getLogger(this::class.java)
 
@@ -34,8 +35,8 @@ class HentOppdragStatusTask(
 
         when (oppdragStatusSvar.status) {
             OppdragStatus.KVITTERT_OK -> {
-                behandlingService.oppdaterBehandlingStatus(behandlingId, BehandlingStatus.FERDIGSTILT)
                 logger.info("Oppdrag for behandling={} er kvittert OK", behandlingId)
+                opprettJournalføringTask(behandlingId)
             }
 
             OppdragStatus.LAGT_PÅ_KØ -> {
@@ -46,6 +47,13 @@ class HentOppdragStatusTask(
                 throw IllegalStateException("Oppdrag for behandling=$behandlingId fikk status=${oppdragStatusSvar.status}")
             }
         }
+    }
+
+    private fun opprettJournalføringTask(behandlingId: UUID) {
+        taskService.opprett(
+            JournalførVedtaksbrevTask.TYPE,
+            JournalførVedtaksbrevTaskData(behandlingId),
+        )
     }
 
     companion object {

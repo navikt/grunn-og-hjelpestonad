@@ -10,7 +10,6 @@ import no.nav.grunn.og.hjelpestonad.brev.BrevService
 import no.nav.grunn.og.hjelpestonad.endringshistorikk.EndringType
 import no.nav.grunn.og.hjelpestonad.endringshistorikk.EndringshistorikkService
 import no.nav.grunn.og.hjelpestonad.infrastruktur.exception.Feil
-import no.nav.grunn.og.hjelpestonad.oppdrag.IverksettOppdragTask
 import no.nav.grunn.og.hjelpestonad.oppgave.AnsvarligSaksbehandlerService
 import no.nav.grunn.og.hjelpestonad.oppgave.OppgaveService
 import no.nav.grunn.og.hjelpestonad.oppgave.OppgavetypeGRU
@@ -20,8 +19,8 @@ import no.nav.grunn.og.hjelpestonad.task.OpprettOppgaveTask
 import no.nav.grunn.og.hjelpestonad.task.OpprettOppgaveTaskData
 import no.nav.grunn.og.hjelpestonad.task.SendVedtakTilInfotrygdFeedTask
 import no.nav.grunn.og.hjelpestonad.vedtak.ResultatType
+import no.nav.grunn.og.hjelpestonad.vedtak.Vedtak
 import no.nav.grunn.og.hjelpestonad.vedtak.VedtakService
-import no.nav.grunn.og.hjelpestonad.vedtak.endrerUtbetaling
 import no.nav.grunn.og.hjelpestonad.vedtak.tilBehandlingResultat
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
@@ -97,6 +96,27 @@ class BeslutterService(
         val vedtak = vedtakService.hentVedtakEllerKast(behandlingId)
         vedtakService.validerVedtaksresultatMotBeregning(behandlingId)
 
+        oppdaterBehandlingOgHistorikk(vedtak, behandlingId)
+
+        // start journalfør og distribuer - flyt her, eller etter iverksetting
+        brevService.oppdaterLagBeslutterPdfOgStartIverksetttingsTaskflyt(behandlingId)
+        lagFerdigstillBeslutteroppgaveTask(behandlingId)
+        lagInformerInfotrygdTask(vedtak, behandlingId)
+    }
+
+    private fun lagInformerInfotrygdTask(
+        vedtak: Vedtak,
+        behandlingId: UUID,
+    ) {
+        if (vedtak.resultatType == ResultatType.INNVILGET) {
+            taskService.opprett(SendVedtakTilInfotrygdFeedTask.TYPE, behandlingId)
+        }
+    }
+
+    private fun oppdaterBehandlingOgHistorikk(
+        vedtak: Vedtak,
+        behandlingId: UUID,
+    ) {
         val behandlingResultat = vedtak.resultatType.tilBehandlingResultat()
 
         behandlingService.oppdaterBehandlingResultat(
@@ -106,31 +126,12 @@ class BeslutterService(
 
         behandlingService.oppdaterBehandlingStatus(
             behandlingId = behandlingId,
-            status = if (vedtak.resultatType.endrerUtbetaling()) BehandlingStatus.IVERKSETTER_VEDTAK else BehandlingStatus.FERDIGSTILT,
+            status = BehandlingStatus.IVERKSETTER_VEDTAK,
         )
         endringshistorikkService.registrerEndring(
             behandlingId = behandlingId,
             endringType = EndringType.BESLUTTER_GODKJENT,
         )
-
-        taskService.opprett(
-            FerdigstillOppgaveTask.TYPE,
-            FerdigstillOppgaveTaskData(behandlingId = behandlingId, oppgavetype = OppgavetypeGRU.BEH_VED),
-        )
-
-        if (vedtak.resultatType == ResultatType.INNVILGET) {
-            taskService.opprett(SendVedtakTilInfotrygdFeedTask.TYPE, behandlingId)
-        }
-
-        if (vedtak.resultatType.endrerUtbetaling()) {
-            taskService.opprett(
-                IverksettOppdragTask.TYPE,
-                IverksettOppdragTask.IverksettOppdragTaskData(
-                    behandlingId = behandlingId,
-                    saksbehandlerId = totrinnskontrollService.hentSaksbehandlerSomSendteTilBeslutter(behandlingId),
-                ),
-            )
-        }
     }
 
     private fun validerUnderkjennelse(dto: BeslutteVedtakRequest): Pair<ÅrsakUnderkjent, String> {
@@ -159,10 +160,7 @@ class BeslutterService(
             begrunnelse = begrunnelse,
         )
 
-        taskService.opprett(
-            FerdigstillOppgaveTask.TYPE,
-            FerdigstillOppgaveTaskData(behandlingId = behandlingId, oppgavetype = OppgavetypeGRU.BEH_VED),
-        )
+        lagFerdigstillBeslutteroppgaveTask(behandlingId)
 
         taskService.opprett(
             OpprettOppgaveTask.TYPE,
@@ -171,6 +169,13 @@ class BeslutterService(
                 oppgavetype = OppgavetypeGRU.BEH_SAK,
                 tilordnetSaksbehandler = saksbehandlerSomSendteTilBeslutter,
             ),
+        )
+    }
+
+    private fun lagFerdigstillBeslutteroppgaveTask(behandlingId: UUID) {
+        taskService.opprett(
+            FerdigstillOppgaveTask.TYPE,
+            FerdigstillOppgaveTaskData(behandlingId = behandlingId, oppgavetype = OppgavetypeGRU.BEH_VED),
         )
     }
 

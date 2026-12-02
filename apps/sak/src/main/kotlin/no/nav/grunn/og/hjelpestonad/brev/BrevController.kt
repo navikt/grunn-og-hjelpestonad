@@ -22,21 +22,6 @@ class BrevController(
     private val brevService: BrevService,
     private val tilgangService: TilgangService,
 ) {
-    @PostMapping("/lag-task/{behandlingId}") // TODO renames til beslutte-behandling elr noe sånt
-    @PreAuthorize("hasRole('BESLUTTER')")
-    @Operation(
-        summary = "Oppretter brev-task",
-        description = "Lager task som genererer pdf-brev",
-    )
-    fun lagBrevTask(
-        @PathVariable behandlingId: UUID,
-    ): ResponseEntity<String> {
-        tilgangService.validerTilgangTilBehandling(behandlingId)
-        brevService.oppdaterBeslutterForBrev(behandlingId)
-
-        return ResponseEntity.ok("OK")
-    }
-
     @PostMapping("/mellomlagre/{behandlingId}")
     @PreAuthorize("hasRole('SAKSBEHANDLER')")
     @Operation(

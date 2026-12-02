@@ -1,12 +1,12 @@
 package no.nav.grunn.og.hjelpestonad.oppdrag
 
 import efterlatte.prosessering.TaskKontekst
-import io.mockk.Called
+import efterlatte.prosessering.spring.TaskService
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
-import no.nav.grunn.og.hjelpestonad.behandling.BehandlingService
-import no.nav.grunn.og.hjelpestonad.behandling.BehandlingStatus
+import no.nav.grunn.og.hjelpestonad.iverksett.brev.JournalførVedtaksbrevTask
+import no.nav.grunn.og.hjelpestonad.iverksett.brev.JournalførVedtaksbrevTask.JournalførVedtaksbrevTaskData
 import no.nav.grunn.og.hjelpestonad.tilkjentytelse.AndelTilkjentYtelse
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
@@ -20,9 +20,9 @@ import kotlin.time.Duration.Companion.minutes
 
 class IverksettOppdragTaskTest {
     private val oppdragIverksettingService = mockk<OppdragIverksettingService>()
-    private val behandlingService = mockk<BehandlingService>(relaxed = true)
     private val klokke = Clock.fixed(Instant.parse("2026-11-13T20:00:00Z"), ZoneOffset.UTC)
-    private val task = IverksettOppdragTask(oppdragIverksettingService, behandlingService, klokke)
+    private val taskService = mockk<TaskService>(relaxed = true)
+    private val task = IverksettOppdragTask(oppdragIverksettingService, klokke, taskService)
 
     @Test
     fun `feil ved sending prøves igjen etter 15 minutter uten å opprette statustask`() {
@@ -38,7 +38,7 @@ class IverksettOppdragTaskTest {
         assertThat(task.retry.backoff(1)).isEqualTo(15.minutes)
         assertThat(task.retry.backoff(2)).isEqualTo(15.minutes)
         verifiserIngenNesteTask(kontekst)
-        verify { behandlingService wasNot Called }
+        verifiserIngenJournalføringstask()
     }
 
     @Test
@@ -51,7 +51,6 @@ class IverksettOppdragTaskTest {
 
         task.utfor(kontekst)
 
-        verify { behandlingService wasNot Called }
         verify(exactly = 1) {
             kontekst.opprettNesteTask(
                 type = HentOppdragStatusTask.TYPE,
@@ -59,6 +58,7 @@ class IverksettOppdragTaskTest {
                 triggerTid = klokke.instant().plusSeconds(30),
             )
         }
+        verifiserIngenJournalføringstask()
     }
 
     @Test
@@ -71,7 +71,6 @@ class IverksettOppdragTaskTest {
 
         task.utfor(kontekst)
 
-        verify { behandlingService wasNot Called }
         verify(exactly = 1) {
             kontekst.opprettNesteTask(
                 type = HentOppdragStatusTask.TYPE,
@@ -79,6 +78,7 @@ class IverksettOppdragTaskTest {
                 triggerTid = klokke.instant().plusSeconds(30),
             )
         }
+        verifiserIngenJournalføringstask()
     }
 
     @Test
@@ -91,7 +91,6 @@ class IverksettOppdragTaskTest {
 
         task.utfor(kontekst)
 
-        verify { behandlingService wasNot Called }
         verify(exactly = 1) {
             kontekst.opprettNesteTask(
                 type = HentOppdragStatusTask.TYPE,
@@ -99,24 +98,23 @@ class IverksettOppdragTaskTest {
                 triggerTid = klokke.instant().plusSeconds(30),
             )
         }
+        verifiserIngenJournalføringstask()
     }
 
     @Test
-    fun `oppdrag uten endring ferdigstiller behandlingen uten statushenting`() {
+    fun `vedtak som ikke endrer utbetaling sendes ikke til oppdrag og går rett til journalføring`() {
         val behandlingId = UUID.randomUUID()
-        val saksbehandlerId = "Z123456"
-        val kontekst = kontekst(behandlingId, saksbehandlerId)
-        every { oppdragIverksettingService.iverksett(behandlingId, saksbehandlerId) } returns
-            Iverksettingsresultat.IngenEndring(oppdragResultat = oppdragResultat(OppdragStatus.INGEN_ENDRING))
+        val kontekst = kontekst(behandlingId, "Z123456", endrerUtbetaling = false)
 
         task.utfor(kontekst)
 
+        verify(exactly = 0) { oppdragIverksettingService.iverksett(any(), any()) }
+        verifiserJournalføringstaskOpprettet(behandlingId)
         verifiserIngenNesteTask(kontekst)
-        verify { behandlingService.oppdaterBehandlingStatus(behandlingId, BehandlingStatus.FERDIGSTILT) }
     }
 
     @Test
-    fun `ingenting å sende ferdigstiller behandlingen uten statushenting`() {
+    fun `ingenting å sende oppretter ikke statustask`() {
         val behandlingId = UUID.randomUUID()
         val saksbehandlerId = "Z123456"
         val kontekst = kontekst(behandlingId, saksbehandlerId)
@@ -125,19 +123,29 @@ class IverksettOppdragTaskTest {
         task.utfor(kontekst)
 
         verifiserIngenNesteTask(kontekst)
-        verify { behandlingService.oppdaterBehandlingStatus(behandlingId, BehandlingStatus.FERDIGSTILT) }
+    }
+
+    @Test
+    fun `oppdrag uten endring oppretter ikke statustask`() {
+        val behandlingId = UUID.randomUUID()
+        val kontekst = kontekst(behandlingId, "Z123456")
+        every { oppdragIverksettingService.iverksett(behandlingId, "Z123456") } returns
+            Iverksettingsresultat.IngenEndring(oppdragResultat = oppdragResultat(OppdragStatus.INGEN_ENDRING))
+
+        task.utfor(kontekst)
+
+        verifiserIngenNesteTask(kontekst)
     }
 
     @Test
     fun `allerede iverksatt oppdrag overlater feilkvittering til statustasken`() {
         val behandlingId = UUID.randomUUID()
-        val kontekst = kontekst(behandlingId, "Z123456")
+        val kontekst = kontekst(behandlingId, "Z123456", endrerUtbetaling = true)
         every { oppdragIverksettingService.iverksett(behandlingId, "Z123456") } returns
             Iverksettingsresultat.AlleredeIverksatt(oppdragResultat("KVITTERT_FUNKSJONELL_FEIL"))
 
         task.utfor(kontekst)
 
-        verify { behandlingService wasNot Called }
         verify(exactly = 1) {
             kontekst.opprettNesteTask(
                 type = HentOppdragStatusTask.TYPE,
@@ -145,6 +153,7 @@ class IverksettOppdragTaskTest {
                 triggerTid = klokke.instant().plusSeconds(30),
             )
         }
+        verifiserIngenJournalføringstask()
     }
 
     @Test
@@ -162,13 +171,29 @@ class IverksettOppdragTaskTest {
     private fun kontekst(
         behandlingId: UUID,
         saksbehandlerId: String,
+        endrerUtbetaling: Boolean = true,
     ) = mockk<TaskKontekst<IverksettOppdragTask.IverksettOppdragTaskData>>(relaxed = true) {
-        every { this@mockk.payload } returns IverksettOppdragTask.IverksettOppdragTaskData(behandlingId, saksbehandlerId)
+        every { this@mockk.payload } returns IverksettOppdragTask.IverksettOppdragTaskData(behandlingId, saksbehandlerId, endrerUtbetaling)
     }
 
     private fun verifiserIngenNesteTask(kontekst: TaskKontekst<IverksettOppdragTask.IverksettOppdragTaskData>) {
         verify(exactly = 0) {
             kontekst.opprettNesteTask<HentOppdragStatusTask.HentOppdragStatusTaskData>(any(), any(), any())
+        }
+    }
+
+    private fun verifiserJournalføringstaskOpprettet(behandlingId: UUID) {
+        verify(exactly = 1) {
+            taskService.opprett(
+                JournalførVedtaksbrevTask.TYPE,
+                JournalførVedtaksbrevTaskData(behandlingId),
+            )
+        }
+    }
+
+    private fun verifiserIngenJournalføringstask() {
+        verify(exactly = 0) {
+            taskService.opprett(JournalførVedtaksbrevTask.TYPE, any(), any(), any())
         }
     }
 
