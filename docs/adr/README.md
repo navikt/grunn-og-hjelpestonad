@@ -35,3 +35,4 @@ utover å oppdatere status og lenke til den nye ADR-en.
 | [ADR-0017](ADR-0017-backend-eier-naavaerende-steg.md) | Backend eier gjeldende steg i behandlingen | Foreslått |
 | [ADR-0019](ADR-0019-grensesnittavstemming-som-i-ba.md) | Grensesnittavstemming følger BA-mønsteret | Godkjent |
 | [ADR-0020](ADR-0020-vedtakslagring-for-foerstegangsbehandling.md) | Vedtakslagring avgrenses til førstegangsbehandling | Godkjent |
+| [ADR-0021](ADR-0021-iverksetting-som-taskkjede.md) | Iverksetting som en kjede av tasker | Foreslått |

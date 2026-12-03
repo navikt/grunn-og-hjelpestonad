@@ -6,11 +6,16 @@ import no.nav.grunn.og.hjelpestonad.behandling.BehandlingService
 import no.nav.grunn.og.hjelpestonad.behandling.BehandlingStatus
 import no.nav.grunn.og.hjelpestonad.behandling.BehandlingSteg
 import no.nav.grunn.og.hjelpestonad.behandling.BehandlingStegService
+import no.nav.grunn.og.hjelpestonad.behandling.FerdigstillBehandlingTask
 import no.nav.grunn.og.hjelpestonad.beslutter.dto.BeslutteVedtakRequest
 import no.nav.grunn.og.hjelpestonad.brev.BrevService
 import no.nav.grunn.og.hjelpestonad.endringshistorikk.EndringType
 import no.nav.grunn.og.hjelpestonad.endringshistorikk.EndringshistorikkService
 import no.nav.grunn.og.hjelpestonad.infrastruktur.exception.Feil
+import no.nav.grunn.og.hjelpestonad.iverksett.brev.DistribuerVedtaksbrevTask
+import no.nav.grunn.og.hjelpestonad.iverksett.brev.JournalførVedtaksbrevTask
+import no.nav.grunn.og.hjelpestonad.oppdrag.HentOppdragStatusTask
+import no.nav.grunn.og.hjelpestonad.oppdrag.IverksettOppdragTask
 import no.nav.grunn.og.hjelpestonad.oppgave.AnsvarligSaksbehandlerService
 import no.nav.grunn.og.hjelpestonad.oppgave.OppgaveService
 import no.nav.grunn.og.hjelpestonad.oppgave.OppgavetypeGRU
@@ -92,6 +97,20 @@ class BeslutterService(
         }
     }
 
+    /**
+     * Starter iverksettingen av et godkjent vedtak. Hver task i kjeden oppretter neste task når den er ferdig:
+     *
+     * 1. [LagPdfTask] lager PDF av vedtaksbrevet med riktig beslutter signatur.
+     * 2. [IverksettOppdragTask] sender oppdraget til OS hvis vedtaket endrer utbetalingen. Ellers går den rett til
+     *    journalføring.
+     * 3. [HentOppdragStatusTask] venter på `KVITTERT_OK` fra OS.
+     * 4. [JournalførVedtaksbrevTask] journalfører brevet.
+     * 5. [DistribuerVedtaksbrevTask] sender brevet til brukeren.
+     * 6. [FerdigstillBehandlingTask] setter behandlingen til `FERDIGSTILT`.
+     *
+     * [FerdigstillOppgaveTask] og [SendVedtakTilInfotrygdFeedTask] kjører ved siden av kjeden.
+     * Se ADR-0021 for diagram og begrunnelse.
+     */
     private fun godkjennVedtak(behandlingId: UUID) {
         val vedtak = vedtakService.hentVedtakEllerKast(behandlingId)
         vedtakService.validerVedtaksresultatMotBeregning(behandlingId)
