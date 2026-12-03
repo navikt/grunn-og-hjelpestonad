@@ -21,9 +21,10 @@ class MigreringController(
     @Operation(
         summary = "Valider person for migrering",
         description =
-            "Kontrollerer dødsfall og falsk identitet i PDL uten å opprette person, fagsak eller behandling. " +
-                "kanMigreres betyr at de implementerte kontrollene er bestått. Infotrygd kontrolleres ikke ennå, " +
-                "og resultatet gir ingen reservasjon eller garanti for senere migrering.",
+            "Kontrollerer dødsfall og falsk identitet i PDL og stønadene i Infotrygd, uten å opprette person, fagsak " +
+                "eller behandling. Personen må ha nøyaktig ett grunnstønadsvedtak, som er et løpende førstegangsvedtak, " +
+                "og ingen løpende hjelpestønad. PDL-kontrollen er slått av i dev. kanMigreres betyr at de implementerte " +
+                "kontrollene er bestått, og resultatet gir ingen reservasjon eller garanti for senere migrering.",
     )
     fun validerMigrering(
         @RequestBody migreringValideringRequest: MigreringValideringRequest,
