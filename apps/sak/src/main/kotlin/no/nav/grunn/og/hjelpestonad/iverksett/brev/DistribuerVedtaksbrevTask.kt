@@ -2,8 +2,8 @@ package no.nav.grunn.og.hjelpestonad.iverksett.brev
 
 import efterlatte.prosessering.TaskKontekst
 import efterlatte.prosessering.TaskStep
-import no.nav.grunn.og.hjelpestonad.behandling.BehandlingService
-import no.nav.grunn.og.hjelpestonad.behandling.BehandlingStatus
+import efterlatte.prosessering.spring.TaskService
+import no.nav.grunn.og.hjelpestonad.behandling.FerdigstillBehandlingTask
 import no.nav.grunn.og.hjelpestonad.iverksett.brev.domene.DistribuerJournalpostRequest
 import no.nav.grunn.og.hjelpestonad.iverksett.brev.domene.Distribusjonstype
 import no.nav.grunn.og.hjelpestonad.iverksett.brev.domene.Fagsystem
@@ -18,7 +18,7 @@ import java.util.UUID
 class DistribuerVedtaksbrevTask(
     private val journalpostForBehandlingService: JournalpostForBehandlingService,
     private val dokdistClient: DokdistClient,
-    private val behandlingService: BehandlingService,
+    private val taskService: TaskService,
     private val unleashService: UnleashService,
 ) : TaskStep<DistribuerVedtaksbrevTask.DistribuerVedtaksbrevTaskData> {
     private val logger = LoggerFactory.getLogger(this::class.java)
@@ -35,9 +35,10 @@ class DistribuerVedtaksbrevTask(
             logger.info("Distribusjon skrudd av for behandling=$behandlingId")
         }
 
-        // Iverksettingsrakett er ferdig
-        behandlingService.oppdaterBehandlingStatus(behandlingId, BehandlingStatus.FERDIGSTILT)
-        logger.info("Behandling er ferdigstilt")
+        taskService.opprett(
+            FerdigstillBehandlingTask.TYPE,
+            FerdigstillBehandlingTask.FerdigstillBehandlingTaskData(behandlingId),
+        )
     }
 
     fun distribuerVedtaksbrev(behandlingId: UUID) {
