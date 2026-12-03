@@ -10,11 +10,13 @@ import java.util.UUID
 
 @Service
 class Inst2FaktagrunnlagDbService(
-    private val hentingRepository: FaktagrunnlagHentingRepository,
+    private val fakturagrunnlagHentingRepository: FaktagrunnlagHentingRepository,
     private val institusjonsoppholdRepository: Inst2InstitusjonsoppholdRepository,
 ) {
     fun hent(behandlingId: UUID): Inst2Faktagrunnlag? {
-        val henting = hentingRepository.findByBehandlingIdAndKilde(behandlingId, Faktagrunnlagskilde.INST2) ?: return null
+        val henting =
+            fakturagrunnlagHentingRepository.findByBehandlingIdAndKilde(behandlingId, Faktagrunnlagskilde.INST2)
+                ?: return null
         return Inst2Faktagrunnlag(
             hentetTidspunkt = henting.hentetTidspunkt,
             institusjonsopphold = institusjonsoppholdRepository.findByBehandlingId(behandlingId),
@@ -28,7 +30,9 @@ class Inst2FaktagrunnlagDbService(
     ): Inst2Faktagrunnlag {
         slett(behandlingId)
         val henting =
-            hentingRepository.insert(FaktagrunnlagHenting(behandlingId = behandlingId, kilde = Faktagrunnlagskilde.INST2))
+            fakturagrunnlagHentingRepository.insert(
+                FaktagrunnlagHenting(behandlingId = behandlingId, kilde = Faktagrunnlagskilde.INST2),
+            )
         return Inst2Faktagrunnlag(
             hentetTidspunkt = henting.hentetTidspunkt,
             institusjonsopphold =
@@ -39,7 +43,7 @@ class Inst2FaktagrunnlagDbService(
     }
 
     private fun slett(behandlingId: UUID) {
-        hentingRepository.slett(behandlingId, Faktagrunnlagskilde.INST2)
+        fakturagrunnlagHentingRepository.slett(behandlingId, Faktagrunnlagskilde.INST2)
         institusjonsoppholdRepository.slettForBehandling(behandlingId)
     }
 }
