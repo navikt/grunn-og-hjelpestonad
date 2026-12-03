@@ -10,6 +10,7 @@ import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
 import io.mockk.runs
+import io.mockk.slot
 import io.mockk.verify
 import io.mockk.verifyOrder
 import no.nav.familie.felles.utbetalingsgenerator.domain.Utbetalingsoppdrag
@@ -166,7 +167,8 @@ class KonsistensavstemmingTest {
         val oppdragClient = mockk<OppdragClient>()
         every { oppdragClient.konsistensavstem(any(), any(), any(), any()) } just runs
         val konsistensavstemmingService = mockk<KonsistensavstemmingService>()
-        val konsistensavstemmingsplan = Konsistensavstemmingsplan(UUID.randomUUID(), avstemmingsdato.atTime(22, 0), mapOf(1 to List(500) { UUID.randomUUID() }, 2 to listOf(UUID.randomUUID())))
+        val behandlingIderPerBatchId = mapOf(1 to List(500) { UUID.randomUUID() }, 2 to listOf(UUID.randomUUID()))
+        val konsistensavstemmingsplan = Konsistensavstemmingsplan(UUID.randomUUID(), avstemmingsdato.atTime(22, 0), behandlingIderPerBatchId)
         val førsteBatch = konsistensavstemmingsplan.lagBatch(batchnummer = 1)!!
         val andreBatch = konsistensavstemmingsplan.lagBatch(batchnummer = 2)!!
         val førsteForespørsel = KonsistensavstemmingRequest("IT28", List(500) { utbetalingsoppdrag.copy(saksnummer = it.toString()) }, konsistensavstemmingsplan.avstemmingstidspunkt)
@@ -174,7 +176,75 @@ class KonsistensavstemmingTest {
         every { konsistensavstemmingService.lagAvstemmingsgrunnlagForBatch(førsteBatch) } returns KonsistensavstemmingTaskData(førsteForespørsel, førsteBatch)
         every { konsistensavstemmingService.lagAvstemmingsgrunnlagForBatch(andreBatch) } returns KonsistensavstemmingTaskData(andreForespørsel, andreBatch)
 
-        kjørTaskkjede(konsistensavstemmingsplan, konsistensavstemmingService, oppdragClient)
+        val konsistensavstemmingStatusService = mockk<KonsistensavstemmingStatusService>(relaxed = true)
+        every { konsistensavstemmingStatusService.hentOgLåsAvstemmingsstatus(any()) } returnsMany
+            listOf(KonsistensavstemmingStatus.OPPRETTET, KonsistensavstemmingStatus.STARTET)
+        every { konsistensavstemmingStatusService.hentOgLåsBatchstatusForKlargjøring(any()) } returns KonsistensavstemmingBatchStatus.OPPRETTET
+        every { konsistensavstemmingStatusService.hentOgLåsBatchstatusForSending(any()) } returns KonsistensavstemmingBatchStatus.KLARGJORT
+        every { konsistensavstemmingStatusService.fullførBatch(førsteBatch) } returns false
+        every { konsistensavstemmingStatusService.fullførBatch(andreBatch) } returns true
+
+        val opprettedeBatcher = mutableListOf<KonsistensavstemmingBatchData>()
+        val opprettedeSendinger = mutableListOf<KonsistensavstemmingTaskData>()
+        val avslutningsdata = slot<KonsistensavstemmingAvsluttData>()
+        val produsent = mockk<TaskProdusent>()
+        every { produsent.opprett(any(), ForberedKonsistensavstemmingBatchTask.TYPE, capture(opprettedeBatcher), any(), any()) } returns TaskId(1)
+        every { produsent.opprett(any(), SendKonsistensavstemmingBatchTask.TYPE, capture(opprettedeSendinger), any(), any()) } returns TaskId(2)
+        every { produsent.opprett(any(), AvsluttKonsistensavstemmingTask.TYPE, capture(avslutningsdata), any(), any()) } returns TaskId(3)
+
+        val startTask = StartKonsistensavstemmingTask(oppdragClient, konsistensavstemmingStatusService)
+        val forberedBatchTask = ForberedKonsistensavstemmingBatchTask(konsistensavstemmingService, konsistensavstemmingStatusService)
+        val sendBatchTask = SendKonsistensavstemmingBatchTask(oppdragClient, konsistensavstemmingStatusService)
+        val avsluttTask = AvsluttKonsistensavstemmingTask(oppdragClient, konsistensavstemmingStatusService)
+
+        startTask.utfor(TaskKontekst(mockk(), konsistensavstemmingsplan, mockk(), produsent))
+
+        assertThat(opprettedeBatcher).containsExactly(førsteBatch, andreBatch)
+        verify(exactly = 1) {
+            oppdragClient.konsistensavstem(førsteForespørsel.copy(utbetalingsoppdrag = emptyList()), true, false, konsistensavstemmingsplan.transaksjonId)
+            konsistensavstemmingStatusService.markerStartet(konsistensavstemmingsplan.transaksjonId)
+        }
+        assertThat(opprettedeSendinger).isEmpty()
+        assertThat(avslutningsdata.isCaptured).isFalse()
+
+        forberedBatchTask.utfor(TaskKontekst(mockk(), opprettedeBatcher[0], mockk(), produsent))
+
+        assertThat(opprettedeSendinger).containsExactly(KonsistensavstemmingTaskData(førsteForespørsel, førsteBatch))
+        verify(exactly = 1) { konsistensavstemmingStatusService.markerBatchKlargjort(førsteBatch) }
+        verify(exactly = 0) { oppdragClient.konsistensavstem(any(), false, false, any()) }
+
+        sendBatchTask.utfor(TaskKontekst(mockk(), opprettedeSendinger[0], mockk(), produsent))
+
+        verify(exactly = 1) {
+            oppdragClient.konsistensavstem(førsteForespørsel, false, false, konsistensavstemmingsplan.transaksjonId)
+            konsistensavstemmingStatusService.fullførBatch(førsteBatch)
+        }
+        assertThat(avslutningsdata.isCaptured).isFalse()
+
+        forberedBatchTask.utfor(TaskKontekst(mockk(), opprettedeBatcher[1], mockk(), produsent))
+
+        assertThat(opprettedeSendinger).containsExactly(
+            KonsistensavstemmingTaskData(førsteForespørsel, førsteBatch),
+            KonsistensavstemmingTaskData(andreForespørsel, andreBatch),
+        )
+        verify(exactly = 1) { konsistensavstemmingStatusService.markerBatchKlargjort(andreBatch) }
+
+        sendBatchTask.utfor(TaskKontekst(mockk(), opprettedeSendinger[1], mockk(), produsent))
+
+        verify(exactly = 1) {
+            oppdragClient.konsistensavstem(andreForespørsel, false, false, konsistensavstemmingsplan.transaksjonId)
+            konsistensavstemmingStatusService.fullførBatch(andreBatch)
+            produsent.opprett(any(), AvsluttKonsistensavstemmingTask.TYPE, any(), any(), any())
+        }
+        assertThat(avslutningsdata.captured).isEqualTo(KonsistensavstemmingAvsluttData(konsistensavstemmingsplan.transaksjonId, konsistensavstemmingsplan.avstemmingstidspunkt))
+        verify(exactly = 0) { oppdragClient.konsistensavstem(any(), false, true, any()) }
+
+        avsluttTask.utfor(TaskKontekst(mockk(), avslutningsdata.captured, mockk(), produsent))
+
+        verify(exactly = 1) {
+            konsistensavstemmingStatusService.kontrollerAtAlleBatcherErFullført(konsistensavstemmingsplan.transaksjonId)
+            konsistensavstemmingStatusService.markerAvstemmingFullført(konsistensavstemmingsplan.transaksjonId)
+        }
 
         verifyOrder {
             oppdragClient.konsistensavstem(førsteForespørsel.copy(utbetalingsoppdrag = emptyList()), true, false, konsistensavstemmingsplan.transaksjonId)
