@@ -12,15 +12,15 @@ enum class KonsistensavstemmingBatchStatus { OPPRETTET, KLARGJORT, FULLFØRT }
 class KonsistensavstemmingStatusRepository(
     private val jdbcTemplate: NamedParameterJdbcTemplate,
 ) {
-    fun opprett(startdata: KonsistensavstemmingStartdata) {
+    fun opprett(konsistensavstemmingsplan: Konsistensavstemmingsplan) {
         jdbcTemplate.update(
             "INSERT INTO konsistensavstemming (transaksjon_id, antall_batcher) VALUES (:transaksjonId, :antallBatcher)",
-            mapOf("transaksjonId" to startdata.transaksjonId, "antallBatcher" to startdata.behandlingIderPerBatch.size),
+            mapOf("transaksjonId" to konsistensavstemmingsplan.transaksjonId, "antallBatcher" to konsistensavstemmingsplan.behandlingIderPerBatch.size),
         )
-        startdata.behandlingIderPerBatch.keys.forEach { batchnummer ->
+        konsistensavstemmingsplan.behandlingIderPerBatch.keys.forEach { batchnummer ->
             jdbcTemplate.update(
                 "INSERT INTO konsistensavstemming_batch (transaksjon_id, batchnummer) VALUES (:transaksjonId, :batchnummer)",
-                mapOf("transaksjonId" to startdata.transaksjonId, "batchnummer" to batchnummer),
+                mapOf("transaksjonId" to konsistensavstemmingsplan.transaksjonId, "batchnummer" to batchnummer),
             )
         }
     }

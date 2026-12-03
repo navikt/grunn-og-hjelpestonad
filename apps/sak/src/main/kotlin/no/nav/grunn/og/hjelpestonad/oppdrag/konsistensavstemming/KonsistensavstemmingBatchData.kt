@@ -9,5 +9,5 @@ data class KonsistensavstemmingBatchData(
     val batchnummer: Int = 1,
     val behandlingIder: List<UUID>,
 ) {
-    internal fun avsluttData() = KonsistensavstemmingAvsluttData(transaksjonId, avstemmingstidspunkt)
+    internal fun tilAvsluttData() = KonsistensavstemmingAvsluttData(transaksjonId, avstemmingstidspunkt)
 }

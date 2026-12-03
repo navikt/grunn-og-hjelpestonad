@@ -22,16 +22,16 @@ class KonsistensavstemmingService(
     private val oppdragResultatRepository: OppdragResultatRepository,
     private val fagsakService: FagsakService,
     private val taskService: TaskService,
-    private val statusRepository: KonsistensavstemmingStatusRepository,
+    private val konsistensavstemmingStatusRepository: KonsistensavstemmingStatusRepository,
     private val clock: Clock = Clock.system(ZoneId.of("Europe/Oslo")),
 ) {
     fun opprettTask(
         transaksjonId: UUID,
         triggerTid: Instant,
-    ): TaskId = taskService.opprettIEgenTransaksjon(ForberedKonsistensavstemmingTask.TYPE, transaksjonId, triggerTid)
+    ): TaskId = taskService.opprettIEgenTransaksjon(LagKonsistensavstemmingsplanTask.TYPE, transaksjonId, triggerTid)
 
     @Transactional
-    fun lagStartdata(transaksjonId: UUID): KonsistensavstemmingStartdata {
+    fun opprettAvstemmingsplan(transaksjonId: UUID): Konsistensavstemmingsplan {
         val avstemmingstidspunkt = LocalDateTime.now(clock)
         // Iverksetting er stanset under uttrekket. Senere batcher bruker bare de lagrede behandlings-ID-ene.
         val oppdragOpprettetTilOgMed = oppdragResultatRepository.hentAvstemmingstidspunktIDatabasen()
@@ -45,13 +45,13 @@ class KonsistensavstemmingService(
                 .chunked(BATCHSTØRRELSE)
                 .mapIndexed { indeks, behandlingIder -> (indeks + 1) to behandlingIder }
                 .toMap()
-        val startdata = KonsistensavstemmingStartdata(transaksjonId, avstemmingstidspunkt, behandlingIderPerBatch)
-        statusRepository.opprett(startdata)
-        return startdata
+        val konsistensavstemmingsplan = Konsistensavstemmingsplan(transaksjonId, avstemmingstidspunkt, behandlingIderPerBatch)
+        konsistensavstemmingStatusRepository.opprett(konsistensavstemmingsplan)
+        return konsistensavstemmingsplan
     }
 
     @Transactional(readOnly = true)
-    fun lagTaskData(konsistensavstemmingBatchData: KonsistensavstemmingBatchData): KonsistensavstemmingTaskData {
+    fun lagAvstemmingsgrunnlagForBatch(konsistensavstemmingBatchData: KonsistensavstemmingBatchData): KonsistensavstemmingTaskData {
         val avstemmingsdato = konsistensavstemmingBatchData.avstemmingstidspunkt.toLocalDate()
         val sisteOppdragPerFagsak = hentOgKontrollerOppdragTilBatch(konsistensavstemmingBatchData.behandlingIder)
         val kildeBehandlingIder =

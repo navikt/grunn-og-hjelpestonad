@@ -8,20 +8,22 @@ import org.springframework.stereotype.Service
 @Service
 class ForberedKonsistensavstemmingBatchTask(
     private val konsistensavstemmingService: KonsistensavstemmingService,
-    private val statusService: KonsistensavstemmingStatusService,
+    private val konsistensavstemmingStatusService: KonsistensavstemmingStatusService,
 ) : TaskStep<KonsistensavstemmingBatchData> {
     override val type = TYPE
 
     override fun utfor(kontekst: TaskKontekst<KonsistensavstemmingBatchData>) {
-        if (statusService.erBatchKlargjort(kontekst.payload)) return
-        val konsistensavstemmingTaskData = konsistensavstemmingService.lagTaskData(kontekst.payload)
+        val batchstatus = konsistensavstemmingStatusService.hentOgLåsBatchstatusForKlargjøring(kontekst.payload)
+        if (batchstatus != KonsistensavstemmingBatchStatus.OPPRETTET) return
+        val konsistensavstemmingTaskData = konsistensavstemmingService.lagAvstemmingsgrunnlagForBatch(kontekst.payload)
         if (konsistensavstemmingTaskData.konsistensavstemmingRequest.utbetalingsoppdrag.isNotEmpty()) {
-            statusService.markerBatchKlargjort(kontekst.payload)
-            kontekst.opprettNesteTask(KonsistensavstemmingTask.TYPE, konsistensavstemmingTaskData)
+            konsistensavstemmingStatusService.markerBatchKlargjort(kontekst.payload)
+            kontekst.opprettNesteTask(SendKonsistensavstemmingBatchTask.TYPE, konsistensavstemmingTaskData)
             return
         }
-        if (statusService.fullførBatch(kontekst.payload)) {
-            kontekst.opprettNesteTask(AvsluttKonsistensavstemmingTask.TYPE, kontekst.payload.avsluttData())
+        val erAlleBatcherFullført = konsistensavstemmingStatusService.fullførBatch(kontekst.payload)
+        if (erAlleBatcherFullført) {
+            kontekst.opprettNesteTask(AvsluttKonsistensavstemmingTask.TYPE, kontekst.payload.tilAvsluttData())
         }
     }
 

@@ -10,9 +10,9 @@ import org.springframework.stereotype.Service
 import kotlin.time.Duration
 
 @Service
-class KonsistensavstemmingTask(
+class SendKonsistensavstemmingBatchTask(
     private val oppdragClient: OppdragClient,
-    private val statusService: KonsistensavstemmingStatusService,
+    private val konsistensavstemmingStatusService: KonsistensavstemmingStatusService,
 ) : TaskStep<KonsistensavstemmingTaskData> {
     override val type = TYPE
 
@@ -22,15 +22,17 @@ class KonsistensavstemmingTask(
     override fun utfor(kontekst: TaskKontekst<KonsistensavstemmingTaskData>) {
         val konsistensavstemmingTaskData = kontekst.payload
         val batch = konsistensavstemmingTaskData.batch
-        if (statusService.erBatchFullført(batch)) return
+        val batchstatus = konsistensavstemmingStatusService.hentOgLåsBatchstatusForSending(batch)
+        if (batchstatus == KonsistensavstemmingBatchStatus.FULLFØRT) return
         oppdragClient.konsistensavstem(
             konsistensavstemmingTaskData.konsistensavstemmingRequest,
             sendStartmelding = false,
             sendAvsluttmelding = false,
             transaksjonId = batch.transaksjonId,
         )
-        if (statusService.fullførBatch(batch)) {
-            kontekst.opprettNesteTask(AvsluttKonsistensavstemmingTask.TYPE, batch.avsluttData())
+        val erAlleBatcherFullført = konsistensavstemmingStatusService.fullførBatch(batch)
+        if (erAlleBatcherFullført) {
+            kontekst.opprettNesteTask(AvsluttKonsistensavstemmingTask.TYPE, batch.tilAvsluttData())
         }
         logger.info(
             "Sendt konsistensavstemming id={} batchnummer={} antallOppdrag={}",
@@ -42,6 +44,6 @@ class KonsistensavstemmingTask(
 
     companion object {
         val TYPE = lagTaskType<KonsistensavstemmingTaskData>("konsistensavstemming")
-        private val logger = LoggerFactory.getLogger(KonsistensavstemmingTask::class.java)
+        private val logger = LoggerFactory.getLogger(SendKonsistensavstemmingBatchTask::class.java)
     }
 }

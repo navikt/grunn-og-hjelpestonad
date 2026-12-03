@@ -4,7 +4,7 @@ import no.nav.grunn.og.hjelpestonad.oppdrag.GrunnOgHjelpFagsystem
 import java.time.LocalDateTime
 import java.util.UUID
 
-data class KonsistensavstemmingStartdata(
+data class Konsistensavstemmingsplan(
     val transaksjonId: UUID,
     val avstemmingstidspunkt: LocalDateTime,
     val behandlingIderPerBatch: Map<Int, List<UUID>>,
@@ -23,5 +23,5 @@ data class KonsistensavstemmingStartdata(
 
     internal fun tomForespørsel() = KonsistensavstemmingRequest(GrunnOgHjelpFagsystem.IT28.kode, emptyList(), avstemmingstidspunkt)
 
-    internal fun avsluttData() = KonsistensavstemmingAvsluttData(transaksjonId, avstemmingstidspunkt)
+    internal fun tilAvsluttData() = KonsistensavstemmingAvsluttData(transaksjonId, avstemmingstidspunkt)
 }

@@ -12,23 +12,24 @@ import kotlin.time.Duration
 @Service
 class AvsluttKonsistensavstemmingTask(
     private val oppdragClient: OppdragClient,
-    private val statusService: KonsistensavstemmingStatusService,
+    private val konsistensavstemmingStatusService: KonsistensavstemmingStatusService,
 ) : TaskStep<KonsistensavstemmingAvsluttData> {
     override val type = TYPE
     override val retry = RetryPolicy(maxAntallFeil = 1, backoff = { Duration.ZERO })
 
     override fun utfor(kontekst: TaskKontekst<KonsistensavstemmingAvsluttData>) {
-        val avsluttData = kontekst.payload
-        if (statusService.erAvstemmingFullført(avsluttData.transaksjonId)) return
-        statusService.kontrollerAtAlleBatcherErFullført(avsluttData.transaksjonId)
+        val konsistensavstemmingAvsluttData = kontekst.payload
+        val avstemmingsstatus = konsistensavstemmingStatusService.hentOgLåsAvstemmingsstatus(konsistensavstemmingAvsluttData.transaksjonId)
+        if (avstemmingsstatus == KonsistensavstemmingStatus.FULLFØRT) return
+        konsistensavstemmingStatusService.kontrollerAtAlleBatcherErFullført(konsistensavstemmingAvsluttData.transaksjonId)
         oppdragClient.konsistensavstem(
-            avsluttData.tomForespørsel(),
+            konsistensavstemmingAvsluttData.tomForespørsel(),
             sendStartmelding = false,
             sendAvsluttmelding = true,
-            transaksjonId = avsluttData.transaksjonId,
+            transaksjonId = konsistensavstemmingAvsluttData.transaksjonId,
         )
-        statusService.markerAvstemmingFullført(avsluttData.transaksjonId)
-        logger.info("Fullført konsistensavstemming id={}", avsluttData.transaksjonId)
+        konsistensavstemmingStatusService.markerAvstemmingFullført(konsistensavstemmingAvsluttData.transaksjonId)
+        logger.info("Fullført konsistensavstemming id={}", konsistensavstemmingAvsluttData.transaksjonId)
     }
 
     companion object {

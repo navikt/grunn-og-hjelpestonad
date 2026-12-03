@@ -11,33 +11,34 @@ import kotlin.time.Duration
 @Service
 class StartKonsistensavstemmingTask(
     private val oppdragClient: OppdragClient,
-    private val statusService: KonsistensavstemmingStatusService,
-) : TaskStep<KonsistensavstemmingStartdata> {
+    private val konsistensavstemmingStatusService: KonsistensavstemmingStatusService,
+) : TaskStep<Konsistensavstemmingsplan> {
     override val type = TYPE
     override val retry = RetryPolicy(maxAntallFeil = 1, backoff = { Duration.ZERO })
 
-    override fun utfor(kontekst: TaskKontekst<KonsistensavstemmingStartdata>) {
-        val startdata = kontekst.payload
-        if (statusService.erStartet(startdata.transaksjonId)) return
+    override fun utfor(kontekst: TaskKontekst<Konsistensavstemmingsplan>) {
+        val konsistensavstemmingsplan = kontekst.payload
+        val avstemmingsstatus = konsistensavstemmingStatusService.hentOgLåsAvstemmingsstatus(konsistensavstemmingsplan.transaksjonId)
+        if (avstemmingsstatus != KonsistensavstemmingStatus.OPPRETTET) return
         oppdragClient.konsistensavstem(
-            startdata.tomForespørsel(),
+            konsistensavstemmingsplan.tomForespørsel(),
             sendStartmelding = true,
             sendAvsluttmelding = false,
-            transaksjonId = startdata.transaksjonId,
+            transaksjonId = konsistensavstemmingsplan.transaksjonId,
         )
-        statusService.markerStartet(startdata.transaksjonId)
-        startdata.behandlingIderPerBatch.forEach { batch ->
+        konsistensavstemmingStatusService.markerStartet(konsistensavstemmingsplan.transaksjonId)
+        konsistensavstemmingsplan.behandlingIderPerBatch.forEach { behandlingIderForBatch ->
             kontekst.opprettNesteTask(
                 ForberedKonsistensavstemmingBatchTask.TYPE,
-                KonsistensavstemmingBatchData(startdata.transaksjonId, startdata.avstemmingstidspunkt, batch.key, batch.value),
+                KonsistensavstemmingBatchData(konsistensavstemmingsplan.transaksjonId, konsistensavstemmingsplan.avstemmingstidspunkt, behandlingIderForBatch.key, behandlingIderForBatch.value),
             )
         }
-        if (startdata.behandlingIderPerBatch.isEmpty()) {
-            kontekst.opprettNesteTask(AvsluttKonsistensavstemmingTask.TYPE, startdata.avsluttData())
+        if (konsistensavstemmingsplan.behandlingIderPerBatch.isEmpty()) {
+            kontekst.opprettNesteTask(AvsluttKonsistensavstemmingTask.TYPE, konsistensavstemmingsplan.tilAvsluttData())
         }
     }
 
     companion object {
-        val TYPE = lagTaskType<KonsistensavstemmingStartdata>("startKonsistensavstemming")
+        val TYPE = lagTaskType<Konsistensavstemmingsplan>("startKonsistensavstemming")
     }
 }

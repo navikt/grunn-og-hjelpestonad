@@ -8,39 +8,37 @@ import java.util.UUID
 @Service
 @Transactional(propagation = Propagation.MANDATORY)
 class KonsistensavstemmingStatusService(
-    private val statusRepository: KonsistensavstemmingStatusRepository,
+    private val konsistensavstemmingStatusRepository: KonsistensavstemmingStatusRepository,
 ) {
-    fun erStartet(transaksjonId: UUID): Boolean = statusRepository.hentOgLåsAvstemming(transaksjonId) != KonsistensavstemmingStatus.OPPRETTET
+    fun hentOgLåsAvstemmingsstatus(transaksjonId: UUID): KonsistensavstemmingStatus = konsistensavstemmingStatusRepository.hentOgLåsAvstemming(transaksjonId)
 
-    fun markerStartet(transaksjonId: UUID) = statusRepository.oppdaterAvstemming(transaksjonId, KonsistensavstemmingStatus.STARTET)
+    fun markerStartet(transaksjonId: UUID) = konsistensavstemmingStatusRepository.oppdaterAvstemming(transaksjonId, KonsistensavstemmingStatus.STARTET)
 
-    fun erBatchKlargjort(batch: KonsistensavstemmingBatchData): Boolean {
-        statusRepository.hentOgLåsAvstemming(batch.transaksjonId)
-        return statusRepository.hentOgLåsBatch(batch) != KonsistensavstemmingBatchStatus.OPPRETTET
+    fun hentOgLåsBatchstatusForKlargjøring(batch: KonsistensavstemmingBatchData): KonsistensavstemmingBatchStatus {
+        konsistensavstemmingStatusRepository.hentOgLåsAvstemming(batch.transaksjonId)
+        return konsistensavstemmingStatusRepository.hentOgLåsBatch(batch)
     }
 
-    fun markerBatchKlargjort(batch: KonsistensavstemmingBatchData) = statusRepository.oppdaterBatch(batch, KonsistensavstemmingBatchStatus.KLARGJORT)
+    fun markerBatchKlargjort(batch: KonsistensavstemmingBatchData) = konsistensavstemmingStatusRepository.oppdaterBatch(batch, KonsistensavstemmingBatchStatus.KLARGJORT)
 
     // Låsen holdes gjennom sendingen. Mottakerens mellomlagring får dermed én datasending om gangen.
-    fun erBatchFullført(batch: KonsistensavstemmingBatchData): Boolean {
-        val avstemmingsstatus = statusRepository.hentOgLåsAvstemming(batch.transaksjonId)
+    fun hentOgLåsBatchstatusForSending(batch: KonsistensavstemmingBatchData): KonsistensavstemmingBatchStatus {
+        val avstemmingsstatus = konsistensavstemmingStatusRepository.hentOgLåsAvstemming(batch.transaksjonId)
         check(avstemmingsstatus != KonsistensavstemmingStatus.OPPRETTET) { "Konsistensavstemming er ikke startet" }
-        val batchstatus = statusRepository.hentOgLåsBatch(batch)
+        val batchstatus = konsistensavstemmingStatusRepository.hentOgLåsBatch(batch)
         check(batchstatus != KonsistensavstemmingBatchStatus.OPPRETTET) { "Avstemmingsbatchen er ikke klargjort" }
-        return batchstatus == KonsistensavstemmingBatchStatus.FULLFØRT
+        return batchstatus
     }
 
     fun fullførBatch(batch: KonsistensavstemmingBatchData): Boolean {
-        statusRepository.hentOgLåsAvstemming(batch.transaksjonId)
-        statusRepository.oppdaterBatch(batch, KonsistensavstemmingBatchStatus.FULLFØRT)
-        return statusRepository.erAlleBatcherFullført(batch.transaksjonId)
+        konsistensavstemmingStatusRepository.hentOgLåsAvstemming(batch.transaksjonId)
+        konsistensavstemmingStatusRepository.oppdaterBatch(batch, KonsistensavstemmingBatchStatus.FULLFØRT)
+        return konsistensavstemmingStatusRepository.erAlleBatcherFullført(batch.transaksjonId)
     }
-
-    fun erAvstemmingFullført(transaksjonId: UUID): Boolean = statusRepository.hentOgLåsAvstemming(transaksjonId) == KonsistensavstemmingStatus.FULLFØRT
 
     fun kontrollerAtAlleBatcherErFullført(transaksjonId: UUID) {
-        check(statusRepository.erAlleBatcherFullført(transaksjonId)) { "Konsistensavstemming har batcher som ikke er fullført" }
+        check(konsistensavstemmingStatusRepository.erAlleBatcherFullført(transaksjonId)) { "Konsistensavstemming har batcher som ikke er fullført" }
     }
 
-    fun markerAvstemmingFullført(transaksjonId: UUID) = statusRepository.oppdaterAvstemming(transaksjonId, KonsistensavstemmingStatus.FULLFØRT)
+    fun markerAvstemmingFullført(transaksjonId: UUID) = konsistensavstemmingStatusRepository.oppdaterAvstemming(transaksjonId, KonsistensavstemmingStatus.FULLFØRT)
 }

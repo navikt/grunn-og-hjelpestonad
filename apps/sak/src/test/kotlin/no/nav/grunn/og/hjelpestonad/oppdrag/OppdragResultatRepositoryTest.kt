@@ -19,7 +19,7 @@ import no.nav.grunn.og.hjelpestonad.fagsak.domain.StønadType
 import no.nav.grunn.og.hjelpestonad.infrastruktur.exception.Feil
 import no.nav.grunn.og.hjelpestonad.oppdrag.konsistensavstemming.KonsistensavstemmingService
 import no.nav.grunn.og.hjelpestonad.oppdrag.konsistensavstemming.KonsistensavstemmingStatusRepository
-import no.nav.grunn.og.hjelpestonad.oppdrag.konsistensavstemming.KonsistensavstemmingTask
+import no.nav.grunn.og.hjelpestonad.oppdrag.konsistensavstemming.SendKonsistensavstemmingBatchTask
 import no.nav.grunn.og.hjelpestonad.oppdrag.konsistensavstemming.StartKonsistensavstemmingTask
 import no.nav.grunn.og.hjelpestonad.tilkjentytelse.AndelTilkjentYtelse
 import no.nav.grunn.og.hjelpestonad.tilkjentytelse.TilkjentYtelse
@@ -71,7 +71,7 @@ internal class OppdragResultatRepositoryTest : SpringContextTest() {
     private lateinit var taskRepository: TaskRepository
 
     @Autowired
-    private lateinit var statusRepository: KonsistensavstemmingStatusRepository
+    private lateinit var konsistensavstemmingStatusRepository: KonsistensavstemmingStatusRepository
 
     @Test
     fun `avstemmingsgrunnlaget bruker siste andeler med opprinnelig kilde og avkortet periode`() {
@@ -93,25 +93,25 @@ internal class OppdragResultatRepositoryTest : SpringContextTest() {
                 oppdragResultatRepository,
                 fagsakService,
                 mockk<TaskService>(),
-                statusRepository,
+                konsistensavstemmingStatusRepository,
                 Clock.fixed(Instant.parse("2025-03-01T21:00:00Z"), ZoneId.of("Europe/Oslo")),
             )
 
-        val startdata = konsistensavstemmingService.lagStartdata(UUID.randomUUID())
-        val startTaskId = taskService.opprettIEgenTransaksjon(StartKonsistensavstemmingTask.TYPE, startdata, Instant.now().plusSeconds(3600)).verdi
-        val batch = startdata.lagBatch(batchnummer = 1)!!
-        val taskData = konsistensavstemmingService.lagTaskData(batch)
+        val konsistensavstemmingsplan = konsistensavstemmingService.opprettAvstemmingsplan(UUID.randomUUID())
+        val startTaskId = taskService.opprettIEgenTransaksjon(StartKonsistensavstemmingTask.TYPE, konsistensavstemmingsplan, Instant.now().plusSeconds(3600)).verdi
+        val batch = konsistensavstemmingsplan.lagBatch(batchnummer = 1)!!
+        val konsistensavstemmingTaskData = konsistensavstemmingService.lagAvstemmingsgrunnlagForBatch(batch)
 
         val avstemmingsperiode =
-            taskData.konsistensavstemmingRequest.utbetalingsoppdrag
+            konsistensavstemmingTaskData.konsistensavstemmingRequest.utbetalingsoppdrag
                 .single()
                 .utbetalingsperiode
                 .single()
         assertThat(avstemmingsperiode.behandlingId).isEqualTo(revurdering.eksternId)
         assertThat(avstemmingsperiode.vedtakdatoTom).isEqualTo(LocalDate.parse("2025-03-31"))
         assertThat(avstemmingsperiode.opphør).isNull()
-        assertThat(taskData.konsistensavstemmingRequest.avstemmingstidspunkt).isEqualTo(LocalDate.parse("2025-03-01").atTime(22, 0))
-        assertThat(KonsistensavstemmingTask.TYPE.deserialiser(KonsistensavstemmingTask.TYPE.serialiser(taskData))).isEqualTo(taskData)
+        assertThat(konsistensavstemmingTaskData.konsistensavstemmingRequest.avstemmingstidspunkt).isEqualTo(LocalDate.parse("2025-03-01").atTime(22, 0))
+        assertThat(SendKonsistensavstemmingBatchTask.TYPE.deserialiser(SendKonsistensavstemmingBatchTask.TYPE.serialiser(konsistensavstemmingTaskData))).isEqualTo(konsistensavstemmingTaskData)
 
         val nyttOpphør = opprettBehandling(fagsak)
         lagreTilkjentYtelse(nyttOpphør)
@@ -120,9 +120,9 @@ internal class OppdragResultatRepositoryTest : SpringContextTest() {
         val nyBehandling = opprettBehandling(nyFagsak)
         oppdragResultatRepository.insert(oppdragResultat(nyBehandling, oppdrag(nyBehandling), setOf(andel(nyBehandling))))
 
-        val lagretStartdata = StartKonsistensavstemmingTask.TYPE.deserialiser(taskRepository.finn(startTaskId)!!.payload!!)
-        assertThat(lagretStartdata.behandlingIderPerBatch).containsExactlyEntriesOf(mapOf(1 to listOf(uendretBehandling.id)))
-        assertThat(konsistensavstemmingService.lagTaskData(lagretStartdata.lagBatch(batchnummer = 1)!!)).isEqualTo(taskData)
+        val lagretKonsistensavstemmingsplan = StartKonsistensavstemmingTask.TYPE.deserialiser(taskRepository.finn(startTaskId)!!.payload!!)
+        assertThat(lagretKonsistensavstemmingsplan.behandlingIderPerBatch).containsExactlyEntriesOf(mapOf(1 to listOf(uendretBehandling.id)))
+        assertThat(konsistensavstemmingService.lagAvstemmingsgrunnlagForBatch(lagretKonsistensavstemmingsplan.lagBatch(batchnummer = 1)!!)).isEqualTo(konsistensavstemmingTaskData)
     }
 
     @Test
@@ -130,9 +130,9 @@ internal class OppdragResultatRepositoryTest : SpringContextTest() {
         val fagsak = opprettFagsak()
         val behandling = opprettBehandling(fagsak)
         oppdragResultatRepository.insert(oppdragResultat(behandling, oppdrag(behandling), setOf(andel(behandling))))
-        val konsistensavstemmingService = KonsistensavstemmingService(oppdragResultatRepository, fagsakService, mockk<TaskService>(), statusRepository)
+        val konsistensavstemmingService = KonsistensavstemmingService(oppdragResultatRepository, fagsakService, mockk<TaskService>(), konsistensavstemmingStatusRepository)
 
-        assertThatThrownBy { konsistensavstemmingService.lagStartdata(UUID.randomUUID()) }
+        assertThatThrownBy { konsistensavstemmingService.opprettAvstemmingsplan(UUID.randomUUID()) }
             .isInstanceOf(IllegalStateException::class.java)
             .hasMessageContaining("siste oppdrag på alle fagsaker er avklart")
     }
