@@ -24,13 +24,6 @@
               "foedselsdato": "1990-01-15"
             }
           ],
-          "forelderBarnRelasjon": [
-            {
-              "relatertPersonsIdent": "12345678901",
-              "relatertPersonsRolle": "BARN",
-              "minRolleForPerson": "MOR"
-            }
-          ],
           "folkeregisterpersonstatus": [
             {
               "status": "bosatt",

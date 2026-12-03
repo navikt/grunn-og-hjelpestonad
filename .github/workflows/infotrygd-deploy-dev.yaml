@@ -36,6 +36,7 @@ jobs:
         id: docker-push
         with:
           team: grunn-og-hjelp
+          pull: true
           docker_context: apps/infotrygd
           image_suffix: infotrygd
     outputs:

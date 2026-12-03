@@ -821,6 +821,21 @@ export type SøkDiagnosekoderResponses = {
 
 export type SøkDiagnosekoderResponse = SøkDiagnosekoderResponses[keyof SøkDiagnosekoderResponses];
 
+export type FyllUtBehandlingData = {
+    body?: never;
+    path: {
+        behandlingId: string;
+    };
+    query?: never;
+    url: '/api/dev/behandling/{behandlingId}/fyll-ut';
+};
+
+export type FyllUtBehandlingResponses = {
+    204: void;
+};
+
+export type FyllUtBehandlingResponse = FyllUtBehandlingResponses[keyof FyllUtBehandlingResponses];
+
 export type OppdaterBrevmottakereData = {
     body: Array<BrevmottakerRequest>;
     path: {

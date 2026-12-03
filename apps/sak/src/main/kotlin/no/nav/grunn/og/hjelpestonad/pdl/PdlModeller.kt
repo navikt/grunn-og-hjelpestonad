@@ -13,11 +13,6 @@ data class PdlResponseHentPersonData(
     val errors: List<PdlError>? = null,
 )
 
-data class PdlResponseFamilierelasjoner(
-    val data: FamilieRelasjonerResponse?,
-    val errors: List<PdlError>? = null,
-)
-
 data class PdlError(
     val message: String,
     val locations: List<PdlErrorLocation>? = null,
@@ -62,24 +57,3 @@ data class Navn(
 data class HentPersonRequest(
     val fagsakPersonId: UUID,
 )
-
-data class FamilieRelasjonerResponse(
-    val hentPerson: FamilieRelasjoner?,
-)
-
-data class FamilieRelasjoner(
-    val forelderBarnRelasjon: List<ForelderBarnRelasjon>,
-)
-
-data class ForelderBarnRelasjon(
-    val relatertPersonsIdent: String?,
-    val relatertPersonsRolle: Familierolle,
-    val minRolleForPerson: Familierolle?,
-)
-
-enum class Familierolle {
-    BARN,
-    FAR,
-    MEDMOR,
-    MOR,
-}

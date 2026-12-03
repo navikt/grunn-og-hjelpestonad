@@ -98,7 +98,7 @@ private fun AndelTilkjentYtelse.tilAndelForUtbetalingsgenerator(personIdent: Str
     AndelForUtbetalingsgenerator(
         id = id.toString(),
         fom = YearMonth.from(fom),
-        tom = YearMonth.from(tom),
+        tom = tom?.let(YearMonth::from),
         beløp = tilUtbetalingsbeløp(beløp),
         personIdent = personIdent,
         type = GrunnOgHjelpYtelsestype.GRUNNSTØNAD,
@@ -111,7 +111,7 @@ private fun Utbetalingsandel.tilAndelForUtbetalingsgenerator(personIdent: String
     AndelForUtbetalingsgenerator(
         id = id.toString(),
         fom = YearMonth.from(fom),
-        tom = YearMonth.from(tom),
+        tom = tom?.let(YearMonth::from),
         beløp = beløp,
         personIdent = personIdent,
         type = ytelsestype,

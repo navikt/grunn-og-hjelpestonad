@@ -890,6 +890,15 @@ export const zSøkDiagnosekoderBody = zDiagnosekodeSøkRequest;
  */
 export const zSøkDiagnosekoderResponse = z.array(zDiagnosekodeResponse);
 
+export const zFyllUtBehandlingPath = z.object({
+    behandlingId: z.uuid()
+});
+
+/**
+ * Behandlingen er fylt ut med standardverdier for dev.
+ */
+export const zFyllUtBehandlingResponse = z.void();
+
 export const zOppdaterBrevmottakereBody = z.array(zBrevmottakerRequest);
 
 export const zOppdaterBrevmottakerePath = z.object({

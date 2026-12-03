@@ -106,13 +106,16 @@ class PdlClientWiremockTest {
     }
 
     @Test
-    fun `kall mot PDL sender Permissive-Mode-header`() {
+    fun `kall mot PDL sender tema og behandlingsnummer uten Permissive-Mode`() {
         stubForGraphql(lagPdlResponseHentPersonData())
 
         pdlClient.hentPersonDataOBOToken(PdlRequest(query = "query {}", variables = mapOf("ident" to "123")))
 
         wireMockServer.verify(
-            postRequestedFor(urlEqualTo("/graphql")).withHeader("Permissive-Mode", equalTo("true")),
+            postRequestedFor(urlEqualTo("/graphql"))
+                .withHeader("Tema", equalTo("GRU"))
+                .withHeader("behandlingsnummer", equalTo("B1340"))
+                .withoutHeader("Permissive-Mode"),
         )
     }
 
@@ -165,53 +168,6 @@ class PdlClientWiremockTest {
                     query = "query {}",
                     variables = emptyMap(),
                 ),
-            )
-        }
-    }
-
-    @Test
-    fun `hentFamilieRelasjoner returnerer data ved gyldig respons`() {
-        stubForGraphql(jacksonObjectMapper().writeValueAsString(familieRelasjon))
-        val familieRelasjonerResponse =
-            pdlClient.hentFamilieRelasjoner(
-                PdlRequest(query = "query {}", variables = mapOf("ident" to "123")),
-            )
-
-        assertThat(familieRelasjonerResponse).isNotNull
-        assertThat(
-            familieRelasjonerResponse
-                ?.hentPerson
-                ?.forelderBarnRelasjon
-                ?.singleOrNull()
-                ?.relatertPersonsIdent,
-        ).isEqualTo("456")
-        assertThat(
-            familieRelasjonerResponse
-                ?.hentPerson
-                ?.forelderBarnRelasjon
-                ?.singleOrNull()
-                ?.relatertPersonsRolle,
-        ).isEqualTo(Familierolle.BARN)
-        assertThat(
-            familieRelasjonerResponse
-                ?.hentPerson
-                ?.forelderBarnRelasjon
-                ?.singleOrNull()
-                ?.minRolleForPerson,
-        ).isEqualTo(Familierolle.MOR)
-        assertEquals(listOf("pdlScope"), texasClient.requestedOboAudiences)
-    }
-
-    @Test
-    fun `hentFamilieRelasjoner kaster PdlException ved teknisk feil`() {
-        wireMockServer.stubFor(
-            post(urlEqualTo("/graphql"))
-                .willReturn(serverError()),
-        )
-
-        assertThrows<PdlException> {
-            pdlClient.hentFamilieRelasjoner(
-                PdlRequest(query = "query {}", variables = emptyMap()),
             )
         }
     }
@@ -436,20 +392,6 @@ class PdlClientWiremockTest {
             pdlClient.hentFalskIdentitetOgDødsfallMaskinToken(PdlRequest(query = "query {}", variables = mapOf("ident" to "123")))
         }
     }
-
-    private val familieRelasjon =
-        PdlResponseFamilierelasjoner(
-            data =
-                FamilieRelasjonerResponse(
-                    hentPerson =
-                        FamilieRelasjoner(
-                            forelderBarnRelasjon =
-                                listOf(
-                                    ForelderBarnRelasjon(relatertPersonsIdent = "456", relatertPersonsRolle = Familierolle.BARN, minRolleForPerson = Familierolle.MOR),
-                                ),
-                        ),
-                ),
-        )
 }
 
 private fun PdlResponseHentPersonData.mapToJsonString() = jacksonObjectMapper().writeValueAsString(this)

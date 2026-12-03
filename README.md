@@ -27,6 +27,20 @@ parent-pom eller workspace — hver app bygges fra sin egen katalog.
     └── infotrygd/                # Integrasjon mot Infotrygd (dev-fss)
 ```
 
+## Installer fnr-guard-hooken
+
+Hver utvikler må installere hooken i sin egen klone. Den stopper commits med gyldige
+fødselsnumre og D-numre. Se [oppsett av GitHub Packages](apps/frontend/README.md)
+for tilgang til pakken.
+
+Kjør fra reporoten:
+
+```sh
+npm install --global @navikt/fnr-guard
+fnr-guard install
+fnr-guard status
+```
+
 ## Kom i gang
 
 Alle kommandoer kjøres **fra app-katalogen**, ikke fra rota.
