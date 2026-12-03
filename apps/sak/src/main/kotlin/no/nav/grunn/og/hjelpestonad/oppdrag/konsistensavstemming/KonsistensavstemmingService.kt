@@ -1,0 +1,104 @@
+package no.nav.grunn.og.hjelpestonad.oppdrag.konsistensavstemming
+
+import efterlatte.prosessering.TaskId
+import efterlatte.prosessering.spring.TaskService
+import no.nav.familie.felles.utbetalingsgenerator.domain.Utbetalingsoppdrag
+import no.nav.grunn.og.hjelpestonad.fagsak.FagsakService
+import no.nav.grunn.og.hjelpestonad.oppdrag.GrunnOgHjelpFagsystem
+import no.nav.grunn.og.hjelpestonad.oppdrag.OppdragResultat
+import no.nav.grunn.og.hjelpestonad.oppdrag.OppdragResultatRepository
+import no.nav.grunn.og.hjelpestonad.oppdrag.OppdragStatus
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+import java.time.Clock
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.util.UUID
+
+@Service
+class KonsistensavstemmingService(
+    private val oppdragResultatRepository: OppdragResultatRepository,
+    private val fagsakService: FagsakService,
+    private val taskService: TaskService,
+    private val statusRepository: KonsistensavstemmingStatusRepository,
+    private val clock: Clock = Clock.system(ZoneId.of("Europe/Oslo")),
+) {
+    fun opprettTask(
+        transaksjonId: UUID,
+        triggerTid: Instant,
+    ): TaskId = taskService.opprettIEgenTransaksjon(ForberedKonsistensavstemmingTask.TYPE, transaksjonId, triggerTid)
+
+    @Transactional
+    fun lagStartdata(transaksjonId: UUID): KonsistensavstemmingStartdata {
+        val avstemmingstidspunkt = LocalDateTime.now(clock)
+        // Iverksetting er stanset under uttrekket. Senere batcher bruker bare de lagrede behandlings-ID-ene.
+        val oppdragOpprettetTilOgMed = oppdragResultatRepository.hentAvstemmingstidspunktIDatabasen()
+        check(!oppdragResultatRepository.harUavklarteOppdragTilAvstemming(oppdragOpprettetTilOgMed, OppdragStatus.FERDIG)) {
+            "Konsistensavstemming krever at siste oppdrag på alle fagsaker er avklart"
+        }
+        val behandlingIderPerBatch =
+            oppdragResultatRepository
+                .finnSisteOppdragTilAvstemming(oppdragOpprettetTilOgMed)
+                .map { it.behandlingId }
+                .chunked(BATCHSTØRRELSE)
+                .mapIndexed { indeks, behandlingIder -> (indeks + 1) to behandlingIder }
+                .toMap()
+        val startdata = KonsistensavstemmingStartdata(transaksjonId, avstemmingstidspunkt, behandlingIderPerBatch)
+        statusRepository.opprett(startdata)
+        return startdata
+    }
+
+    @Transactional(readOnly = true)
+    fun lagTaskData(konsistensavstemmingBatchData: KonsistensavstemmingBatchData): KonsistensavstemmingTaskData {
+        val avstemmingsdato = konsistensavstemmingBatchData.avstemmingstidspunkt.toLocalDate()
+        val sisteOppdragPerFagsak = hentOgKontrollerOppdragTilBatch(konsistensavstemmingBatchData.behandlingIder)
+        val kildeBehandlingIder =
+            sisteOppdragPerFagsak
+                .flatMap { it.andeler }
+                .filter { (it.tom == null || !it.tom.isBefore(avstemmingsdato)) && it.beløp != 0 }
+                .map { it.kildeBehandlingId }
+                .toSet()
+        val kildeOppdragPerBehandlingId = oppdragResultatRepository.findAllById(kildeBehandlingIder).associateBy { it.behandlingId }
+        val utbetalingsoppdrag =
+            lagOgKontrollerAvstemmingsoppdrag(
+                sisteOppdragPerFagsak = sisteOppdragPerFagsak,
+                kildeOppdragPerBehandlingId = kildeOppdragPerBehandlingId,
+                avstemmingsdato = avstemmingsdato,
+            )
+        return KonsistensavstemmingTaskData(
+            KonsistensavstemmingRequest(GrunnOgHjelpFagsystem.IT28.kode, utbetalingsoppdrag, konsistensavstemmingBatchData.avstemmingstidspunkt),
+            konsistensavstemmingBatchData,
+        )
+    }
+
+    private fun hentOgKontrollerOppdragTilBatch(behandlingIder: List<UUID>): List<OppdragResultat> {
+        val oppdragPerBehandlingId = oppdragResultatRepository.findAllById(behandlingIder).associateBy { it.behandlingId }
+        return behandlingIder.map { behandlingId ->
+            checkNotNull(oppdragPerBehandlingId[behandlingId]) { "Mangler oppdrag i avstemmingsbatch for behandling=$behandlingId" }
+        }
+    }
+
+    private fun lagOgKontrollerAvstemmingsoppdrag(
+        sisteOppdragPerFagsak: List<OppdragResultat>,
+        kildeOppdragPerBehandlingId: Map<UUID, OppdragResultat>,
+        avstemmingsdato: LocalDate,
+    ): List<Utbetalingsoppdrag> {
+        val utbetalingsoppdrag =
+            sisteOppdragPerFagsak.mapNotNull { sisteOppdragResultat ->
+                lagKonsistensavstemmingsoppdrag(
+                    sisteOppdragResultat,
+                    kildeOppdragPerBehandlingId,
+                    fagsakService.hentAktivIdent(sisteOppdragResultat.fagsakId),
+                    avstemmingsdato,
+                )
+            }
+        check(utbetalingsoppdrag.all { it.fagSystem == GrunnOgHjelpFagsystem.IT28.kode }) { "Avstemmingen inneholder et annet fagområde" }
+        return utbetalingsoppdrag
+    }
+
+    companion object {
+        const val BATCHSTØRRELSE = 500
+    }
+}

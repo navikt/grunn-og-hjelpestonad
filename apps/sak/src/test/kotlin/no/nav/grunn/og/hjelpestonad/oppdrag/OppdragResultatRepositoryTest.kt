@@ -1,5 +1,8 @@
 package no.nav.grunn.og.hjelpestonad.oppdrag
 
+import efterlatte.prosessering.TaskRepository
+import efterlatte.prosessering.spring.TaskService
+import io.mockk.mockk
 import no.nav.familie.felles.utbetalingsgenerator.domain.Utbetalingsoppdrag
 import no.nav.grunn.og.hjelpestonad.SpringContextTest
 import no.nav.grunn.og.hjelpestonad.behandling.Behandling
@@ -8,11 +11,16 @@ import no.nav.grunn.og.hjelpestonad.behandling.BehandlingResultat
 import no.nav.grunn.og.hjelpestonad.behandling.BehandlingStatus
 import no.nav.grunn.og.hjelpestonad.fagsak.FagsakPersonRepository
 import no.nav.grunn.og.hjelpestonad.fagsak.FagsakRepository
+import no.nav.grunn.og.hjelpestonad.fagsak.FagsakService
 import no.nav.grunn.og.hjelpestonad.fagsak.domain.Fagsak
 import no.nav.grunn.og.hjelpestonad.fagsak.domain.FagsakPerson
 import no.nav.grunn.og.hjelpestonad.fagsak.domain.Personident
 import no.nav.grunn.og.hjelpestonad.fagsak.domain.StønadType
 import no.nav.grunn.og.hjelpestonad.infrastruktur.exception.Feil
+import no.nav.grunn.og.hjelpestonad.oppdrag.konsistensavstemming.KonsistensavstemmingService
+import no.nav.grunn.og.hjelpestonad.oppdrag.konsistensavstemming.KonsistensavstemmingStatusRepository
+import no.nav.grunn.og.hjelpestonad.oppdrag.konsistensavstemming.KonsistensavstemmingTask
+import no.nav.grunn.og.hjelpestonad.oppdrag.konsistensavstemming.StartKonsistensavstemmingTask
 import no.nav.grunn.og.hjelpestonad.tilkjentytelse.AndelTilkjentYtelse
 import no.nav.grunn.og.hjelpestonad.tilkjentytelse.TilkjentYtelse
 import no.nav.grunn.og.hjelpestonad.tilkjentytelse.TilkjentYtelseRepository
@@ -22,8 +30,13 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.http.HttpStatus
+import org.springframework.jdbc.core.JdbcTemplate
+import java.time.Clock
+import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.YearMonth
+import java.time.ZoneId
 import java.util.UUID
 
 internal class OppdragResultatRepositoryTest : SpringContextTest() {
@@ -44,6 +57,122 @@ internal class OppdragResultatRepositoryTest : SpringContextTest() {
 
     @Autowired
     private lateinit var tilkjentYtelseRepository: TilkjentYtelseRepository
+
+    @Autowired
+    private lateinit var fagsakService: FagsakService
+
+    @Autowired
+    private lateinit var jdbcTemplate: JdbcTemplate
+
+    @Autowired
+    private lateinit var taskService: TaskService
+
+    @Autowired
+    private lateinit var taskRepository: TaskRepository
+
+    @Autowired
+    private lateinit var statusRepository: KonsistensavstemmingStatusRepository
+
+    @Test
+    fun `avstemmingsgrunnlaget bruker siste andeler med opprinnelig kilde og avkortet periode`() {
+        val fagsak = opprettFagsak()
+        val førstegangsbehandling = opprettBehandling(fagsak)
+        lagreTilkjentYtelse(førstegangsbehandling, andelTilkjentYtelse(førstegangsbehandling, 1000, "2025-01-01", "2025-06-30"))
+        iverksettOgKvitter(førstegangsbehandling)
+        val revurdering = opprettBehandling(fagsak)
+        lagreTilkjentYtelse(revurdering, andelTilkjentYtelse(revurdering, 1000, "2025-01-01", "2025-03-31"))
+        iverksettOgKvitter(revurdering)
+        val uendretBehandling = opprettBehandling(fagsak)
+        lagreTilkjentYtelse(uendretBehandling, andelTilkjentYtelse(uendretBehandling, 1000, "2025-01-01", "2025-03-31"))
+        utbetalingsoppdragService.lagOgLagreUtbetalingsoppdrag(uendretBehandling.id, "Z999999")
+        listOf(førstegangsbehandling, revurdering, uendretBehandling).forEachIndexed { indeks, behandling ->
+            jdbcTemplate.update("UPDATE oppdrag_resultat SET opprettet_tid = ? WHERE behandling_id = ?", LocalDateTime.of(2025, 2, 1, 0, indeks), behandling.id)
+        }
+        val konsistensavstemmingService =
+            KonsistensavstemmingService(
+                oppdragResultatRepository,
+                fagsakService,
+                mockk<TaskService>(),
+                statusRepository,
+                Clock.fixed(Instant.parse("2025-03-01T21:00:00Z"), ZoneId.of("Europe/Oslo")),
+            )
+
+        val startdata = konsistensavstemmingService.lagStartdata(UUID.randomUUID())
+        val startTaskId = taskService.opprettIEgenTransaksjon(StartKonsistensavstemmingTask.TYPE, startdata, Instant.now().plusSeconds(3600)).verdi
+        val batch = startdata.lagBatch(batchnummer = 1)!!
+        val taskData = konsistensavstemmingService.lagTaskData(batch)
+
+        val avstemmingsperiode =
+            taskData.konsistensavstemmingRequest.utbetalingsoppdrag
+                .single()
+                .utbetalingsperiode
+                .single()
+        assertThat(avstemmingsperiode.behandlingId).isEqualTo(revurdering.eksternId)
+        assertThat(avstemmingsperiode.vedtakdatoTom).isEqualTo(LocalDate.parse("2025-03-31"))
+        assertThat(avstemmingsperiode.opphør).isNull()
+        assertThat(taskData.konsistensavstemmingRequest.avstemmingstidspunkt).isEqualTo(LocalDate.parse("2025-03-01").atTime(22, 0))
+        assertThat(KonsistensavstemmingTask.TYPE.deserialiser(KonsistensavstemmingTask.TYPE.serialiser(taskData))).isEqualTo(taskData)
+
+        val nyttOpphør = opprettBehandling(fagsak)
+        lagreTilkjentYtelse(nyttOpphør)
+        iverksettOgKvitter(nyttOpphør)
+        val nyFagsak = opprettFagsak("02020299998")
+        val nyBehandling = opprettBehandling(nyFagsak)
+        oppdragResultatRepository.insert(oppdragResultat(nyBehandling, oppdrag(nyBehandling), setOf(andel(nyBehandling))))
+
+        val lagretStartdata = StartKonsistensavstemmingTask.TYPE.deserialiser(taskRepository.finn(startTaskId)!!.payload!!)
+        assertThat(lagretStartdata.behandlingIderPerBatch).containsExactlyEntriesOf(mapOf(1 to listOf(uendretBehandling.id)))
+        assertThat(konsistensavstemmingService.lagTaskData(lagretStartdata.lagBatch(batchnummer = 1)!!)).isEqualTo(taskData)
+    }
+
+    @Test
+    fun `uavklart siste oppdrag stopper klargjøringen av avstemmingen`() {
+        val fagsak = opprettFagsak()
+        val behandling = opprettBehandling(fagsak)
+        oppdragResultatRepository.insert(oppdragResultat(behandling, oppdrag(behandling), setOf(andel(behandling))))
+        val konsistensavstemmingService = KonsistensavstemmingService(oppdragResultatRepository, fagsakService, mockk<TaskService>(), statusRepository)
+
+        assertThatThrownBy { konsistensavstemmingService.lagStartdata(UUID.randomUUID()) }
+            .isInstanceOf(IllegalStateException::class.java)
+            .hasMessageContaining("siste oppdrag på alle fagsaker er avklart")
+    }
+
+    @Test
+    fun `avstemming finner siste oppdrag også ved fullt opphør og uavklart status`() {
+        val fagsak = opprettFagsak()
+        val førsteBehandling = opprettBehandling(fagsak)
+        val sisteBehandling = opprettBehandling(fagsak)
+        oppdragResultatRepository.insert(oppdragResultat(førsteBehandling, oppdrag(førsteBehandling), setOf(andel(førsteBehandling))).copy(status = OppdragStatus.KVITTERT_OK))
+        val sisteOppdragResultat = oppdragResultatRepository.insert(oppdragResultat(sisteBehandling, oppdrag(sisteBehandling), emptySet()))
+        val annenFagsak = opprettFagsak("02020299998")
+        val annenBehandling = opprettBehandling(annenFagsak)
+        val annetOppdragResultat = oppdragResultatRepository.insert(oppdragResultat(annenBehandling, oppdrag(annenBehandling), setOf(andel(annenBehandling))))
+
+        assertThat(oppdragResultatRepository.finnSisteOppdragTilAvstemming(oppdragResultatRepository.hentAvstemmingstidspunktIDatabasen()).map { it.behandlingId })
+            .containsExactlyInAnyOrder(sisteOppdragResultat.behandlingId, annetOppdragResultat.behandlingId)
+    }
+
+    @Test
+    fun `avstemming henter hele utvalget med siste oppdrag før fast tidspunkt`() {
+        val avstemmingstidspunkt = LocalDateTime.of(2026, 12, 1, 22, 0)
+        val forventedeOppdrag =
+            List(3) { indeks ->
+                val fagsak = opprettFagsak("0101019999$indeks")
+                val behandling = opprettBehandling(fagsak)
+                oppdragResultatRepository.insert(oppdragResultat(behandling, oppdrag(behandling), emptySet()).copy(status = OppdragStatus.KVITTERT_OK))
+                jdbcTemplate.update("UPDATE oppdrag_resultat SET opprettet_tid = ? WHERE behandling_id = ?", avstemmingstidspunkt.minusDays(1), behandling.id)
+                AvstemmingsoppdragReferanse(fagsak.id, behandling.id)
+            }
+        val nyBehandling = opprettBehandling(fagsakRepository.findByIdOrNull(forventedeOppdrag.first().fagsakId)!!)
+        oppdragResultatRepository.insert(oppdragResultat(nyBehandling, oppdrag(nyBehandling), emptySet()))
+        jdbcTemplate.update("UPDATE oppdrag_resultat SET opprettet_tid = ? WHERE behandling_id = ?", avstemmingstidspunkt.plusSeconds(1), nyBehandling.id)
+
+        val oppdragReferanser = oppdragResultatRepository.finnSisteOppdragTilAvstemming(avstemmingstidspunkt)
+
+        assertThat(oppdragReferanser).containsExactlyInAnyOrderElementsOf(forventedeOppdrag)
+        assertThat(oppdragResultatRepository.harUavklarteOppdragTilAvstemming(avstemmingstidspunkt, OppdragStatus.FERDIG)).isFalse()
+        assertThat(oppdragResultatRepository.harUavklarteOppdragTilAvstemming(avstemmingstidspunkt.plusSeconds(2), OppdragStatus.FERDIG)).isTrue()
+    }
 
     @Test
     fun `lagrer og leser oppdraget som JSONB uten tap`() {
