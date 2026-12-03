@@ -10,6 +10,7 @@ import io.mockk.unmockkObject
 import io.mockk.verify
 import no.nav.grunn.og.hjelpestonad.behandling.oppretteBehandling.OpprettBehandlingService
 import no.nav.grunn.og.hjelpestonad.endringshistorikk.EndringshistorikkService
+import no.nav.grunn.og.hjelpestonad.faktagrunnlag.inst2.HentInstitusjonsoppholdFraInst2Task
 import no.nav.grunn.og.hjelpestonad.faktagrunnlag.pdl.PdlFaktagrunnlagService
 import no.nav.grunn.og.hjelpestonad.felles.sikkerhet.SikkerhetContext
 import no.nav.grunn.og.hjelpestonad.infrastruktur.exception.Feil
@@ -83,8 +84,8 @@ class OpprettBehandlingServiceTest {
 
         val behandling = opprettBehandlingService.opprettBehandling(fagsakId = UUID.randomUUID())
 
-        assertEquals(SendStartBehandlingTilInfotrygdFeedTask.TYPE.navn, typer.single().navn)
-        assertEquals(behandling.id, payloads.single())
+        val startbehandlingIndeks = typer.indexOfFirst { it.navn == SendStartBehandlingTilInfotrygdFeedTask.TYPE.navn }
+        assertEquals(behandling.id, payloads[startbehandlingIndeks])
     }
 
     @Test
@@ -93,12 +94,24 @@ class OpprettBehandlingServiceTest {
         val forrigeBehandling = mockk<Behandling>()
         every { forrigeBehandling.id } returns UUID.randomUUID()
         every { behandlingRepository.finnSisteIverksatteBehandling(any()) } returns forrigeBehandling
+        val typer = mutableListOf<TaskType<UUID>>()
+        every { taskService.opprett(capture(typer), any<UUID>(), any(), any()) } returns TaskId(1)
 
         opprettBehandlingService.opprettBehandling(fagsakId = UUID.randomUUID())
 
-        verify(exactly = 0) {
-            taskService.opprett(any<TaskType<UUID>>(), any<UUID>(), any(), any())
-        }
+        assertEquals(listOf(HentInstitusjonsoppholdFraInst2Task.TYPE.navn), typer.map { it.navn })
+    }
+
+    @Test
+    fun `opprettBehandling oppretter task som henter institusjonsopphold, også for senere behandlinger`() {
+        every { behandlingRepository.existsByFagsakIdAndStatusIsNot(any(), any()) } returns false
+        val forrigeBehandling = mockk<Behandling>()
+        every { forrigeBehandling.id } returns UUID.randomUUID()
+        every { behandlingRepository.finnSisteIverksatteBehandling(any()) } returns forrigeBehandling
+
+        val behandling = opprettBehandlingService.opprettBehandling(fagsakId = UUID.randomUUID())
+
+        verify(exactly = 1) { taskService.opprett(HentInstitusjonsoppholdFraInst2Task.TYPE, behandling.id, any(), any()) }
     }
 
     @Test

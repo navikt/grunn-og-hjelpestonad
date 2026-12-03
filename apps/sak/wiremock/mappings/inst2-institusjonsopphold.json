@@ -1,0 +1,47 @@
+{
+  "name": "Inst2 - institusjonsopphold søk",
+  "request": {
+    "method": "POST",
+    "urlPath": "/api/v1/person/institusjonsopphold/soek"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": [
+      {
+        "oppholdId": 1001,
+        "tssEksternId": "80000465653",
+        "instnr": "123456",
+        "institusjonstype": "HS",
+        "kategori": "H",
+        "varighet": "L",
+        "startdato": "2025-03-01",
+        "faktiskSluttdato": null,
+        "forventetSluttdato": "2026-12-31",
+        "kilde": "INNRAPPORTERING",
+        "overfoert": false,
+        "endretAv": "srvinst",
+        "endringstidspunkt": "2025-03-02T10:15:30"
+      },
+      {
+        "oppholdId": 1002,
+        "tssEksternId": "80000465654",
+        "instnr": "654321",
+        "institusjonstype": "FO",
+        "kategori": "S",
+        "varighet": "K",
+        "startdato": "2023-01-10",
+        "faktiskSluttdato": "2023-06-30",
+        "forventetSluttdato": "2023-07-15",
+        "forventetGjenopptagelsesdato": "2023-05-01",
+        "tilleggsinformasjon": "Straffavbrudd",
+        "kilde": "KDI",
+        "endretAv": "kdi",
+        "endringstidspunkt": "2023-06-30T08:00:00"
+      }
+    ]
+  },
+  "priority": 10
+}

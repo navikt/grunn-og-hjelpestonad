@@ -207,6 +207,8 @@ beslutninger. Forkastet fordi appen ikke er i prod og ikke har egen tilgangslogi
 - [ ] Auditlogg: database for økonominære handlinger og ArcSight via `AuditLogger`.
       Oppslag av evalueringen fra Infotrygd må auditlogges før den vises for
       saksbehandler i prod. Det blokkerer prod-manifestet for sak.
+- [ ] Auditlogg oppslag av institusjonsopphold fra INST2 (helse- og
+      straffeopplysninger, ADR-0021) før prod. Det blokkerer prod-manifestet for sak.
 - [ ] Infotrygd: bytt `Auditlogg` fra team logs til ArcSight (CEF) før prod, og
       fjern team logs-linjen. Avgjør da om `stonad/migreringspersoner` skal
       auditlogges. Det blokkerer prod-manifestet for infotrygd.
