@@ -21,14 +21,14 @@ const STEG_PATH: StegPath = "simulering";
 
 export default function Simulering() {
   const { behandlingId } = useBehandlingContext();
-  const { harForrigeSteg, navigerTilNeste } = useStegNavigering(STEG_PATH);
+  const { harForrigeSteg } = useStegNavigering(STEG_PATH);
 
   return (
     <VStack gap={"space-24"}>
       <OppdragSimulering behandlingId={behandlingId} />
       {harForrigeSteg && (
         <Box>
-          <StegNavigering stegPath={STEG_PATH} onNeste={navigerTilNeste} />
+          <StegNavigering stegPath={STEG_PATH} />
         </Box>
       )}
     </VStack>

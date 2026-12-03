@@ -60,6 +60,24 @@ internal class OppdragResultatRepositoryTest : SpringContextTest() {
     }
 
     @Test
+    fun `lagrer og leser åpne perioder i JSONB og kjedegrunnlag`() {
+        val fagsak = opprettFagsak()
+        val behandling = opprettBehandling(fagsak)
+        val utbetalingsoppdrag =
+            oppdrag(behandling).let { utbetalingsoppdrag ->
+                utbetalingsoppdrag.copy(utbetalingsperiode = utbetalingsoppdrag.utbetalingsperiode.map { it.copy(vedtakdatoTom = null) })
+            }
+        val utbetalingsandel = andel(behandling).copy(tom = null)
+        oppdragResultatRepository.insert(oppdragResultat(behandling, utbetalingsoppdrag, setOf(utbetalingsandel)))
+
+        val lagretOppdrag = oppdragResultatRepository.findByIdOrNull(behandling.id)!!
+        assertThat(lagretOppdrag.utbetalingsoppdrag).isEqualTo(utbetalingsoppdrag)
+        assertThat(lagretOppdrag.andeler.single()).isEqualTo(utbetalingsandel)
+        assertThat(oppdragResultatRepository.finnAndelerFraForrigeBehandling(fagsak.id, UUID.randomUUID()).single().tom).isNull()
+        assertThat(oppdragResultatRepository.finnSisteAndelPerKjede(fagsak.id, UUID.randomUUID()).single().tom).isNull()
+    }
+
+    @Test
     fun `forrige andeler er andelene til siste behandling med oppdrag, også når den opphørte alt`() {
         val fagsak = opprettFagsak()
         val første = opprettBehandling(fagsak)

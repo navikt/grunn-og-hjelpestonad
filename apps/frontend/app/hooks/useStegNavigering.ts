@@ -22,9 +22,10 @@ export function useStegNavigering(stegPath: StegPath) {
   };
 
   return {
+    nesteSteg,
+    forrigeSteg,
     navigerTilNeste,
     navigerTilForrige,
-    harNesteSteg: !!nesteSteg,
     harForrigeSteg: !!forrigeSteg,
   };
 }

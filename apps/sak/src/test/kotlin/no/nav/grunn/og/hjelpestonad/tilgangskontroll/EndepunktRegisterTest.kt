@@ -199,6 +199,7 @@ class EndepunktRegisterTest {
                 "BrevController#hentMellomlagretBrev",
                 "BrevmottakerController#hentBrevmottakere",
                 "BrevmottakerController#oppdaterBrevmottakere",
+                "DevFyllUtBehandlingController#fyllUtBehandling",
                 "EndringshistorikkController#hentEndringshistorikk",
                 "FagsakController#opprettFagsak",
                 "FagsakController#hentFagsak",
