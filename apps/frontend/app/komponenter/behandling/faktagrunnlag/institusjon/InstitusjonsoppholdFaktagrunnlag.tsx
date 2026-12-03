@@ -1,27 +1,22 @@
 import type React from "react";
-import { BodyShort, Heading, HStack, LocalAlert, Table, VStack } from "@navikt/ds-react";
-import type { InstitusjonsoppholdResponse } from "~/api/generated/types.gen";
+import { BodyShort, Heading, HStack, LocalAlert, Skeleton, VStack } from "@navikt/ds-react";
 import { formaterIsoDatoTid } from "~/utils/utils";
 import { feilmeldingFra } from "../../vilkår/felles/feilmeldingFra";
-import { visDato } from "../../vilkår/felles/useVilkårSkjema";
 import { HentPåNyttFraInst2Knapp } from "./HentPåNyttFraInst2Knapp";
 import { InstitusjonsoppholdIkkeInnhentetAlert } from "./InstitusjonsoppholdIkkeInnhentetAlert";
 import { InstitusjonsoppholdLesefeilAlert } from "./InstitusjonsoppholdLesefeilAlert";
-import {
-  institusjonstypeTekstForKode,
-  kategoriTekstForKode,
-  varighetTekstForKode,
-} from "./institusjonsoppholdKoder";
-import { OppholdDetaljer } from "./OppholdDetaljer";
+import { InstitusjonsoppholdTabell } from "./InstitusjonsoppholdTabell";
 import type { InstitusjonsoppholdFaktagrunnlagTilstand } from "./useInstitusjonsoppholdFaktagrunnlag";
 
-export function skalViseInstitusjonsoppholdGrunnlag(
+/**
+ * Grunnlaget står til venstre for vurderingene bare når det finnes opphold å vise i tabellen.
+ * Lasting, feil, «ikke hentet» og «ingen opphold» er korte og står over vurderingene, fordi en
+ * egen kolonne tar for mye plass. Feilmeldinger er da også vanskeligere å overse.
+ */
+export function harInstitusjonsoppholdÅVise(
   tilstand: InstitusjonsoppholdFaktagrunnlagTilstand
 ): boolean {
-  if (tilstand.error !== undefined) return true;
-  const grunnlag = tilstand.institusjonsoppholdFaktagrunnlag;
-  if (!grunnlag) return false;
-  return !grunnlag.hentetTidspunkt || grunnlag.institusjonsopphold.length > 0;
+  return (tilstand.institusjonsoppholdFaktagrunnlag?.institusjonsopphold.length ?? 0) > 0;
 }
 
 export const InstitusjonsoppholdFaktagrunnlag: React.FC<{
@@ -30,6 +25,7 @@ export const InstitusjonsoppholdFaktagrunnlag: React.FC<{
   const {
     institusjonsoppholdFaktagrunnlag,
     error,
+    lasterLagretFaktagrunnlag,
     lesLagretFaktagrunnlagPåNytt,
     innhentInstitusjonsoppholdFraInst2,
     laster,
@@ -39,22 +35,28 @@ export const InstitusjonsoppholdFaktagrunnlag: React.FC<{
   const hentetTidspunkt = institusjonsoppholdFaktagrunnlag?.hentetTidspunkt;
   const institusjonsopphold = institusjonsoppholdFaktagrunnlag?.institusjonsopphold ?? [];
 
+  if (error !== undefined) {
+    return (
+      <InstitusjonsoppholdLesefeilAlert
+        lesLagretFaktagrunnlagPåNytt={lesLagretFaktagrunnlagPåNytt}
+      />
+    );
+  }
+
+  if (lasterLagretFaktagrunnlag) {
+    return <Skeleton variant="rectangle" height={80} />;
+  }
+
   return (
     <VStack gap="space-12">
-      {error !== undefined && (
-        <InstitusjonsoppholdLesefeilAlert
-          lesLagretFaktagrunnlagPåNytt={lesLagretFaktagrunnlagPåNytt}
-        />
-      )}
-
-      {error === undefined && institusjonsoppholdFaktagrunnlag && !hentetTidspunkt && (
+      {institusjonsoppholdFaktagrunnlag && !hentetTidspunkt && (
         <InstitusjonsoppholdIkkeInnhentetAlert
           innhentInstitusjonsoppholdFraInst2={innhentInstitusjonsoppholdFraInst2}
           laster={laster}
         />
       )}
 
-      {error === undefined && hentetTidspunkt && institusjonsopphold.length > 0 && (
+      {hentetTidspunkt && (
         <>
           <Heading level="3" size="xsmall">
             Institusjonsopphold
@@ -70,28 +72,11 @@ export const InstitusjonsoppholdFaktagrunnlag: React.FC<{
               laster={laster}
             />
           </HStack>
-          <Table size="small">
-            <Table.Header>
-              <Table.Row>
-                <Table.HeaderCell />
-                <Table.HeaderCell scope="col">Periode</Table.HeaderCell>
-                <Table.HeaderCell scope="col">Institusjon</Table.HeaderCell>
-                <Table.HeaderCell scope="col">Varighet</Table.HeaderCell>
-              </Table.Row>
-            </Table.Header>
-            <Table.Body>
-              {institusjonsopphold.map((opphold) => (
-                <Table.ExpandableRow
-                  key={opphold.oppholdId}
-                  content={<OppholdDetaljer opphold={opphold} />}
-                >
-                  <Table.DataCell>{visOppholdsperiode(opphold)}</Table.DataCell>
-                  <Table.DataCell>{visInstitusjon(opphold)}</Table.DataCell>
-                  <Table.DataCell>{varighetTekstForKode(opphold.varighet) ?? "–"}</Table.DataCell>
-                </Table.ExpandableRow>
-              ))}
-            </Table.Body>
-          </Table>
+          {institusjonsopphold.length > 0 ? (
+            <InstitusjonsoppholdTabell institusjonsopphold={institusjonsopphold} />
+          ) : (
+            <BodyShort size="small">Søker har ingen institusjonsopphold i INST2.</BodyShort>
+          )}
         </>
       )}
 
@@ -110,19 +95,3 @@ export const InstitusjonsoppholdFaktagrunnlag: React.FC<{
     </VStack>
   );
 };
-
-function visOppholdsperiode(opphold: InstitusjonsoppholdResponse): string {
-  const slutt = opphold.faktiskSluttdato ? visDato(opphold.faktiskSluttdato) : "pågår";
-  return `${visDato(opphold.startdato)} – ${slutt}`;
-}
-
-function visInstitusjon(opphold: InstitusjonsoppholdResponse): string {
-  // Type AS og kategori A har samme tekst. Vis den bare én gang.
-  const deler = new Set(
-    [
-      institusjonstypeTekstForKode(opphold.institusjonstype),
-      kategoriTekstForKode(opphold.kategori),
-    ].filter(Boolean)
-  );
-  return deler.size > 0 ? [...deler].join(", ") : "–";
-}
