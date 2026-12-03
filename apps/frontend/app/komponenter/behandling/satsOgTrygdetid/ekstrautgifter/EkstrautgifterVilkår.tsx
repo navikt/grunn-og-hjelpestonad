@@ -28,7 +28,7 @@ export const EkstrautgifterVilkår: React.FC<{
   const ekstrautgiftPerioder = usePerioder(behandlingId, hentEkstrautgifterPerioderFraBackend);
   const diagnosePerioder = usePerioder(behandlingId, hentDiagnosePerioderFraBackend);
   const { lagreEkstrautgifter, slettEkstrautgifter } = useEkstrautgifterVilkårApi();
-  const institusjonsopphold = useInstitusjonsoppholdFaktagrunnlag(behandlingId);
+  const institusjonsoppholdFaktagrunnlag = useInstitusjonsoppholdFaktagrunnlag(behandlingId);
 
   const diagnoser = hentUnikeDiagnoserVurdertTilJa(diagnosePerioder.data);
   const visDiagnose = lagDiagnoseVisning(diagnosePerioder.data);
@@ -100,8 +100,8 @@ export const EkstrautgifterVilkår: React.FC<{
       leggTil={{ tekst: "Legg til periode", åpne: skjema.åpneNyPeriode }}
       åpneVedFeil={åpneVedFeil}
       grunnlag={
-        skalViseInstitusjonsoppholdGrunnlag(institusjonsopphold) ? (
-          <InstitusjonsoppholdFaktagrunnlag tilstand={institusjonsopphold} />
+        skalViseInstitusjonsoppholdGrunnlag(institusjonsoppholdFaktagrunnlag) ? (
+          <InstitusjonsoppholdFaktagrunnlag tilstand={institusjonsoppholdFaktagrunnlag} />
         ) : undefined
       }
     >
