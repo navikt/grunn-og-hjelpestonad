@@ -8,11 +8,14 @@ import com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig
 import io.mockk.every
 import io.mockk.mockk
 import no.nav.grunn.og.hjelpestonad.config.testRestClientBuilder
+import no.nav.grunn.og.hjelpestonad.infrastruktur.exception.Feil
 import no.nav.grunn.og.hjelpestonad.texas.TexasClient
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import org.springframework.http.HttpStatus
 import java.time.LocalDate
 import java.time.LocalDateTime
 
@@ -85,5 +88,53 @@ class Inst2ClientTest {
         val institusjonsopphold = inst2Client.hentInstitusjonsopphold("12345678910")
 
         assertEquals(forventedeInstitusjonsopphold, institusjonsopphold)
+    }
+
+    @Test
+    fun `gir Feil med BAD_GATEWAY når inst2 svarer 200 uten body`() {
+        val scope = "api://test-inst2/.default"
+        val texasClient = mockk<TexasClient>()
+        every { texasClient.hentMaskinToken(scope) } returns "app-token"
+        val inst2Client =
+            Inst2Client(
+                restClientBuilder = testRestClientBuilder(),
+                texasClient = texasClient,
+                url = wireMockServer.baseUrl(),
+                scope = scope,
+            )
+        wireMockServer.stubFor(
+            post(urlEqualTo("/api/v1/person/institusjonsopphold/soek")).willReturn(
+                aResponse().withStatus(200),
+            ),
+        )
+
+        val feil = assertThrows<Feil> { inst2Client.hentInstitusjonsopphold("12345678910") }
+
+        assertEquals(HttpStatus.BAD_GATEWAY, feil.httpStatus)
+    }
+
+    @Test
+    fun `gir tom liste når inst2 svarer 200 med tom JSON-liste`() {
+        val scope = "api://test-inst2/.default"
+        val texasClient = mockk<TexasClient>()
+        every { texasClient.hentMaskinToken(scope) } returns "app-token"
+        val inst2Client =
+            Inst2Client(
+                restClientBuilder = testRestClientBuilder(),
+                texasClient = texasClient,
+                url = wireMockServer.baseUrl(),
+                scope = scope,
+            )
+        wireMockServer.stubFor(
+            post(urlEqualTo("/api/v1/person/institusjonsopphold/soek")).willReturn(
+                aResponse()
+                    .withHeader("Content-Type", "application/json")
+                    .withBody("[]"),
+            ),
+        )
+
+        val institusjonsopphold = inst2Client.hentInstitusjonsopphold("12345678910")
+
+        assertEquals(emptyList<Institusjonsopphold>(), institusjonsopphold)
     }
 }

@@ -1,8 +1,10 @@
 package no.nav.grunn.og.hjelpestonad.inst2
 
+import no.nav.grunn.og.hjelpestonad.infrastruktur.exception.Feil
 import no.nav.grunn.og.hjelpestonad.infrastruktur.http.kallEksternTjeneste
 import no.nav.grunn.og.hjelpestonad.texas.TexasClient
 import org.springframework.beans.factory.annotation.Value
+import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.stereotype.Service
 import org.springframework.web.client.RestClient
@@ -27,8 +29,8 @@ class Inst2Client(
     fun hentInstitusjonsopphold(personident: String): List<Institusjonsopphold> {
         val maskinToken = texasClient.hentMaskinToken(targetAudience = scope)
 
-        val institusjonsoppholdSvar: List<Institusjonsopphold>? =
-            kallEksternTjeneste(tjeneste = TJENESTENAVN, formål = "Henting av institusjonsopphold") {
+        return kallEksternTjeneste(tjeneste = TJENESTENAVN, formål = "Henting av institusjonsopphold") {
+            val institusjonsoppholdSvar: List<Institusjonsopphold>? =
                 restClient
                     .post()
                     .uri(SOEK_PATH)
@@ -40,10 +42,10 @@ class Inst2Client(
                     }.body(InstitusjonsoppholdSoekRequest(personident = personident))
                     .retrieve()
                     .body<List<Institusjonsopphold>>()
-            }
 
-        // Tomt svar (null body) gir tom liste, ikke feil.
-        return institusjonsoppholdSvar ?: emptyList()
+            institusjonsoppholdSvar
+                ?: throw Feil("Henting av institusjonsopphold feilet med tomt svar", HttpStatus.BAD_GATEWAY)
+        }
     }
 
     private data class InstitusjonsoppholdSoekRequest(
