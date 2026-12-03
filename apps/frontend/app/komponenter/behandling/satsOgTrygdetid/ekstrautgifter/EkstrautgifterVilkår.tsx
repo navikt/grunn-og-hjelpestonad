@@ -13,7 +13,7 @@ import {
   useEkstrautgifterVilkårApi,
 } from "./useEkstrautgifterVilkår";
 import {
-  harInstitusjonsoppholdGrunnlag,
+  skalViseInstitusjonsoppholdGrunnlag,
   InstitusjonsoppholdFaktagrunnlag,
 } from "~/komponenter/behandling/faktagrunnlag/institusjon/InstitusjonsoppholdFaktagrunnlag";
 import { useInstitusjonsoppholdFaktagrunnlag } from "~/komponenter/behandling/faktagrunnlag/institusjon/useInstitusjonsoppholdFaktagrunnlag";
@@ -100,7 +100,7 @@ export const EkstrautgifterVilkår: React.FC<{
       leggTil={{ tekst: "Legg til periode", åpne: skjema.åpneNyPeriode }}
       åpneVedFeil={åpneVedFeil}
       grunnlag={
-        harInstitusjonsoppholdGrunnlag(institusjonsopphold) ? (
+        skalViseInstitusjonsoppholdGrunnlag(institusjonsopphold) ? (
           <InstitusjonsoppholdFaktagrunnlag tilstand={institusjonsopphold} />
         ) : undefined
       }

@@ -15,8 +15,7 @@ import {
 import { OppholdDetaljer } from "./OppholdDetaljer";
 import type { InstitusjonsoppholdFaktagrunnlagTilstand } from "./useInstitusjonsoppholdFaktagrunnlag";
 
-/** Om grunnlagskolonnen skal vises. Under lasting og uten opphold vises ingenting. */
-export function harInstitusjonsoppholdGrunnlag(
+export function skalViseInstitusjonsoppholdGrunnlag(
   tilstand: InstitusjonsoppholdFaktagrunnlagTilstand
 ): boolean {
   if (tilstand.error !== undefined) return true;
