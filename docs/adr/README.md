@@ -36,3 +36,4 @@ utover å oppdatere status og lenke til den nye ADR-en.
 | [ADR-0019](ADR-0019-grensesnittavstemming-som-i-ba.md) | Grensesnittavstemming følger BA-mønsteret | Godkjent |
 | [ADR-0020](ADR-0020-vedtakslagring-for-foerstegangsbehandling.md) | Vedtakslagring avgrenses til førstegangsbehandling | Godkjent |
 | [ADR-0021](ADR-0021-institusjonsopphold-fra-inst2-som-faktagrunnlag.md) | Institusjonsopphold fra INST2 som faktagrunnlag | Foreslått |
+| [ADR-0022](ADR-0022-iverksetting-som-taskkjede.md) | Iverksetting som en kjede av tasker | Foreslått |
