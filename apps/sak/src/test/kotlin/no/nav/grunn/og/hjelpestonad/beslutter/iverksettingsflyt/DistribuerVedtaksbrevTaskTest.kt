@@ -1,11 +1,12 @@
-package no.nav.grunn.og.hjelpestonad.iverksett.brev
+package no.nav.grunn.og.hjelpestonad.beslutter.iverksettingsflyt
 
 import efterlatte.prosessering.TaskKontekst
-import efterlatte.prosessering.spring.TaskService
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import no.nav.grunn.og.hjelpestonad.behandling.FerdigstillBehandlingTask
+import no.nav.grunn.og.hjelpestonad.iverksett.brev.DokdistClient
+import no.nav.grunn.og.hjelpestonad.iverksett.brev.JournalpostForBehandlingService
 import no.nav.grunn.og.hjelpestonad.iverksett.brev.domene.Distribusjonstype
 import no.nav.grunn.og.hjelpestonad.unleash.FeatureToggle
 import no.nav.grunn.og.hjelpestonad.unleash.UnleashService
@@ -16,13 +17,11 @@ import kotlin.test.Test
 class DistribuerVedtaksbrevTaskTest {
     private val journalpostForBehandlingService = mockk<JournalpostForBehandlingService>()
     private val dokdistClient = mockk<DokdistClient>(relaxUnitFun = true)
-    private val taskService = mockk<TaskService>(relaxed = true)
     private val unleashService = mockk<UnleashService>()
     private val distribuerVedtaksbrevTask =
         DistribuerVedtaksbrevTask(
             journalpostForBehandlingService = journalpostForBehandlingService,
             dokdistClient = dokdistClient,
-            taskService = taskService,
             unleashService = unleashService,
         )
 
@@ -33,7 +32,8 @@ class DistribuerVedtaksbrevTaskTest {
         every { unleashService.erAktivert(FeatureToggle.DISTRIBUER_VEDTAKSBREV) } returns true
         every { journalpostForBehandlingService.hentJournalpostIder(behandlingId) } returns journalpostIderSomSkalDistribueres
 
-        distribuerVedtaksbrevTask.utfor(kontekst(behandlingId))
+        val kontekst = kontekst(behandlingId)
+        distribuerVedtaksbrevTask.utfor(kontekst)
 
         journalpostIderSomSkalDistribueres.forEach { journalpostId ->
             verify(exactly = 1) {
@@ -45,19 +45,20 @@ class DistribuerVedtaksbrevTaskTest {
             }
         }
         verify(exactly = 2) { dokdistClient.distribuerDokument(any()) }
-        verifiserFerdigstillingstaskOpprettet(behandlingId)
+        verifiserFerdigstillingstaskOpprettet(kontekst, behandlingId)
     }
 
     @Test
     fun `oppretter ferdigstillingstask uten å distribuere når toggle er av`() {
         val behandlingId = UUID.randomUUID()
         every { unleashService.erAktivert(FeatureToggle.DISTRIBUER_VEDTAKSBREV) } returns false
+        val kontekst = kontekst(behandlingId)
 
-        distribuerVedtaksbrevTask.utfor(kontekst(behandlingId))
+        distribuerVedtaksbrevTask.utfor(kontekst)
 
         verify(exactly = 0) { journalpostForBehandlingService.hentJournalpostIder(any()) }
         verify(exactly = 0) { dokdistClient.distribuerDokument(any()) }
-        verifiserFerdigstillingstaskOpprettet(behandlingId)
+        verifiserFerdigstillingstaskOpprettet(kontekst, behandlingId)
     }
 
     @Test
@@ -68,24 +69,25 @@ class DistribuerVedtaksbrevTaskTest {
         every { unleashService.erAktivert(FeatureToggle.DISTRIBUER_VEDTAKSBREV) } returns true
         every { journalpostForBehandlingService.hentJournalpostIder(behandlingId) } returns listOf(journalpostId)
         every { dokdistClient.distribuerDokument(any()) } throws distribusjonsfeil
+        val kontekst = kontekst(behandlingId)
 
-        assertThatThrownBy { distribuerVedtaksbrevTask.utfor(kontekst(behandlingId)) }
+        assertThatThrownBy { distribuerVedtaksbrevTask.utfor(kontekst) }
             .isSameAs(distribusjonsfeil)
 
-        verify(exactly = 0) { taskService.opprett(FerdigstillBehandlingTask.TYPE, any(), any(), any()) }
+        verify(exactly = 0) { kontekst.opprettNesteTask(FerdigstillBehandlingTask.TYPE, any(), any(), any()) }
     }
 
-    private fun verifiserFerdigstillingstaskOpprettet(behandlingId: UUID) {
+    private fun verifiserFerdigstillingstaskOpprettet(
+        kontekst: TaskKontekst<IverksettingTaskData>,
+        behandlingId: UUID,
+    ) {
         verify(exactly = 1) {
-            taskService.opprett(
-                FerdigstillBehandlingTask.TYPE,
-                FerdigstillBehandlingTask.FerdigstillBehandlingTaskData(behandlingId),
-            )
+            kontekst.opprettNesteTask(FerdigstillBehandlingTask.TYPE, IverksettingTaskData(behandlingId), any(), any())
         }
     }
 
     private fun kontekst(behandlingId: UUID) =
-        mockk<TaskKontekst<DistribuerVedtaksbrevTask.DistribuerVedtaksbrevTaskData>>(relaxed = true) {
-            every { this@mockk.payload } returns DistribuerVedtaksbrevTask.DistribuerVedtaksbrevTaskData(behandlingId)
+        mockk<TaskKontekst<IverksettingTaskData>>(relaxed = true) {
+            every { this@mockk.payload } returns IverksettingTaskData(behandlingId)
         }
 }

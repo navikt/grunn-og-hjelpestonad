@@ -11,7 +11,7 @@ import java.util.UUID
  * Sender oppdraget for en behandling til OS gjennom `familie-oppdrag-backend`.
  *
  * Oppdraget lages, kjedes og lagres først (se [UtbetalingsoppdragService.lagOgLagreUtbetalingsoppdrag]), og sendes
- * etterpå. Kvitteringen fra OS kommer asynkront og hentes med [hentStatus], fra [HentOppdragStatusTask] eller
+ * etterpå. Kvitteringen fra OS kommer asynkront og hentes med [hentStatus], fra [no.nav.grunn.og.hjelpestonad.beslutter.iverksettingsflyt.HentOppdragStatusTask] eller
  * testendepunktet.
  */
 @Service
@@ -116,6 +116,13 @@ sealed interface Iverksettingsresultat {
     data class AlleredeIverksatt(
         val oppdragResultat: OppdragResultat,
     ) : Iverksettingsresultat
+
+    fun erResultatIverksatt(): Boolean {
+        when (this) {
+            is IngentingÅSende, is IngenEndring -> return false
+            is Sendt, is AlleredeIverksatt -> return true
+        }
+    }
 }
 
 data class OppdragIverksettingResponse(

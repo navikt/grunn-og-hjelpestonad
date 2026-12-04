@@ -1,15 +1,13 @@
-package no.nav.grunn.og.hjelpestonad.oppdrag
+package no.nav.grunn.og.hjelpestonad.beslutter.iverksettingsflyt
 
 import efterlatte.prosessering.RetryPolicy
 import efterlatte.prosessering.TaskKontekst
 import efterlatte.prosessering.TaskStep
-import efterlatte.prosessering.spring.TaskService
-import no.nav.grunn.og.hjelpestonad.iverksett.brev.JournalførVedtaksbrevTask
-import no.nav.grunn.og.hjelpestonad.iverksett.brev.JournalførVedtaksbrevTask.JournalførVedtaksbrevTaskData
+import no.nav.grunn.og.hjelpestonad.oppdrag.OppdragIverksettingService
+import no.nav.grunn.og.hjelpestonad.oppdrag.OppdragStatus
 import no.nav.grunn.og.hjelpestonad.task.lagTaskType
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
-import java.util.UUID
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
@@ -22,21 +20,20 @@ import kotlin.time.Duration.Companion.seconds
 @Service
 class HentOppdragStatusTask(
     private val oppdragIverksettingService: OppdragIverksettingService,
-    private val taskService: TaskService,
-) : TaskStep<HentOppdragStatusTask.HentOppdragStatusTaskData> {
+) : TaskStep<IverksettingTaskData> {
     private val logger = LoggerFactory.getLogger(this::class.java)
 
     override val type = TYPE
     override val retry = RetryPolicy(maxAntallFeil = VENTETIDER.size + 1) { antallFeil -> VENTETIDER[antallFeil - 1] }
 
-    override fun utfor(kontekst: TaskKontekst<HentOppdragStatusTaskData>) {
+    override fun utfor(kontekst: TaskKontekst<IverksettingTaskData>) {
         val behandlingId = kontekst.payload.behandlingId
         val oppdragStatusSvar = oppdragIverksettingService.hentStatus(behandlingId)
 
         when (oppdragStatusSvar.status) {
             OppdragStatus.KVITTERT_OK -> {
                 logger.info("Oppdrag for behandling={} er kvittert OK", behandlingId)
-                opprettJournalføringTask(behandlingId)
+                kontekst.opprettNesteIverksettingstask(Iverksettingssteg.HentOppdragStatus)
             }
 
             OppdragStatus.LAGT_PÅ_KØ -> {
@@ -49,15 +46,8 @@ class HentOppdragStatusTask(
         }
     }
 
-    private fun opprettJournalføringTask(behandlingId: UUID) {
-        taskService.opprett(
-            JournalførVedtaksbrevTask.TYPE,
-            JournalførVedtaksbrevTaskData(behandlingId),
-        )
-    }
-
     companion object {
-        val TYPE = lagTaskType<HentOppdragStatusTaskData>("hentOppdragStatus")
+        val TYPE = lagTaskType<IverksettingTaskData>("hentOppdragStatus")
 
         private val VENTETIDER =
             buildList {
@@ -70,8 +60,4 @@ class HentOppdragStatusTask(
                 }
             }
     }
-
-    data class HentOppdragStatusTaskData(
-        val behandlingId: UUID,
-    )
 }

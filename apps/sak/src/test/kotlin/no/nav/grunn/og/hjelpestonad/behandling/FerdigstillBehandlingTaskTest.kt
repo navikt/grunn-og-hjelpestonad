@@ -4,6 +4,7 @@ import efterlatte.prosessering.TaskKontekst
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import no.nav.grunn.og.hjelpestonad.beslutter.iverksettingsflyt.IverksettingTaskData
 import org.assertj.core.api.Assertions.assertThat
 import java.util.UUID
 import kotlin.test.Test
@@ -25,12 +26,12 @@ class FerdigstillBehandlingTaskTest {
     fun `payload serialiseres med behandlingId`() {
         val behandlingId = UUID.fromString("123e4567-e89b-12d3-a456-426614174000")
 
-        assertThat(FerdigstillBehandlingTask.TYPE.serialiser(FerdigstillBehandlingTask.FerdigstillBehandlingTaskData(behandlingId)))
+        assertThat(FerdigstillBehandlingTask.TYPE.serialiser(IverksettingTaskData(behandlingId)))
             .isEqualTo("""{"behandlingId":"123e4567-e89b-12d3-a456-426614174000"}""")
     }
 
     private fun kontekst(behandlingId: UUID) =
-        mockk<TaskKontekst<FerdigstillBehandlingTask.FerdigstillBehandlingTaskData>>(relaxed = true) {
-            every { this@mockk.payload } returns FerdigstillBehandlingTask.FerdigstillBehandlingTaskData(behandlingId)
+        mockk<TaskKontekst<IverksettingTaskData>>(relaxed = true) {
+            every { this@mockk.payload } returns IverksettingTaskData(behandlingId)
         }
 }

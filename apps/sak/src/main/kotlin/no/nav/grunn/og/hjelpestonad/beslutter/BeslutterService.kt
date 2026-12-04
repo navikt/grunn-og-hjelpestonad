@@ -8,20 +8,23 @@ import no.nav.grunn.og.hjelpestonad.behandling.BehandlingSteg
 import no.nav.grunn.og.hjelpestonad.behandling.BehandlingStegService
 import no.nav.grunn.og.hjelpestonad.behandling.FerdigstillBehandlingTask
 import no.nav.grunn.og.hjelpestonad.beslutter.dto.BeslutteVedtakRequest
+import no.nav.grunn.og.hjelpestonad.beslutter.iverksettingsflyt.DistribuerVedtaksbrevTask
+import no.nav.grunn.og.hjelpestonad.beslutter.iverksettingsflyt.HentOppdragStatusTask
+import no.nav.grunn.og.hjelpestonad.beslutter.iverksettingsflyt.IverksettOppdragTask
+import no.nav.grunn.og.hjelpestonad.beslutter.iverksettingsflyt.IverksettingTaskData
+import no.nav.grunn.og.hjelpestonad.beslutter.iverksettingsflyt.JournalførVedtaksbrevTask
+import no.nav.grunn.og.hjelpestonad.beslutter.iverksettingsflyt.LagPdfTask
+import no.nav.grunn.og.hjelpestonad.beslutter.iverksettingsflyt.hentFørsteIverksettingstask
+import no.nav.grunn.og.hjelpestonad.beslutter.iverksettingsflyt.hentNesteIverksettingstask
 import no.nav.grunn.og.hjelpestonad.brev.BrevService
 import no.nav.grunn.og.hjelpestonad.endringshistorikk.EndringType
 import no.nav.grunn.og.hjelpestonad.endringshistorikk.EndringshistorikkService
 import no.nav.grunn.og.hjelpestonad.infrastruktur.exception.Feil
-import no.nav.grunn.og.hjelpestonad.iverksett.brev.DistribuerVedtaksbrevTask
-import no.nav.grunn.og.hjelpestonad.iverksett.brev.JournalførVedtaksbrevTask
-import no.nav.grunn.og.hjelpestonad.oppdrag.HentOppdragStatusTask
-import no.nav.grunn.og.hjelpestonad.oppdrag.IverksettOppdragTask
 import no.nav.grunn.og.hjelpestonad.oppgave.AnsvarligSaksbehandlerService
 import no.nav.grunn.og.hjelpestonad.oppgave.OppgaveService
 import no.nav.grunn.og.hjelpestonad.oppgave.OppgavetypeGRU
 import no.nav.grunn.og.hjelpestonad.task.FerdigstillOppgaveTask
 import no.nav.grunn.og.hjelpestonad.task.FerdigstillOppgaveTaskData
-import no.nav.grunn.og.hjelpestonad.task.LagPdfTask
 import no.nav.grunn.og.hjelpestonad.task.OpprettOppgaveTask
 import no.nav.grunn.og.hjelpestonad.task.OpprettOppgaveTaskData
 import no.nav.grunn.og.hjelpestonad.task.SendVedtakTilInfotrygdFeedTask
@@ -97,8 +100,20 @@ class BeslutterService(
         }
     }
 
+    private fun godkjennVedtak(behandlingId: UUID) {
+        val vedtak = vedtakService.hentVedtakEllerKast(behandlingId)
+        vedtakService.validerVedtaksresultatMotBeregning(behandlingId)
+        val behandlingResultat = vedtak.resultatType.tilBehandlingResultat()
+        oppdaterBehandlingResultatOgStatus(behandlingId, behandlingResultat)
+        oppdaterBehandlingshistorikk(behandlingId)
+        lagFerdigstillBeslutteroppgaveTask(behandlingId)
+        lagInformerInfotrygdTask(behandlingId)
+        brevService.leggTilBesluttersignaturIBrev(behandlingId)
+        startIverksettingsFlyt(behandlingId)
+    }
+
     /**
-     * Starter iverksettingen av et godkjent vedtak. Hver task i kjeden oppretter neste task når den er ferdig:
+     * Starter iverksettingen av et godkjent vedtak. Rekkefølgen står i [hentNesteIverksettingstask]:
      *
      * 1. [LagPdfTask] lager PDF av vedtaksbrevet med riktig beslutter signatur.
      * 2. [IverksettOppdragTask] sender oppdraget til OS hvis vedtaket endrer utbetalingen. Ellers går den rett til
@@ -109,17 +124,10 @@ class BeslutterService(
      * 6. [FerdigstillBehandlingTask] setter behandlingen til `FERDIGSTILT`.
      *
      * [FerdigstillOppgaveTask] og [SendVedtakTilInfotrygdFeedTask] kjører ved siden av kjeden.
-     * Se ADR-0021 for diagram og begrunnelse.
+     * Se ADR-0022 for diagram og begrunnelse.
      */
-    private fun godkjennVedtak(behandlingId: UUID) {
-        val vedtak = vedtakService.hentVedtakEllerKast(behandlingId)
-        vedtakService.validerVedtaksresultatMotBeregning(behandlingId)
-        val behandlingResultat = vedtak.resultatType.tilBehandlingResultat()
-        oppdaterBehandlingResultatOgStatus(behandlingId, behandlingResultat)
-        oppdaterBehandlingshistorikk(behandlingId)
-        oppdaterBeslutterIBrevOgLagPdfTask(behandlingId)
-        lagFerdigstillBeslutteroppgaveTask(behandlingId)
-        lagInformerInfotrygdTask(behandlingId)
+    private fun startIverksettingsFlyt(behandlingId: UUID) {
+        taskService.opprett(hentFørsteIverksettingstask(), IverksettingTaskData(behandlingId))
     }
 
     private fun oppdaterBehandlingResultatOgStatus(
@@ -142,13 +150,6 @@ class BeslutterService(
             endringType = EndringType.BESLUTTER_GODKJENT,
         )
     }
-
-    private fun oppdaterBeslutterIBrevOgLagPdfTask(behandlingId: UUID) {
-        brevService.leggTilBesluttersignaturIBrev(behandlingId)
-        taskService.opprett(LagPdfTask.TYPE, lagBrevPdfTask(behandlingId))
-    }
-
-    private fun lagBrevPdfTask(behandlingId: UUID): LagPdfTask.LagBrevPdfTaskData = LagPdfTask.LagBrevPdfTaskData(behandlingId)
 
     private fun lagInformerInfotrygdTask(
         behandlingId: UUID,

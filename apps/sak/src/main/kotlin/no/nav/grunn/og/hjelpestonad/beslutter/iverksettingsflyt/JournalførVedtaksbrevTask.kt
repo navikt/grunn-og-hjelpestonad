@@ -1,28 +1,28 @@
-package no.nav.grunn.og.hjelpestonad.iverksett.brev
+package no.nav.grunn.og.hjelpestonad.beslutter.iverksettingsflyt
 
 import efterlatte.prosessering.TaskKontekst
 import efterlatte.prosessering.TaskStep
-import efterlatte.prosessering.spring.TaskService
+import no.nav.grunn.og.hjelpestonad.iverksett.brev.DokarkivClient
+import no.nav.grunn.og.hjelpestonad.iverksett.brev.JournalføringService
+import no.nav.grunn.og.hjelpestonad.iverksett.brev.JournalpostForBehandlingService
 import no.nav.grunn.og.hjelpestonad.task.lagTaskType
 import no.nav.grunn.og.hjelpestonad.unleash.FeatureToggle
 import no.nav.grunn.og.hjelpestonad.unleash.UnleashService
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
-import java.util.UUID
 
 @Service
 class JournalførVedtaksbrevTask(
     private val dokarkivClient: DokarkivClient,
     private val journalføringService: JournalføringService,
     private val journalpostForBehandlingService: JournalpostForBehandlingService,
-    private val taskService: TaskService,
     private val unleashService: UnleashService,
-) : TaskStep<JournalførVedtaksbrevTask.JournalførVedtaksbrevTaskData> {
+) : TaskStep<IverksettingTaskData> {
     private val logger = LoggerFactory.getLogger(this::class.java)
 
     override val type = TYPE
 
-    override fun utfor(kontekst: TaskKontekst<JournalførVedtaksbrevTaskData>) {
+    override fun utfor(kontekst: TaskKontekst<IverksettingTaskData>) {
         val behandlingId = kontekst.payload.behandlingId
 
         if (unleashService.erAktivert(FeatureToggle.JOURNALFØR)) {
@@ -34,23 +34,11 @@ class JournalførVedtaksbrevTask(
                 logger.info("Journalført vedtaksbrev for behandlingId={}: journalpostId={}", behandlingId, response.journalpostId)
             }
         }
-        logger.info("Task - journalfør er ferdig. Oppretter neste task")
-        opprettNesteTask(behandlingId)
-    }
-
-    private fun opprettNesteTask(behandlingId: UUID) {
-        // lag journalfør Task
-        taskService.opprett(
-            DistribuerVedtaksbrevTask.TYPE,
-            DistribuerVedtaksbrevTask.DistribuerVedtaksbrevTaskData(behandlingId),
-        )
+        logger.info("Journalføring av vedtaksbrev er ferdig for behandlingId={}", behandlingId)
+        kontekst.opprettNesteIverksettingstask(Iverksettingssteg.JournalførVedtaksbrev)
     }
 
     companion object {
-        val TYPE = lagTaskType<JournalførVedtaksbrevTaskData>("journalførVedtaksbrev")
+        val TYPE = lagTaskType<IverksettingTaskData>("journalførVedtaksbrev")
     }
-
-    data class JournalførVedtaksbrevTaskData(
-        val behandlingId: UUID,
-    )
 }

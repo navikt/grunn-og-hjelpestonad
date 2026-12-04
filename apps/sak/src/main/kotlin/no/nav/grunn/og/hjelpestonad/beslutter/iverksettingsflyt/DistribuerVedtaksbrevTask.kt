@@ -1,9 +1,9 @@
-package no.nav.grunn.og.hjelpestonad.iverksett.brev
+package no.nav.grunn.og.hjelpestonad.beslutter.iverksettingsflyt
 
 import efterlatte.prosessering.TaskKontekst
 import efterlatte.prosessering.TaskStep
-import efterlatte.prosessering.spring.TaskService
-import no.nav.grunn.og.hjelpestonad.behandling.FerdigstillBehandlingTask
+import no.nav.grunn.og.hjelpestonad.iverksett.brev.DokdistClient
+import no.nav.grunn.og.hjelpestonad.iverksett.brev.JournalpostForBehandlingService
 import no.nav.grunn.og.hjelpestonad.iverksett.brev.domene.DistribuerJournalpostRequest
 import no.nav.grunn.og.hjelpestonad.iverksett.brev.domene.Distribusjonstype
 import no.nav.grunn.og.hjelpestonad.iverksett.brev.domene.Fagsystem
@@ -18,14 +18,13 @@ import java.util.UUID
 class DistribuerVedtaksbrevTask(
     private val journalpostForBehandlingService: JournalpostForBehandlingService,
     private val dokdistClient: DokdistClient,
-    private val taskService: TaskService,
     private val unleashService: UnleashService,
-) : TaskStep<DistribuerVedtaksbrevTask.DistribuerVedtaksbrevTaskData> {
+) : TaskStep<IverksettingTaskData> {
     private val logger = LoggerFactory.getLogger(this::class.java)
 
     override val type = TYPE
 
-    override fun utfor(kontekst: TaskKontekst<DistribuerVedtaksbrevTaskData>) {
+    override fun utfor(kontekst: TaskKontekst<IverksettingTaskData>) {
         val behandlingId = kontekst.payload.behandlingId
 
         if (unleashService.erAktivert(FeatureToggle.DISTRIBUER_VEDTAKSBREV)) {
@@ -35,10 +34,7 @@ class DistribuerVedtaksbrevTask(
             logger.info("Distribusjon skrudd av for behandling=$behandlingId")
         }
 
-        taskService.opprett(
-            FerdigstillBehandlingTask.TYPE,
-            FerdigstillBehandlingTask.FerdigstillBehandlingTaskData(behandlingId),
-        )
+        kontekst.opprettNesteIverksettingstask(Iverksettingssteg.DistribuerVedtaksbrev)
     }
 
     fun distribuerVedtaksbrev(behandlingId: UUID) {
@@ -56,10 +52,6 @@ class DistribuerVedtaksbrevTask(
     }
 
     companion object {
-        val TYPE = lagTaskType<DistribuerVedtaksbrevTaskData>("distribuerVedtaksbrev")
+        val TYPE = lagTaskType<IverksettingTaskData>("distribuerVedtaksbrev")
     }
-
-    data class DistribuerVedtaksbrevTaskData(
-        val behandlingId: UUID,
-    )
 }
