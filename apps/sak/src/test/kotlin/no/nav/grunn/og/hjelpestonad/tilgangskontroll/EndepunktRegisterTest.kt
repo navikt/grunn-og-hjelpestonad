@@ -213,8 +213,6 @@ class EndepunktRegisterTest {
                 "InfotrygdController#hentStønaderForPerson",
                 "InfotrygdController#hentGjeldendePerioderForPerson",
                 "MigreringController#validerMigrering",
-                "IverksettVedtaksbrevController#lagIverksettVedtaksbrevTask",
-                "IverksettVedtaksbrevController#distribuerVedtaksbrev",
                 "OppdragSimuleringController#simulerMotOppdrag",
                 "OppdragSimuleringController#hentSimulering",
                 "OppdragIverksettingController#iverksettMotOppdrag",
