@@ -33,7 +33,7 @@ Hver utvikler må installere hooken i sin egen klone. Den stopper commits med gy
 fødselsnumre og D-numre. Se [oppsett av GitHub Packages](apps/frontend/README.md)
 for tilgang til pakken.
 
-Kjør fra reporoten:
+Kjør fra repo-roten:
 
 ```sh
 npm install --global @navikt/fnr-guard
@@ -41,9 +41,67 @@ fnr-guard install
 fnr-guard status
 ```
 
+## Installer verktøy med mise
+
+[mise](https://mise.jdx.dev) installerer Java, Maven, Node og pnpm i versjonene som står i
+[`mise.toml`](mise.toml), og kjører oppgaver for alle tre appene fra rota.
+
+1. Installer mise:
+
+   ```sh
+   brew install mise
+   ```
+
+2. Godkjenn konfigurasjonen og installer verktøyene. Kjør fra repo-roten:
+
+   ```sh
+   mise trust
+   mise install
+   ```
+
+   mise kjører ikke en ny eller endret `mise.toml` før du har kjørt `mise trust`.
+
+3. Sett `GITHUB_USERNAME` og `GITHUB_TOKEN` i shellet. Maven-byggene trenger dem for å
+   hente `no.nav`-pakker fra GitHub Packages. Tokenet må ha `read:packages`.
+
+4. Sjekk at alt virker:
+
+   ```sh
+   mise tasks          # viser alle oppgavene
+   mise run verify     # bygger og tester alle tre appene
+   ```
+
+`mise run` bruker alltid versjonene fra `mise.toml`. Kjører du `mvn`, `node` eller `pnpm`
+direkte, bruker du versjonene som er installert på maskinen. Vil du at de også skal følge
+`mise.toml` når du står i repoet, kan du aktivere mise i shellet:
+
+```sh
+echo 'eval "$(mise activate zsh)"' >> ~/.zshrc
+```
+
+IntelliJ bruker ikke mise automatisk. Velg JDK-en som `mise where java` peker på, som
+SDK for prosjektet.
+
+### Oppgaver
+
+| Kommando | Hva den gjør |
+|----------|--------------|
+| `mise run verify` | Bygger og tester alle appene. Infotrygd bygges før sak, og frontend bygges parallelt. |
+| `mise run sak:mock` | Starter PostgreSQL, mock-oauth2-server og WireMock |
+| `mise run sak:mock:stopp` | Stopper mock-miljøet og beholder dataene |
+| `mise run sak:verify` | `mvn clean verify` for sak |
+| `mise run sak:format` | Formaterer Kotlin-koden i sak med ktlint |
+| `mise run infotrygd:verify` | `mvn clean verify` for infotrygd |
+| `mise run infotrygd:format` | Formaterer Kotlin-koden i infotrygd med ktlint |
+| `mise run frontend:env` | Lager `.env` for frontend mot lokal mock-oauth2-server |
+| `mise run frontend:dev` | Installerer avhengigheter og starter frontend på http://localhost:8080 |
+| `mise run frontend:verify` | Lint, typesjekk, tester og bygg for frontend, som i CI |
+| `mise run frontend:api` | Genererer API-klienten fra backendens OpenAPI |
+
 ## Kom i gang
 
-Alle kommandoer kjøres **fra app-katalogen**, ikke fra rota.
+Med mise kan du kjøre oppgavene over fra rota. Uten mise kjøres kommandoene under **fra
+app-katalogen**.
 
 ### Sak (backend)
 
