@@ -2,25 +2,56 @@ package no.nav.grunn.og.hjelpestonad.config
 
 import efterlatte.prosessering.Status
 import efterlatte.prosessering.TaskRepository
+import efterlatte.prosessering.spring.TaskService
 import no.nav.grunn.og.hjelpestonad.SpringContextTest
 import no.nav.grunn.og.hjelpestonad.prosessering.ProsesseringRepository
+import no.nav.grunn.og.hjelpestonad.task.lagUuidTaskType
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.TestComponent
+import org.springframework.boot.test.web.server.LocalServerPort
+import org.springframework.context.annotation.Import
+import org.springframework.context.annotation.Profile
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RestController
 import tools.jackson.module.kotlin.jacksonObjectMapper
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 import java.util.UUID
 
+@Import(SpringTransaksjonTaskRepositoryTest.KorrelasjonstestController::class)
 class SpringTransaksjonTaskRepositoryTest : SpringContextTest() {
+    @TestComponent
+    @RestController
+    @Profile("integrasjonstest")
+    class KorrelasjonstestController(
+        private val taskRepository: TaskRepository,
+        private val taskService: TaskService,
+    ) {
+        @PostMapping("/internal/korrelasjonstest")
+        fun opprettTask(): Long =
+            taskRepository
+                .iEgenTransaksjon {
+                    taskService.opprett(
+                        type = lagUuidTaskType("korrelasjonstest"),
+                        payload = UUID.randomUUID(),
+                        triggerTid = Instant.now().plus(1, ChronoUnit.DAYS),
+                    )
+                }.verdi
+    }
+
     @Autowired
     private lateinit var taskRepository: TaskRepository
 
     @Autowired
     private lateinit var jdbcTemplate: JdbcTemplate
+
+    @LocalServerPort
+    private var lokalServerport: Int = 0
 
     @Autowired
     private lateinit var prosesseringRepository: ProsesseringRepository
@@ -28,6 +59,23 @@ class SpringTransaksjonTaskRepositoryTest : SpringContextTest() {
     @Test
     fun `bruker adapteren og ikke bibliotekets standardrepository`() {
         assertThat(taskRepository).isInstanceOf(SpringTransaksjonTaskRepository::class.java)
+    }
+
+    @Test
+    fun `task opprettet fra HTTP lagrer korrelasjons-ID i metadata`() {
+        val taskId =
+            requireNotNull(
+                testRestClientBuilder()
+                    .baseUrl("http://localhost:$lokalServerport")
+                    .build()
+                    .post()
+                    .uri("/internal/korrelasjonstest")
+                    .retrieve()
+                    .body(Long::class.java),
+            )
+
+        val lagretTask = requireNotNull(taskRepository.finn(taskId))
+        assertThat(lagretTask.metadata["traceId"]).isNotBlank()
     }
 
     @Test
