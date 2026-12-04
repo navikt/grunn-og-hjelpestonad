@@ -1,0 +1,87 @@
+# Felles inngang for lokal utvikling. Kjør `mise tasks` for oversikt.
+# Appene bygges fortsatt hver for seg fra sin egen katalog. Oppgavene under
+# setter bare riktig katalog og riktige verktøyversjoner.
+
+[tools]
+java = "temurin-25"   # Samme som CI (actions/setup-java, temurin 25)
+maven = "3.9.16"
+node = "26"           # Samme som apps/frontend/.nvmrc
+pnpm = "11.28.11"     # Samme som packageManager i apps/frontend/package.json
+
+# ---------- sak ----------
+
+[tasks."sak:mock"]
+description = "Start Postgres, mock-oauth2-server og WireMock for sak"
+dir = "{{config_root}}/apps/sak"
+run = "./start-mock.sh"
+
+[tasks."sak:mock:stopp"]
+description = "Stopp mock-miljøet for sak (beholder data)"
+dir = "{{config_root}}/apps/sak"
+run = "docker compose --profile mock down"
+
+[tasks."sak:verify"]
+description = "Bygg, ktlint og tester for sak (krever GITHUB_USERNAME og GITHUB_TOKEN)"
+dir = "{{config_root}}/apps/sak"
+run = "mvn clean verify --settings .m2/maven-settings.xml"
+# De to Maven-byggene deler ~/.m2 og starter hver sine Testcontainers.
+# Kjør infotrygd først når begge er med i samme kjøring.
+wait_for = ["infotrygd:verify"]
+
+[tasks."sak:format"]
+description = "Formater Kotlin-koden i sak med ktlint"
+dir = "{{config_root}}/apps/sak"
+run = "mvn antrun:run@ktlint-format --settings .m2/maven-settings.xml"
+
+# ---------- infotrygd ----------
+
+[tasks."infotrygd:verify"]
+description = "Bygg, ktlint og tester for infotrygd (krever GITHUB_USERNAME og GITHUB_TOKEN)"
+dir = "{{config_root}}/apps/infotrygd"
+run = "mvn clean verify --settings .m2/maven-settings.xml"
+
+[tasks."infotrygd:format"]
+description = "Formater Kotlin-koden i infotrygd med ktlint"
+dir = "{{config_root}}/apps/infotrygd"
+run = "mvn antrun:run@ktlint-format --settings .m2/maven-settings.xml"
+
+# ---------- frontend ----------
+
+[tasks."frontend:install"]
+description = "Installer avhengigheter for frontend"
+dir = "{{config_root}}/apps/frontend"
+run = "pnpm install --frozen-lockfile"
+
+[tasks."frontend:env"]
+description = "Lag .env for frontend mot lokal mock-oauth2-server"
+dir = "{{config_root}}/apps/frontend"
+run = "sh hent-og-lagre-miljovariabler.sh"
+
+[tasks."frontend:dev"]
+description = "Start frontend på http://localhost:8080"
+dir = "{{config_root}}/apps/frontend"
+depends = ["frontend:install"]
+run = "pnpm run dev"
+
+[tasks."frontend:verify"]
+description = "Lint, typesjekk, tester og bygg for frontend (som i CI)"
+dir = "{{config_root}}/apps/frontend"
+depends = ["frontend:install"]
+run = [
+  "pnpm run lint",
+  "pnpm run typecheck",
+  "pnpm test",
+  "pnpm run build",
+  "pnpm run build:server",
+]
+
+[tasks."frontend:api"]
+description = "Generer API-klienten fra backendens OpenAPI"
+dir = "{{config_root}}/apps/frontend"
+run = "pnpm run generate:api"
+
+# ---------- alle ----------
+
+[tasks.verify]
+description = "Verifiser alle tre appene, for eksempel etter merge fra main"
+depends = ["sak:verify", "infotrygd:verify", "frontend:verify"]
