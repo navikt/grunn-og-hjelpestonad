@@ -22,7 +22,7 @@ utover å oppdatere status og lenke til den nye ADR-en.
 | [ADR-0004](ADR-0004-vilkaarssteg-utleder-perioder-med-rett.md) | Vilkårssteget fullføres i backend og utleder perioder med rett | Delvis erstattet av ADR-0006 |
 | [ADR-0005](ADR-0005-perioder-fra-infotrygd.md) | Perioder fra Infotrygd | Erstattet av `/stonader` |
 | [ADR-0006](ADR-0006-fem-vilkaar-med-inngangsvilkaar-som-foerste-steg.md) | Fem vilkår, med inngangsvilkår som første steg | Foreslått, ekstrautgifter erstattet av ADR-0016 |
-| [ADR-0007](ADR-0007-faktagrunnlag-per-kilde-med-minst-mulig-endring.md) | Faktagrunnlag per kilde, med minst mulig endring | Foreslått |
+| [ADR-0007](ADR-0007-faktagrunnlag-per-kilde-med-minst-mulig-endring.md) | Faktagrunnlag per kilde, med minst mulig endring | Foreslått, punkt 6 gjelder ikke INST2, se ADR-0021 |
 | [ADR-0008](ADR-0008-deterministisk-logikk-utenfor-spring.md) | Deterministisk logikk utenfor Spring | Foreslått |
 | [ADR-0009](ADR-0009-tilgangskontroll-mot-person.md) | Tilgangskontroll mot person via tilgangsmaskinen | Akseptert |
 | [ADR-0010](ADR-0010-historiske-evalueringsdata-fra-infotrygd.md) | Historiske evalueringsdata fra Infotrygd kobles på person og måned | Foreslått |
@@ -35,3 +35,4 @@ utover å oppdatere status og lenke til den nye ADR-en.
 | [ADR-0017](ADR-0017-backend-eier-naavaerende-steg.md) | Backend eier gjeldende steg i behandlingen | Foreslått |
 | [ADR-0019](ADR-0019-grensesnittavstemming-som-i-ba.md) | Grensesnittavstemming følger BA-mønsteret | Godkjent |
 | [ADR-0020](ADR-0020-vedtakslagring-for-foerstegangsbehandling.md) | Vedtakslagring avgrenses til førstegangsbehandling | Godkjent |
+| [ADR-0021](ADR-0021-institusjonsopphold-fra-inst2-som-faktagrunnlag.md) | Institusjonsopphold fra INST2 som faktagrunnlag | Foreslått |

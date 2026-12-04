@@ -1,5 +1,5 @@
 import type { OpplysningResponse } from "~/api/generated/types.gen";
-import { formaterDato } from "../../infotrygd/formatering";
+import { formaterDato } from "../../../infotrygd/formatering";
 
 export type DødsfallVarselTekst = {
   tittel: string;

@@ -14,6 +14,7 @@ import java.util.UUID
 enum class Faktagrunnlagskilde {
     PDL,
     MEDL,
+    INST2,
 }
 
 @Table("faktagrunnlag_henting")

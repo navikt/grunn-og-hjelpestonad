@@ -8,7 +8,7 @@ import { useMedlemskapVilkårSkjema } from "./useMedlemskapVilkårSkjema";
 import { usePeriodeEndringer } from "../felles/usePeriodeEndringer";
 import { useBehandlingContext } from "~/fellesContext/BehandlingContext";
 import { useVilkårContext } from "~/komponenter/behandling/vilkår/VilkårContext";
-import { MedlemskapFaktagrunnlag } from "~/komponenter/behandling/faktagrunnlag/MedlemskapFaktagrunnlag";
+import { MedlemskapFaktagrunnlag } from "~/komponenter/behandling/faktagrunnlag/medlemskap/MedlemskapFaktagrunnlag";
 
 const ID_PREFIKS = "medlemskap";
 

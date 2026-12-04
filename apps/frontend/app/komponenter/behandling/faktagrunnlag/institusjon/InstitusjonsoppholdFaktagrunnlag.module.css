@@ -1,0 +1,11 @@
+.detaljer {
+  margin: 0;
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  column-gap: var(--ax-space-24);
+  row-gap: var(--ax-space-8);
+}
+
+.detaljer dd {
+  margin: 0;
+}

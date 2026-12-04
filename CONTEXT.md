@@ -33,6 +33,9 @@ En periode der saksbehandler har vurdert om søker er medlem av folketrygden, et
 En tidslinje som systemet utleder fra faktagrunnlaget for medlemskap. Hver periode har enten en foreslått vurdering, eller en grunn til at saksbehandler må vurdere den manuelt. Det blir til medlemskapsperioder først når saksbehandler godtar det.
 _Avoid_: Automatisk vurdering, maskinell vurdering, aksjonspunkt
 
+**Institusjonsopphold**:
+Et opphold på institusjon som INST2 har registrert, for eksempel på sykehjem, helseinstitusjon eller i fengsel. Vises som faktagrunnlag ved nødvendige ekstrautgifter, så saksbehandler kan vurdere § 6-8. Se ADR-0021.
+
 ## Vilkår og trygdetid
 
 **Vilkår**:

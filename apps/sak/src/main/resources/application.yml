@@ -125,6 +125,9 @@ integrasjoner:
     tilgangsmaskin:
         url: http://populasjonstilgangskontroll.tilgangsmaskin
         scope: api://${nais.miljo}-gcp.tilgangsmaskin.populasjonstilgangskontroll/.default
+    inst2:
+        url: https://inst2-q2.dev-fss-pub.nais.io
+        scope: api://dev-fss.team-rocket.inst2-q2/.default
 
 # Swagger/OpenAPI konfigurasjon
 springdoc:
