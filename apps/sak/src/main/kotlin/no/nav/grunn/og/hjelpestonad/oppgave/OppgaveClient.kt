@@ -37,7 +37,7 @@ class OppgaveClient(
                     .uri(API_BASE_URL)
                     .headers { headers ->
                         headers.setBearerAuth(maskinToken)
-                        headers.set("X-Correlation-ID", correlationId())
+                        headers.set("X-Correlation-ID", hentKorrelasjonsId())
                     }.body(oppgaveRequest)
                     .retrieve()
                     .body<OppgaveDto>()
@@ -79,7 +79,7 @@ class OppgaveClient(
                 .uri("$API_BASE_URL/{oppgaveId}", oppgaveId)
                 .headers { headers ->
                     headers.setBearerAuth(maskinToken)
-                    headers.set("X-Correlation-ID", correlationId())
+                    headers.set("X-Correlation-ID", hentKorrelasjonsId())
                 }.retrieve()
                 .body(OppgaveDto::class.java)
         }.also { response ->
@@ -152,7 +152,7 @@ class OppgaveClient(
                 .uri("$API_BASE_URL/{oppgaveId}", oppgaveId)
                 .headers { headers ->
                     headers.setBearerAuth(maskinToken)
-                    headers.set("X-Correlation-ID", correlationId())
+                    headers.set("X-Correlation-ID", hentKorrelasjonsId())
                 }.body(body)
                 .retrieve()
                 .body<OppgaveDto>()
@@ -173,7 +173,7 @@ class OppgaveClient(
             throw e
         }
 
-    private fun correlationId(): String = Sporing.gjeldendeTraceId() ?: UUID.randomUUID().toString()
+    private fun hentKorrelasjonsId(): String = Sporing.gjeldendeTraceId() ?: UUID.randomUUID().toString()
 
     companion object {
         private const val API_BASE_URL = "/api/v1/oppgaver"

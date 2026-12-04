@@ -72,7 +72,7 @@ class AuditLogger(
         return "CEF:0|Familie|$applicationName|1.0|audit:${data.event.type}|$name|INFO|end=$timestamp " +
             "suid=${SikkerhetContext.hentSaksbehandler()} " +
             "duid=${data.personIdent} " +
-            "sproc=${getCallId()} " +
+            "sproc=${hentKorrelasjonsId()} " +
             "requestMethod=${request.method} " +
             "request=${request.requestURI} " +
             "flexString1Label=Decision flexString1=${formatHarTilgang(data.tilgang)} " +
@@ -99,5 +99,5 @@ class AuditLogger(
             data.custom3?.let { "cs6Label=${it.key} cs6=${it.value}" },
         ).joinToString(" ")
 
-    private fun getCallId(): String = Sporing.gjeldendeTraceId() ?: throw IllegalStateException("Mangler trace_id")
+    private fun hentKorrelasjonsId(): String = Sporing.gjeldendeTraceId() ?: throw IllegalStateException("Mangler trace_id")
 }

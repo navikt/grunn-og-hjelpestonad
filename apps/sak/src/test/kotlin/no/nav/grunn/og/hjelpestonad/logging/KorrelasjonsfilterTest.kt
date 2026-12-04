@@ -38,8 +38,8 @@ class KorrelasjonsfilterTest {
     @Test
     fun `oppretter korrelasjons-ID uten aktiv span`() {
         filtrer {
-            val traceId = requireNotNull(Sporing.gjeldendeTraceId())
-            assertThat(UUID.fromString(traceId).toString()).isEqualTo(traceId)
+            val korrelasjonsId = requireNotNull(Sporing.gjeldendeTraceId())
+            assertThat(UUID.fromString(korrelasjonsId).toString()).isEqualTo(korrelasjonsId)
             assertThat(MDC.get("callId")).isNull()
         }
 
@@ -103,8 +103,8 @@ class KorrelasjonsfilterTest {
 
         Span.getInvalid().makeCurrent().use {
             filtrer {
-                val traceId = requireNotNull(Sporing.gjeldendeTraceId())
-                assertThat(UUID.fromString(traceId).toString()).isEqualTo(traceId)
+                val korrelasjonsId = requireNotNull(Sporing.gjeldendeTraceId())
+                assertThat(UUID.fromString(korrelasjonsId).toString()).isEqualTo(korrelasjonsId)
                 assertThat(MDC.get("callId")).isEqualTo("eksisterende-call-id")
             }
         }
