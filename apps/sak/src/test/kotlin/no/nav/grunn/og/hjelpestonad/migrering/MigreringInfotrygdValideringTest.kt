@@ -1,0 +1,228 @@
+package no.nav.grunn.og.hjelpestonad.migrering
+
+import no.nav.grunn.og.hjelpestonad.infotrygd.InfotrygdTestdata
+import no.nav.grunn.og.hjelpestonad.infotrygd.kontrakt.InfotrygdStonadResponse
+import no.nav.grunn.og.hjelpestonad.infotrygd.kontrakt.InfotrygdVedtakResponse
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+import java.time.LocalDate
+
+class MigreringInfotrygdValideringTest {
+    @Test
+    fun `godkjenner ett løpende førstegangsvedtak uten hjelpestønad`() {
+        val infotrygdblokkeringer =
+            MigreringInfotrygdValidering.valider(
+                grunnstønader = listOf(grunnstønad(løpendeFørstegangsvedtak(vedtakId = 1L))),
+                hjelpestønader = emptyList(),
+            )
+
+        assertThat(infotrygdblokkeringer).isEmpty()
+    }
+
+    @Test
+    fun `blokkerer når personen ikke har grunnstønad i Infotrygd`() {
+        val infotrygdblokkeringer = MigreringInfotrygdValidering.valider(grunnstønader = emptyList(), hjelpestønader = emptyList())
+
+        assertThat(infotrygdblokkeringer).containsExactly(InfotrygdblokkeringForMigrering.INGEN_GRUNNSTØNAD)
+    }
+
+    @Test
+    fun `blokkerer når grunnstønaden ikke har vedtak`() {
+        val infotrygdblokkeringer =
+            MigreringInfotrygdValidering.valider(grunnstønader = listOf(grunnstønad()), hjelpestønader = emptyList())
+
+        assertThat(infotrygdblokkeringer).containsExactly(InfotrygdblokkeringForMigrering.INGEN_GRUNNSTØNAD)
+    }
+
+    @Test
+    fun `flere vedtak på samme grunnstønad gir bare blokkeringen for flere vedtak`() {
+        val infotrygdblokkeringer =
+            MigreringInfotrygdValidering.valider(
+                grunnstønader =
+                    listOf(
+                        grunnstønad(
+                            løpendeFørstegangsvedtak(vedtakId = 1L),
+                            vedtakMedEndringer(vedtakId = 2L, endringer = listOf("S")),
+                        ),
+                    ),
+                hjelpestønader = emptyList(),
+            )
+
+        assertThat(infotrygdblokkeringer).containsExactly(InfotrygdblokkeringForMigrering.FLERE_VEDTAK)
+    }
+
+    @Test
+    fun `ett vedtak på hver av to grunnstønader telles samlet som flere vedtak`() {
+        val infotrygdblokkeringer =
+            MigreringInfotrygdValidering.valider(
+                grunnstønader =
+                    listOf(
+                        grunnstønad(
+                            InfotrygdTestdata.vedtak(vedtakId = 1L, fom = "2015-01-01", tom = "2016-12-31"),
+                            stønadId = 1L,
+                            datoOpphør = LocalDate.parse("2017-01-01"),
+                        ),
+                        grunnstønad(løpendeFørstegangsvedtak(vedtakId = 2L), stønadId = 2L),
+                    ),
+                hjelpestønader = emptyList(),
+            )
+
+        assertThat(infotrygdblokkeringer).containsExactly(InfotrygdblokkeringForMigrering.FLERE_VEDTAK)
+    }
+
+    @Test
+    fun `godkjenner førstegangsvedtak som også har andre endringskoder`() {
+        val infotrygdblokkeringer =
+            MigreringInfotrygdValidering.valider(
+                grunnstønader = listOf(grunnstønad(vedtakMedEndringer(vedtakId = 1L, endringer = listOf("AN", "F")))),
+                hjelpestønader = emptyList(),
+            )
+
+        assertThat(infotrygdblokkeringer).isEmpty()
+    }
+
+    @Test
+    fun `blokkerer vedtak uten endringskoden for førstegangsvedtak`() {
+        val infotrygdblokkeringer =
+            MigreringInfotrygdValidering.valider(
+                grunnstønader = listOf(grunnstønad(vedtakMedEndringer(vedtakId = 1L, endringer = listOf("S")))),
+                hjelpestønader = emptyList(),
+            )
+
+        assertThat(infotrygdblokkeringer).containsExactly(InfotrygdblokkeringForMigrering.IKKE_FØRSTEGANGSVEDTAK)
+    }
+
+    @Test
+    fun `blokkerer vedtak med tom-dato for virkningstidspunktet`() {
+        val infotrygdblokkeringer =
+            MigreringInfotrygdValidering.valider(
+                grunnstønader = listOf(grunnstønad(InfotrygdTestdata.vedtak(vedtakId = 1L, tom = "2099-12-31"))),
+                hjelpestønader = emptyList(),
+            )
+
+        assertThat(infotrygdblokkeringer).containsExactly(InfotrygdblokkeringForMigrering.IKKE_LØPENDE)
+    }
+
+    @Test
+    fun `blokkerer når grunnstønaden har opphørsdato selv om vedtaket mangler tom-dato`() {
+        val infotrygdblokkeringer =
+            MigreringInfotrygdValidering.valider(
+                grunnstønader =
+                    listOf(
+                        grunnstønad(
+                            løpendeFørstegangsvedtak(vedtakId = 1L),
+                            datoOpphør = LocalDate.parse("2099-01-01"),
+                        ),
+                    ),
+                hjelpestønader = emptyList(),
+            )
+
+        assertThat(infotrygdblokkeringer).containsExactly(InfotrygdblokkeringForMigrering.IKKE_LØPENDE)
+    }
+
+    @Test
+    fun `ett vedtak som verken er førstegangsvedtak eller løpende gir begge blokkeringene`() {
+        val infotrygdblokkeringer =
+            MigreringInfotrygdValidering.valider(
+                grunnstønader =
+                    listOf(
+                        grunnstønad(
+                            vedtakMedEndringer(vedtakId = 1L, endringer = listOf("S"), tom = "2021-12-31"),
+                        ),
+                    ),
+                hjelpestønader = emptyList(),
+            )
+
+        assertThat(infotrygdblokkeringer).containsExactlyInAnyOrder(
+            InfotrygdblokkeringForMigrering.IKKE_FØRSTEGANGSVEDTAK,
+            InfotrygdblokkeringForMigrering.IKKE_LØPENDE,
+        )
+    }
+
+    @Test
+    fun `blokkerer når personen har løpende hjelpestønad`() {
+        val infotrygdblokkeringer =
+            MigreringInfotrygdValidering.valider(
+                grunnstønader = listOf(grunnstønad(løpendeFørstegangsvedtak(vedtakId = 1L))),
+                hjelpestønader = listOf(hjelpestønad(InfotrygdTestdata.vedtak(vedtakId = 2L))),
+            )
+
+        assertThat(infotrygdblokkeringer).containsExactly(InfotrygdblokkeringForMigrering.HAR_LØPENDE_HJELPESTØNAD)
+    }
+
+    @Test
+    fun `hjelpestønad er løpende når minst ett av vedtakene mangler tom-dato`() {
+        val infotrygdblokkeringer =
+            MigreringInfotrygdValidering.valider(
+                grunnstønader = listOf(grunnstønad(løpendeFørstegangsvedtak(vedtakId = 1L))),
+                hjelpestønader =
+                    listOf(
+                        hjelpestønad(
+                            InfotrygdTestdata.vedtak(vedtakId = 2L, tom = "2021-12-31"),
+                            InfotrygdTestdata.vedtak(vedtakId = 3L, fom = "2022-01-01"),
+                        ),
+                    ),
+            )
+
+        assertThat(infotrygdblokkeringer).containsExactly(InfotrygdblokkeringForMigrering.HAR_LØPENDE_HJELPESTØNAD)
+    }
+
+    @Test
+    fun `blokkerer ikke hjelpestønad som er opphørt eller der alle vedtak har tom-dato`() {
+        val infotrygdblokkeringer =
+            MigreringInfotrygdValidering.valider(
+                grunnstønader = listOf(grunnstønad(løpendeFørstegangsvedtak(vedtakId = 1L))),
+                hjelpestønader =
+                    listOf(
+                        hjelpestønad(
+                            InfotrygdTestdata.vedtak(vedtakId = 2L),
+                            stønadId = 2L,
+                            datoOpphør = LocalDate.parse("2021-01-01"),
+                        ),
+                        hjelpestønad(
+                            InfotrygdTestdata.vedtak(vedtakId = 3L, tom = "2021-12-31"),
+                            stønadId = 3L,
+                        ),
+                    ),
+            )
+
+        assertThat(infotrygdblokkeringer).isEmpty()
+    }
+
+    @Test
+    fun `hjelpestønaden kontrolleres selv om grunnstønaden er blokkert`() {
+        val infotrygdblokkeringer =
+            MigreringInfotrygdValidering.valider(
+                grunnstønader = emptyList(),
+                hjelpestønader = listOf(hjelpestønad(InfotrygdTestdata.vedtak(vedtakId = 1L))),
+            )
+
+        assertThat(infotrygdblokkeringer).containsExactlyInAnyOrder(
+            InfotrygdblokkeringForMigrering.INGEN_GRUNNSTØNAD,
+            InfotrygdblokkeringForMigrering.HAR_LØPENDE_HJELPESTØNAD,
+        )
+    }
+
+    private fun grunnstønad(
+        vararg vedtak: InfotrygdVedtakResponse,
+        stønadId: Long = 1L,
+        datoOpphør: LocalDate? = null,
+    ): InfotrygdStonadResponse = InfotrygdTestdata.stønad(*vedtak, stønadId = stønadId, datoOpphør = datoOpphør)
+
+    private fun hjelpestønad(
+        vararg vedtak: InfotrygdVedtakResponse,
+        stønadId: Long = 1L,
+        datoOpphør: LocalDate? = null,
+    ): InfotrygdStonadResponse =
+        InfotrygdTestdata
+            .stønad(*vedtak, stønadId = stønadId, datoOpphør = datoOpphør)
+            .copy(kodeRutine = "HS")
+
+    private fun løpendeFørstegangsvedtak(vedtakId: Long): InfotrygdVedtakResponse = InfotrygdTestdata.vedtak(vedtakId = vedtakId)
+
+    private fun vedtakMedEndringer(
+        vedtakId: Long,
+        endringer: List<String>,
+        tom: String? = null,
+    ): InfotrygdVedtakResponse = InfotrygdTestdata.vedtak(vedtakId = vedtakId, tom = tom).copy(endringer = endringer)
+}

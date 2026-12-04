@@ -90,6 +90,9 @@ integrasjoner:
     oppgave:
         url: http://localhost:8090
         scope: mock-scope
+    inst2:
+        url: http://localhost:8090
+        scope: mock-scope
 
 # Swagger/OpenAPI konfigurasjon
 springdoc:

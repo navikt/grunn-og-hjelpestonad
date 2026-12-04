@@ -125,6 +125,9 @@ integrasjoner:
     tilgangsmaskin:
         url: http://populasjonstilgangskontroll.tilgangsmaskin
         scope: api://${nais.miljo}-gcp.tilgangsmaskin.populasjonstilgangskontroll/.default
+    inst2:
+        url: https://inst2-q2.dev-fss-pub.nais.io
+        scope: api://dev-fss.team-rocket.inst2-q2/.default
 
 # Swagger/OpenAPI konfigurasjon
 springdoc:
@@ -146,6 +149,11 @@ springdoc:
 efterlatte-prosessering:
     node: ${HOSTNAME:lokal}
     max-antall-feil: 3
+
+migrering:
+    pdl-kontroll:
+        # Slås bare av i dev, der PDL ikke har personene fra Infotrygd. Valideringen feiler hvis den er av i prod.
+        aktivert: true
 
 unleash:
     api:
