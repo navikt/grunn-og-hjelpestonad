@@ -1,9 +1,9 @@
 package no.nav.grunn.og.hjelpestonad.oppgave
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties
+import efterlatte.prosessering.Sporing
 import no.nav.grunn.og.hjelpestonad.texas.TexasClient
 import org.slf4j.LoggerFactory
-import org.slf4j.MDC
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Component
@@ -173,7 +173,7 @@ class OppgaveClient(
             throw e
         }
 
-    private fun correlationId(): String = MDC.get("callId") ?: UUID.randomUUID().toString()
+    private fun correlationId(): String = Sporing.gjeldendeTraceId() ?: UUID.randomUUID().toString()
 
     companion object {
         private const val API_BASE_URL = "/api/v1/oppgaver"

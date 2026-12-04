@@ -1,6 +1,10 @@
 package no.nav.grunn.og.hjelpestonad.logging
 
 import efterlatte.prosessering.Sporing
+import io.opentelemetry.api.trace.Span
+import io.opentelemetry.api.trace.SpanContext
+import io.opentelemetry.api.trace.TraceFlags
+import io.opentelemetry.api.trace.TraceState
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -32,11 +36,11 @@ class KorrelasjonsfilterTest {
     }
 
     @Test
-    fun `oppretter samme korrelasjons-ID for task-produsenten og eksisterende loggklienter`() {
+    fun `oppretter korrelasjons-ID uten aktiv span`() {
         filtrer {
             val traceId = requireNotNull(Sporing.gjeldendeTraceId())
             assertThat(UUID.fromString(traceId).toString()).isEqualTo(traceId)
-            assertThat(MDC.get("callId")).isEqualTo(traceId)
+            assertThat(MDC.get("callId")).isNull()
         }
 
         assertThat(MDC.get("trace_id")).isNull()
@@ -44,42 +48,48 @@ class KorrelasjonsfilterTest {
     }
 
     @Test
-    fun `gjenbruker eksisterende trace-ID uten å overskrive annen kontekst`() {
-        MDC.put("trace_id", "0123456789abcdef0123456789abcdef")
+    fun `henter trace-ID fra aktiv span selv om trådens MDC er tom`() {
+        val traceId = "0123456789abcdef0123456789abcdef"
+        assertThat(MDC.get("trace_id")).isNull()
         MDC.put("annenKontekst", "beholdes")
 
-        filtrer {
-            assertThat(Sporing.gjeldendeTraceId()).isEqualTo("0123456789abcdef0123456789abcdef")
-            assertThat(MDC.get("callId")).isEqualTo(Sporing.gjeldendeTraceId())
-            assertThat(MDC.get("annenKontekst")).isEqualTo("beholdes")
+        medAktivSpan(traceId) {
+            filtrer {
+                assertThat(Sporing.gjeldendeTraceId()).isEqualTo(traceId)
+                assertThat(Span.current().spanContext.traceId).isEqualTo(traceId)
+                assertThat(MDC.get("callId")).isNull()
+                assertThat(MDC.get("annenKontekst")).isEqualTo("beholdes")
+            }
+            assertThat(Span.current().spanContext.traceId).isEqualTo(traceId)
         }
 
-        assertThat(MDC.get("trace_id")).isEqualTo("0123456789abcdef0123456789abcdef")
+        assertThat(MDC.get("trace_id")).isNull()
         assertThat(MDC.get("callId")).isNull()
         assertThat(MDC.get("annenKontekst")).isEqualTo("beholdes")
     }
 
     @Test
-    fun `gjenbruker callId når trace-ID mangler`() {
-        MDC.put("callId", "eksisterende-call-id")
+    fun `gjenbruker trace-ID fra en gyldig span selv om den ikke samples`() {
+        val traceId = "0123456789abcdef0123456789abcdef"
 
-        filtrer {
-            assertThat(Sporing.gjeldendeTraceId()).isEqualTo("eksisterende-call-id")
-            assertThat(MDC.get("callId")).isEqualTo("eksisterende-call-id")
+        medAktivSpan(traceId, traceFlags = TraceFlags.getDefault()) {
+            filtrer {
+                assertThat(Sporing.gjeldendeTraceId()).isEqualTo(traceId)
+            }
         }
-
-        assertThat(MDC.get("trace_id")).isNull()
-        assertThat(MDC.get("callId")).isEqualTo("eksisterende-call-id")
     }
 
     @Test
-    fun `beholder både trace-ID og callId når begge finnes`() {
+    fun `aktiv span har forrang over gamle MDC-verdier som gjenopprettes etterpå`() {
+        val traceId = "0123456789abcdef0123456789abcdef"
         MDC.put("trace_id", "eksisterende-trace-id")
         MDC.put("callId", "eksisterende-call-id")
 
-        filtrer {
-            assertThat(Sporing.gjeldendeTraceId()).isEqualTo("eksisterende-trace-id")
-            assertThat(MDC.get("callId")).isEqualTo("eksisterende-call-id")
+        medAktivSpan(traceId) {
+            filtrer {
+                assertThat(Sporing.gjeldendeTraceId()).isEqualTo(traceId)
+                assertThat(MDC.get("callId")).isEqualTo("eksisterende-call-id")
+            }
         }
 
         assertThat(MDC.get("trace_id")).isEqualTo("eksisterende-trace-id")
@@ -87,17 +97,20 @@ class KorrelasjonsfilterTest {
     }
 
     @Test
-    fun `tomme MDC-verdier gir en ny korrelasjons-ID og gjenopprettes etterpå`() {
-        MDC.put("trace_id", "")
-        MDC.put("callId", " ")
+    fun `ugyldig span gir ny korrelasjons-ID i stedet for gamle MDC-verdier`() {
+        MDC.put("trace_id", "eksisterende-trace-id")
+        MDC.put("callId", "eksisterende-call-id")
 
-        filtrer {
-            assertThat(Sporing.gjeldendeTraceId()).isNotBlank()
-            assertThat(MDC.get("callId")).isEqualTo(Sporing.gjeldendeTraceId())
+        Span.getInvalid().makeCurrent().use {
+            filtrer {
+                val traceId = requireNotNull(Sporing.gjeldendeTraceId())
+                assertThat(UUID.fromString(traceId).toString()).isEqualTo(traceId)
+                assertThat(MDC.get("callId")).isEqualTo("eksisterende-call-id")
+            }
         }
 
-        assertThat(MDC.get("trace_id")).isEmpty()
-        assertThat(MDC.get("callId")).isEqualTo(" ")
+        assertThat(MDC.get("trace_id")).isEqualTo("eksisterende-trace-id")
+        assertThat(MDC.get("callId")).isEqualTo("eksisterende-call-id")
     }
 
     @Test
@@ -107,7 +120,9 @@ class KorrelasjonsfilterTest {
 
         val kastetException =
             assertThrows<IllegalStateException> {
-                filtrer { throw opprinneligException }
+                medAktivSpan("0123456789abcdef0123456789abcdef") {
+                    filtrer { throw opprinneligException }
+                }
             }
 
         assertThat(kastetException).isSameAs(opprinneligException)
@@ -126,6 +141,17 @@ class KorrelasjonsfilterTest {
 
     private fun filtrer(filterkjede: () -> Unit) {
         korrelasjonsfilter.doFilter(MockHttpServletRequest(), MockHttpServletResponse()) { _, _ ->
+            filterkjede()
+        }
+    }
+
+    private fun medAktivSpan(
+        traceId: String,
+        traceFlags: TraceFlags = TraceFlags.getSampled(),
+        filterkjede: () -> Unit,
+    ) {
+        val spanContext = SpanContext.create(traceId, "0123456789abcdef", traceFlags, TraceState.getDefault())
+        Span.wrap(spanContext).makeCurrent().use {
             filterkjede()
         }
     }
