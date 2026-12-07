@@ -13,6 +13,7 @@ enum class MigreringBlokkering {
     MANGLENDE_GODKJENT_HJEMMEL,
     MANGLENDE_GODKJENT_SATS,
     MANGLENDE_TRYGDETID,
+    MANGLENDE_GODKJENT_DIAGNOSE,
 }
 
 data class MigreringValideringResponse(

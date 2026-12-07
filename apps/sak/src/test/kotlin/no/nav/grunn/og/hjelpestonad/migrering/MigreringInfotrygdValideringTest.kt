@@ -213,7 +213,7 @@ class MigreringInfotrygdValideringTest {
     fun `blokkerer hjemmel som ikke er godkjent`(hjemmelbokstav: String?) {
         val grunnstønadsvedtak =
             løpendeFørstegangsvedtak(vedtakId = 1L).copy(
-                evaluering = InfotrygdTestdata.evaluering().copy(hjemmelbokstav = hjemmelbokstav),
+                evaluering = InfotrygdTestdata.evaluering(diagnose1 = "K900").copy(hjemmelbokstav = hjemmelbokstav),
             )
 
         val infotrygdblokkeringer =
@@ -227,7 +227,7 @@ class MigreringInfotrygdValideringTest {
         val grunnstønadsvedtak =
             løpendeFørstegangsvedtak(vedtakId = 1L).copy(
                 evaluering =
-                    InfotrygdTestdata.evaluering().copy(
+                    InfotrygdTestdata.evaluering(diagnose1 = "K900").copy(
                         hjemmelbokstav = null,
                         motstridendeFelt = setOf(InfotrygdEvaluering.MotstridendeFelt.HJEMMELBOKSTAV),
                     ),
@@ -244,7 +244,7 @@ class MigreringInfotrygdValideringTest {
     fun `godkjenner hjemmel F etter trimming`(hjemmelbokstav: String) {
         val grunnstønadsvedtak =
             løpendeFørstegangsvedtak(vedtakId = 1L).copy(
-                evaluering = InfotrygdTestdata.evaluering().copy(hjemmelbokstav = hjemmelbokstav),
+                evaluering = InfotrygdTestdata.evaluering(diagnose1 = "K900").copy(hjemmelbokstav = hjemmelbokstav),
             )
 
         val infotrygdblokkeringer =
@@ -264,6 +264,7 @@ class MigreringInfotrygdValideringTest {
             InfotrygdblokkeringForMigrering.MANGLENDE_GODKJENT_HJEMMEL,
             InfotrygdblokkeringForMigrering.MANGLENDE_GODKJENT_SATS,
             InfotrygdblokkeringForMigrering.MANGLENDE_TRYGDETID,
+            InfotrygdblokkeringForMigrering.MANGLENDE_GODKJENT_DIAGNOSE,
         )
     }
 
@@ -364,6 +365,87 @@ class MigreringInfotrygdValideringTest {
         assertThat(infotrygdblokkeringer).isEmpty()
     }
 
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = [" ", "E109", "K90.0", "k900"])
+    fun `blokkerer manglende eller ikke godkjent diagnose1 selv om diagnose2 er K900`(diagnose1: String?) {
+        val grunnstønadsvedtak =
+            løpendeFørstegangsvedtak(vedtakId = 1L).copy(
+                evaluering =
+                    InfotrygdTestdata.evaluering().copy(hjemmelbokstav = "F", diagnose1 = diagnose1, diagnose2 = "K900"),
+            )
+
+        val infotrygdblokkeringer =
+            MigreringInfotrygdValidering.valider(grunnstønader = listOf(grunnstønad(grunnstønadsvedtak)), hjelpestønader = emptyList())
+
+        assertThat(infotrygdblokkeringer).containsExactly(InfotrygdblokkeringForMigrering.MANGLENDE_GODKJENT_DIAGNOSE)
+    }
+
+    @Test
+    fun `motstridende diagnose1 blokkerer migrering`() {
+        val grunnstønadsvedtak =
+            løpendeFørstegangsvedtak(vedtakId = 1L).copy(
+                evaluering =
+                    InfotrygdTestdata.evaluering().copy(
+                        hjemmelbokstav = "F",
+                        diagnose1 = null,
+                        motstridendeFelt = setOf(InfotrygdEvaluering.MotstridendeFelt.DIAGNOSE_1),
+                    ),
+            )
+
+        val infotrygdblokkeringer =
+            MigreringInfotrygdValidering.valider(grunnstønader = listOf(grunnstønad(grunnstønadsvedtak)), hjelpestønader = emptyList())
+
+        assertThat(infotrygdblokkeringer).containsExactly(InfotrygdblokkeringForMigrering.MANGLENDE_GODKJENT_DIAGNOSE)
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = [" ", "  \t"])
+    fun `godkjenner K900 i diagnose1 når diagnose2 er null eller blank`(diagnose2: String?) {
+        val grunnstønadsvedtak =
+            løpendeFørstegangsvedtak(vedtakId = 1L).copy(
+                evaluering = InfotrygdTestdata.evaluering(diagnose1 = "K900").copy(hjemmelbokstav = "F", diagnose2 = diagnose2),
+            )
+
+        val infotrygdblokkeringer =
+            MigreringInfotrygdValidering.valider(grunnstønader = listOf(grunnstønad(grunnstønadsvedtak)), hjelpestønader = emptyList())
+
+        assertThat(infotrygdblokkeringer).isEmpty()
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["K900", "E109"])
+    fun `blokkerer utfylt diagnose2 selv om diagnose1 er K900`(diagnose2: String) {
+        val grunnstønadsvedtak =
+            løpendeFørstegangsvedtak(vedtakId = 1L).copy(
+                evaluering = InfotrygdTestdata.evaluering(diagnose1 = "K900").copy(hjemmelbokstav = "F", diagnose2 = diagnose2),
+            )
+
+        val infotrygdblokkeringer =
+            MigreringInfotrygdValidering.valider(grunnstønader = listOf(grunnstønad(grunnstønadsvedtak)), hjelpestønader = emptyList())
+
+        assertThat(infotrygdblokkeringer).containsExactly(InfotrygdblokkeringForMigrering.MANGLENDE_GODKJENT_DIAGNOSE)
+    }
+
+    @Test
+    fun `blokkerer motstridende diagnose2 selv om verdien er null og diagnose1 er K900`() {
+        val grunnstønadsvedtak =
+            løpendeFørstegangsvedtak(vedtakId = 1L).copy(
+                evaluering =
+                    InfotrygdTestdata.evaluering(diagnose1 = "K900").copy(
+                        hjemmelbokstav = "F",
+                        diagnose2 = null,
+                        motstridendeFelt = setOf(InfotrygdEvaluering.MotstridendeFelt.DIAGNOSE_2),
+                    ),
+            )
+
+        val infotrygdblokkeringer =
+            MigreringInfotrygdValidering.valider(grunnstønader = listOf(grunnstønad(grunnstønadsvedtak)), hjelpestønader = emptyList())
+
+        assertThat(infotrygdblokkeringer).containsExactly(InfotrygdblokkeringForMigrering.MANGLENDE_GODKJENT_DIAGNOSE)
+    }
+
     private fun grunnstønad(
         vararg vedtak: InfotrygdVedtakResponse,
         stønadId: Long = 1L,
@@ -382,7 +464,7 @@ class MigreringInfotrygdValideringTest {
     private fun løpendeFørstegangsvedtak(vedtakId: Long): InfotrygdVedtakResponse =
         InfotrygdTestdata.vedtak(
             vedtakId = vedtakId,
-            evaluering = InfotrygdTestdata.evaluering().copy(hjemmelbokstav = "F"),
+            evaluering = InfotrygdTestdata.evaluering(diagnose1 = "K900").copy(hjemmelbokstav = "F"),
             gh = listOf(InfotrygdTestdata.gh()),
         )
 
