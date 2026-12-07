@@ -69,6 +69,10 @@ class MigreringValideringService(
             InfotrygdblokkeringForMigrering.IKKE_FØRSTEGANGSVEDTAK -> MigreringBlokkering.IKKE_FØRSTEGANGSVEDTAK
             InfotrygdblokkeringForMigrering.IKKE_LØPENDE -> MigreringBlokkering.IKKE_LØPENDE
             InfotrygdblokkeringForMigrering.HAR_LØPENDE_HJELPESTØNAD -> MigreringBlokkering.HAR_LØPENDE_HJELPESTØNAD
+            InfotrygdblokkeringForMigrering.MANGLENDE_GODKJENT_HJEMMEL -> MigreringBlokkering.MANGLENDE_GODKJENT_HJEMMEL
+            InfotrygdblokkeringForMigrering.MANGLENDE_GODKJENT_SATS -> MigreringBlokkering.MANGLENDE_GODKJENT_SATS
+            InfotrygdblokkeringForMigrering.MANGLENDE_TRYGDETID -> MigreringBlokkering.MANGLENDE_TRYGDETID
+            InfotrygdblokkeringForMigrering.MANGLENDE_GODKJENT_DIAGNOSE -> MigreringBlokkering.MANGLENDE_GODKJENT_DIAGNOSE
         }
 
     companion object {

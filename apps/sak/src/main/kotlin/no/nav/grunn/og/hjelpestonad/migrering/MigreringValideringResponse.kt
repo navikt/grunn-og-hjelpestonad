@@ -10,6 +10,10 @@ enum class MigreringBlokkering {
     IKKE_FØRSTEGANGSVEDTAK,
     IKKE_LØPENDE,
     HAR_LØPENDE_HJELPESTØNAD,
+    MANGLENDE_GODKJENT_HJEMMEL,
+    MANGLENDE_GODKJENT_SATS,
+    MANGLENDE_TRYGDETID,
+    MANGLENDE_GODKJENT_DIAGNOSE,
 }
 
 data class MigreringValideringResponse(
