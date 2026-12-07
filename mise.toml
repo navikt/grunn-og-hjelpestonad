@@ -20,10 +20,15 @@ description = "Stopp mock-miljøet for sak (beholder data)"
 dir = "{{config_root}}/apps/sak"
 run = "docker compose --profile mock down"
 
+[tasks."sak:mock:nullstill"]
+description = "Slett den lokale Postgres-databasen og start mock-miljøet for sak på nytt"
+dir = "{{config_root}}/apps/sak"
+run = "docker compose --profile mock down --volumes && ./start-mock.sh"
+
 [tasks."sak:verify"]
 description = "Bygg, ktlint og tester for sak (krever GITHUB_USERNAME og GITHUB_TOKEN)"
 dir = "{{config_root}}/apps/sak"
-run = "mvn clean verify --settings .m2/maven-settings.xml"
+run = "mvn clean verify"
 # De to Maven-byggene deler ~/.m2 og starter hver sine Testcontainers.
 # Kjør infotrygd først når begge er med i samme kjøring.
 wait_for = ["infotrygd:verify"]
@@ -31,19 +36,19 @@ wait_for = ["infotrygd:verify"]
 [tasks."sak:format"]
 description = "Formater Kotlin-koden i sak med ktlint"
 dir = "{{config_root}}/apps/sak"
-run = "mvn antrun:run@ktlint-format --settings .m2/maven-settings.xml"
+run = "mvn antrun:run@ktlint-format"
 
 # ---------- infotrygd ----------
 
 [tasks."infotrygd:verify"]
 description = "Bygg, ktlint og tester for infotrygd (krever GITHUB_USERNAME og GITHUB_TOKEN)"
 dir = "{{config_root}}/apps/infotrygd"
-run = "mvn clean verify --settings .m2/maven-settings.xml"
+run = "mvn clean verify"
 
 [tasks."infotrygd:format"]
 description = "Formater Kotlin-koden i infotrygd med ktlint"
 dir = "{{config_root}}/apps/infotrygd"
-run = "mvn antrun:run@ktlint-format --settings .m2/maven-settings.xml"
+run = "mvn antrun:run@ktlint-format"
 
 # ---------- frontend ----------
 
@@ -64,9 +69,10 @@ depends = ["frontend:install"]
 run = "pnpm run dev"
 
 [tasks."frontend:verify"]
-description = "Lint, typesjekk, tester og bygg for frontend (som i CI)"
+description = "Generer API-klienten hvis sak kjører, så lint, typesjekk, tester og bygg for frontend"
 dir = "{{config_root}}/apps/frontend"
-depends = ["frontend:install"]
+depends = ["frontend:install", "frontend:api:hvis-sak-kjorer"]
+wait_for = ["sak:verify"]
 run = [
   "pnpm run lint",
   "pnpm run typecheck",
@@ -76,9 +82,26 @@ run = [
 ]
 
 [tasks."frontend:api"]
-description = "Generer API-klienten fra backendens OpenAPI"
+description = "Generer API-klienten fra backendens OpenAPI (krever at sak kjører på port 8082)"
 dir = "{{config_root}}/apps/frontend"
+depends = ["frontend:install"]
 run = "pnpm run generate:api"
+
+[tasks."frontend:api:hvis-sak-kjorer"]
+description = "Som frontend:api, men hopper over med en advarsel når sak ikke kjører"
+hide = true
+dir = "{{config_root}}/apps/frontend"
+depends = ["frontend:install"]
+# Venter på sak:verify når begge er med i samme kjøring, slik at frontend kommer etter sak.
+wait_for = ["sak:verify"]
+run = '''
+if curl --silent --fail --max-time 2 --output /dev/null http://localhost:8082/v3/api-docs; then
+  pnpm run generate:api
+else
+  echo "ADVARSEL: sak svarer ikke på http://localhost:8082. API-klienten er IKKE generert på nytt." >&2
+  echo "Frontend sjekkes mot klienten som ligger i app/api/generated." >&2
+fi
+'''
 
 # ---------- alle ----------
 

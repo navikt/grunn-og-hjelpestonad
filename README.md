@@ -86,17 +86,18 @@ SDK for prosjektet.
 
 | Kommando | Hva den gjør |
 |----------|--------------|
-| `mise run verify` | Bygger og tester alle appene. Infotrygd bygges før sak, og frontend bygges parallelt. |
+| `mise run verify` | Bygger og tester alle appene i rekkefølgen infotrygd, sak, frontend |
 | `mise run sak:mock` | Starter PostgreSQL, mock-oauth2-server og WireMock |
 | `mise run sak:mock:stopp` | Stopper mock-miljøet og beholder dataene |
+| `mise run sak:mock:nullstill` | Sletter den lokale databasen og starter mock-miljøet på nytt |
 | `mise run sak:verify` | `mvn clean verify` for sak |
 | `mise run sak:format` | Formaterer Kotlin-koden i sak med ktlint |
 | `mise run infotrygd:verify` | `mvn clean verify` for infotrygd |
 | `mise run infotrygd:format` | Formaterer Kotlin-koden i infotrygd med ktlint |
 | `mise run frontend:env` | Lager `.env` for frontend mot lokal mock-oauth2-server |
 | `mise run frontend:dev` | Installerer avhengigheter og starter frontend på http://localhost:8080 |
-| `mise run frontend:verify` | Lint, typesjekk, tester og bygg for frontend, som i CI |
-| `mise run frontend:api` | Genererer API-klienten fra backendens OpenAPI |
+| `mise run frontend:verify` | Genererer API-klienten hvis sak kjører på port 8082, og kjører så lint, typesjekk, tester og bygg for frontend |
+| `mise run frontend:api` | Genererer API-klienten fra backendens OpenAPI. Feiler hvis sak ikke kjører. |
 
 ## Kom i gang
 
