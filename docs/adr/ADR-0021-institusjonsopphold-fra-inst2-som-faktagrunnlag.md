@@ -47,8 +47,12 @@ vilkåret nødvendige ekstrautgifter. Vi lager ikke et eget vilkår for § 6-8 n
    Saksbehandler ser «Institusjonsopphold er ikke hentet fra INST2. Du må vurdere
    vilkåret manuelt.» og kan hente på nytt. Behandlinger som er eldre enn
    integrasjonen, viser det samme.
-6. **Visning.** Grunnlaget står til venstre for vilkåret på brede skjermer og
-   over det på smale. Har søker ingen opphold, vises vilkåret som før.
+6. **Visning.** Har søker opphold, står tabellen til venstre for vilkåret på
+   brede skjermer og over det på smale. Ellers står grunnlaget over vilkåret i
+   full bredde, fordi innholdet er kort: lasting, feilmelding, «ikke hentet»
+   eller «Søker har ingen institusjonsopphold i INST2.» med tidspunktet for
+   hentingen. Feilmeldinger blir da vanskeligere å overse, og saksbehandler
+   kan hente på nytt hvis et opphold er registrert i INST2 senere.
    Saksbehandler, beslutter og lesetilgang ser oppholdene. Bare ansvarlig
    saksbehandler kan hente på nytt, og bare mens behandlingen kan redigeres.
 
