@@ -1,10 +1,14 @@
 package no.nav.grunn.og.hjelpestonad.migrering
 
 import no.nav.grunn.og.hjelpestonad.infotrygd.InfotrygdTestdata
+import no.nav.grunn.og.hjelpestonad.infotrygd.kontrakt.InfotrygdEvaluering
 import no.nav.grunn.og.hjelpestonad.infotrygd.kontrakt.InfotrygdStonadResponse
 import no.nav.grunn.og.hjelpestonad.infotrygd.kontrakt.InfotrygdVedtakResponse
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.NullAndEmptySource
+import org.junit.jupiter.params.provider.ValueSource
 import java.time.LocalDate
 
 class MigreringInfotrygdValideringTest {
@@ -96,7 +100,7 @@ class MigreringInfotrygdValideringTest {
     fun `blokkerer vedtak med tom-dato for virkningstidspunktet`() {
         val infotrygdblokkeringer =
             MigreringInfotrygdValidering.valider(
-                grunnstønader = listOf(grunnstønad(InfotrygdTestdata.vedtak(vedtakId = 1L, tom = "2099-12-31"))),
+                grunnstønader = listOf(grunnstønad(løpendeFørstegangsvedtak(vedtakId = 1L).copy(datoInnvTom = LocalDate.parse("2099-12-31")))),
                 hjelpestønader = emptyList(),
             )
 
@@ -203,6 +207,119 @@ class MigreringInfotrygdValideringTest {
         )
     }
 
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = [" ", "AB", "B  hjemmel", "1", "?"])
+    fun `blokkerer hjemmel som ikke er én bokstav`(hjemmelbokstav: String?) {
+        val grunnstønadsvedtak =
+            løpendeFørstegangsvedtak(vedtakId = 1L).copy(
+                evaluering = InfotrygdTestdata.evaluering().copy(hjemmelbokstav = hjemmelbokstav),
+            )
+
+        val infotrygdblokkeringer =
+            MigreringInfotrygdValidering.valider(grunnstønader = listOf(grunnstønad(grunnstønadsvedtak)), hjelpestønader = emptyList())
+
+        assertThat(infotrygdblokkeringer).containsExactly(InfotrygdblokkeringForMigrering.MANGLENDE_GODKJENT_HJEMMEL)
+    }
+
+    @Test
+    fun `blokkerer motstridende hjemmel fra evalueringen`() {
+        val grunnstønadsvedtak =
+            løpendeFørstegangsvedtak(vedtakId = 1L).copy(
+                evaluering =
+                    InfotrygdTestdata.evaluering().copy(
+                        hjemmelbokstav = null,
+                        motstridendeFelt = setOf(InfotrygdEvaluering.MotstridendeFelt.HJEMMELBOKSTAV),
+                    ),
+            )
+
+        val infotrygdblokkeringer =
+            MigreringInfotrygdValidering.valider(grunnstønader = listOf(grunnstønad(grunnstønadsvedtak)), hjelpestønader = emptyList())
+
+        assertThat(infotrygdblokkeringer).containsExactly(InfotrygdblokkeringForMigrering.MANGLENDE_GODKJENT_HJEMMEL)
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["A", " b ", "Z"])
+    fun `godkjenner én hjemmelbokstav etter trimming uten krav om bestemt bokstav`(hjemmelbokstav: String) {
+        val grunnstønadsvedtak =
+            løpendeFørstegangsvedtak(vedtakId = 1L).copy(
+                evaluering = InfotrygdTestdata.evaluering().copy(hjemmelbokstav = hjemmelbokstav),
+            )
+
+        val infotrygdblokkeringer =
+            MigreringInfotrygdValidering.valider(grunnstønader = listOf(grunnstønad(grunnstønadsvedtak)), hjelpestønader = emptyList())
+
+        assertThat(infotrygdblokkeringer).isEmpty()
+    }
+
+    @Test
+    fun `samler alle manglende felt når vedtaket mangler evaluering og gh-registrering`() {
+        val grunnstønadsvedtak = InfotrygdTestdata.vedtak(vedtakId = 1L)
+
+        val infotrygdblokkeringer =
+            MigreringInfotrygdValidering.valider(grunnstønader = listOf(grunnstønad(grunnstønadsvedtak)), hjelpestønader = emptyList())
+
+        assertThat(infotrygdblokkeringer).containsExactlyInAnyOrder(
+            InfotrygdblokkeringForMigrering.MANGLENDE_GODKJENT_HJEMMEL,
+            InfotrygdblokkeringForMigrering.MANGLENDE_GODKJENT_SATS,
+            InfotrygdblokkeringForMigrering.MANGLENDE_TRYGDETID,
+        )
+    }
+
+    @Test
+    fun `manglende gh-registrering blokkerer sats og trygdetid`() {
+        val grunnstønadsvedtak = løpendeFørstegangsvedtak(vedtakId = 1L).copy(gh = emptyList())
+
+        val infotrygdblokkeringer =
+            MigreringInfotrygdValidering.valider(grunnstønader = listOf(grunnstønad(grunnstønadsvedtak)), hjelpestønader = emptyList())
+
+        assertThat(infotrygdblokkeringer).containsExactlyInAnyOrder(
+            InfotrygdblokkeringForMigrering.MANGLENDE_GODKJENT_SATS,
+            InfotrygdblokkeringForMigrering.MANGLENDE_TRYGDETID,
+        )
+    }
+
+    @Test
+    fun `manglende sats i nyeste registrering blokkerer selv om eldre registrering har sats`() {
+        val eldreGhRegistrering = InfotrygdTestdata.gh()
+        val nyesteGhRegistrering = eldreGhRegistrering.copy(tidspunktReg = eldreGhRegistrering.tidspunktReg.plusDays(1), satsGs = null)
+        val grunnstønadsvedtak =
+            løpendeFørstegangsvedtak(vedtakId = 1L).copy(gh = listOf(nyesteGhRegistrering, eldreGhRegistrering))
+
+        val infotrygdblokkeringer =
+            MigreringInfotrygdValidering.valider(grunnstønader = listOf(grunnstønad(grunnstønadsvedtak)), hjelpestønader = emptyList())
+
+        assertThat(infotrygdblokkeringer).containsExactly(InfotrygdblokkeringForMigrering.MANGLENDE_GODKJENT_SATS)
+    }
+
+    @Test
+    fun `godkjenner nyeste registrering med sats og trygdetid lik 0 uavhengig av eldre verdier`() {
+        val eldreGhRegistrering = InfotrygdTestdata.gh()
+        val nyesteGhRegistrering =
+            eldreGhRegistrering.copy(tidspunktReg = eldreGhRegistrering.tidspunktReg.plusDays(1), satsGs = 0L, trygdetid = 0L)
+        val grunnstønadsvedtak =
+            løpendeFørstegangsvedtak(vedtakId = 1L).copy(gh = listOf(nyesteGhRegistrering, eldreGhRegistrering))
+
+        val infotrygdblokkeringer =
+            MigreringInfotrygdValidering.valider(grunnstønader = listOf(grunnstønad(grunnstønadsvedtak)), hjelpestønader = emptyList())
+
+        assertThat(infotrygdblokkeringer).isEmpty()
+    }
+
+    @Test
+    fun `manglende sats i eldre registrering blokkerer ikke nyeste registrering`() {
+        val eldreGhRegistrering = InfotrygdTestdata.gh().copy(satsGs = null)
+        val nyesteGhRegistrering = eldreGhRegistrering.copy(tidspunktReg = eldreGhRegistrering.tidspunktReg.plusDays(1), satsGs = 2L)
+        val grunnstønadsvedtak =
+            løpendeFørstegangsvedtak(vedtakId = 1L).copy(gh = listOf(eldreGhRegistrering, nyesteGhRegistrering))
+
+        val infotrygdblokkeringer =
+            MigreringInfotrygdValidering.valider(grunnstønader = listOf(grunnstønad(grunnstønadsvedtak)), hjelpestønader = emptyList())
+
+        assertThat(infotrygdblokkeringer).isEmpty()
+    }
+
     private fun grunnstønad(
         vararg vedtak: InfotrygdVedtakResponse,
         stønadId: Long = 1L,
@@ -218,11 +335,16 @@ class MigreringInfotrygdValideringTest {
             .stønad(*vedtak, stønadId = stønadId, datoOpphør = datoOpphør)
             .copy(kodeRutine = "HS")
 
-    private fun løpendeFørstegangsvedtak(vedtakId: Long): InfotrygdVedtakResponse = InfotrygdTestdata.vedtak(vedtakId = vedtakId)
+    private fun løpendeFørstegangsvedtak(vedtakId: Long): InfotrygdVedtakResponse =
+        InfotrygdTestdata.vedtak(
+            vedtakId = vedtakId,
+            evaluering = InfotrygdTestdata.evaluering().copy(hjemmelbokstav = "B"),
+            gh = listOf(InfotrygdTestdata.gh()),
+        )
 
     private fun vedtakMedEndringer(
         vedtakId: Long,
         endringer: List<String>,
         tom: String? = null,
-    ): InfotrygdVedtakResponse = InfotrygdTestdata.vedtak(vedtakId = vedtakId, tom = tom).copy(endringer = endringer)
+    ): InfotrygdVedtakResponse = løpendeFørstegangsvedtak(vedtakId = vedtakId).copy(endringer = endringer, datoInnvTom = tom?.let(LocalDate::parse))
 }

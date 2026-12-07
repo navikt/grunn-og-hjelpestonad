@@ -9,11 +9,15 @@ enum class InfotrygdblokkeringForMigrering {
     IKKE_FØRSTEGANGSVEDTAK,
     IKKE_LØPENDE,
     HAR_LØPENDE_HJELPESTØNAD,
+    MANGLENDE_GODKJENT_HJEMMEL,
+    MANGLENDE_GODKJENT_SATS,
+    MANGLENDE_TRYGDETID,
 }
 
 /**
  * Deterministisk validering av stønadene i Infotrygd for første fase av migreringen: Personen skal ha nøyaktig ett
- * grunnstønadsvedtak, det skal være et løpende førstegangsvedtak, og personen skal ikke ha løpende hjelpestønad.
+ * grunnstønadsvedtak med én hjemmelbokstav, sats og trygdetid. Det skal være et løpende førstegangsvedtak,
+ * og personen skal ikke ha løpende hjelpestønad. Sats og trygdetid hentes fra nyeste t_gh-registrering.
  *
  * Stønadene er rådata fra Infotrygd, uten arv fra tidligere vedtak. Infotrygd har allerede fjernet vedtak som bare har
  * endringskodene AN eller UA. Ren funksjon uten Spring-avhengigheter (jf. ADR-0008).
@@ -28,7 +32,7 @@ object MigreringInfotrygdValidering {
 
     /**
      * Ingen eller flere vedtak stopper kontrollen av grunnstønaden, så vi aldri velger ett vedtak blant flere.
-     * Har personen nøyaktig ett vedtak, kontrolleres både endringskoden og om vedtaket er løpende.
+     * Har personen nøyaktig ett vedtak, kontrolleres også endringskode, løpende status, hjemmel, sats og trygdetid.
      */
     private fun validerGrunnstønader(grunnstønader: List<InfotrygdStonadResponse>): Set<InfotrygdblokkeringForMigrering> {
         val antallGrunnstønadsvedtak = grunnstønader.sumOf { grunnstønad -> grunnstønad.vedtak.size }
@@ -37,6 +41,8 @@ object MigreringInfotrygdValidering {
 
         val grunnstønadMedVedtak = grunnstønader.single { grunnstønad -> grunnstønad.vedtak.isNotEmpty() }
         val grunnstønadsvedtak = grunnstønadMedVedtak.vedtak.single()
+        val hjemmelbokstav = grunnstønadsvedtak.evaluering?.hjemmelbokstav?.trim()
+        val nyesteGhRegistrering = grunnstønadsvedtak.gh.maxByOrNull { ghRegistrering -> ghRegistrering.tidspunktReg }
         return setOfNotNull(
             InfotrygdblokkeringForMigrering.IKKE_FØRSTEGANGSVEDTAK.takeIf {
                 ENDRINGSKODE_FØRSTEGANGSVEDTAK !in grunnstønadsvedtak.endringer
@@ -44,6 +50,11 @@ object MigreringInfotrygdValidering {
             InfotrygdblokkeringForMigrering.IKKE_LØPENDE.takeUnless {
                 erLøpende(stønad = grunnstønadMedVedtak, vedtak = grunnstønadsvedtak)
             },
+            InfotrygdblokkeringForMigrering.MANGLENDE_GODKJENT_HJEMMEL.takeUnless {
+                hjemmelbokstav?.singleOrNull()?.isLetter() == true
+            },
+            InfotrygdblokkeringForMigrering.MANGLENDE_GODKJENT_SATS.takeIf { nyesteGhRegistrering?.satsGs == null },
+            InfotrygdblokkeringForMigrering.MANGLENDE_TRYGDETID.takeIf { nyesteGhRegistrering?.trygdetid == null },
         )
     }
 
