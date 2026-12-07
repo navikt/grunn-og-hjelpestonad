@@ -58,7 +58,7 @@ description = "Kjør infotrygd lokalt med profilen test og en tom Testcontainers
 dir = "{{config_root}}/apps/infotrygd"
 # Samme oppsett som ApplicationTest: profilen test fra src/test/resources, derfor test-classpath.
 # Port 8083 fordi frontend bruker 8080 og sak 8082.
-run = "mvn test-compile spring-boot:test-run --settings .m2/maven-settings.xml -Dspring-boot.run.main-class=no.nav.grunn.og.hjelpestonad.infotrygd.ApplicationKt -Dspring-boot.run.profiles=test -Dspring-boot.run.arguments=--server.port=8083"
+run = "mvn test-compile spring-boot:test-run -Dspring-boot.run.main-class=no.nav.grunn.og.hjelpestonad.infotrygd.ApplicationKt -Dspring-boot.run.profiles=test -Dspring-boot.run.arguments=--server.port=8083"
 
 [tasks."infotrygd:format"]
 description = "Formater Kotlin-koden i infotrygd med ktlint"
