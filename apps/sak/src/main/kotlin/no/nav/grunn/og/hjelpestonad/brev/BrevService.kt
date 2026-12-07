@@ -1,15 +1,11 @@
 package no.nav.grunn.og.hjelpestonad.brev
 
-import efterlatte.prosessering.spring.TaskService
 import no.nav.grunn.og.hjelpestonad.behandling.BehandlingSteg
 import no.nav.grunn.og.hjelpestonad.behandling.BehandlingStegService
 import no.nav.grunn.og.hjelpestonad.brev.domain.BrevRequest
-import no.nav.grunn.og.hjelpestonad.endringshistorikk.EndringType
-import no.nav.grunn.og.hjelpestonad.endringshistorikk.EndringshistorikkService
 import no.nav.grunn.og.hjelpestonad.felles.sikkerhet.SikkerhetContext
 import no.nav.grunn.og.hjelpestonad.oppgave.AnsvarligSaksbehandlerService
 import no.nav.grunn.og.hjelpestonad.saksbehandler.EntraProxyClient
-import no.nav.grunn.og.hjelpestonad.task.BrevTask
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -23,12 +19,8 @@ class BrevService(
     private val brevRepository: BrevRepository,
     private val behandlingStegService: BehandlingStegService,
     private val entraProxyClient: EntraProxyClient,
-    private val endringshistorikkService: EndringshistorikkService,
     private val ansvarligSaksbehandlerService: AnsvarligSaksbehandlerService,
-    private val taskService: TaskService,
 ) {
-    private fun lagBrevPdfTask(behandlingId: UUID): BrevTask.LagBrevPdfTaskData = BrevTask.LagBrevPdfTaskData(behandlingId)
-
     @Transactional
     fun mellomlagreBrev(
         behandlingId: UUID,
@@ -79,10 +71,10 @@ class BrevService(
     }
 
     @Transactional
-    fun oppdaterBeslutterForBrev(
+    fun leggTilBesluttersignaturIBrev(
         behandlingId: UUID,
     ) {
-        val beslutter = SikkerhetContext.hentSaksbehandlerEllerSystembruker()
+        val beslutter = SikkerhetContext.hentSaksbehandler()
         val beslutterInfo = entraProxyClient.hentSaksbehandlerInfo(beslutter)
         val beslutterNavn = "${beslutterInfo.fornavn} ${beslutterInfo.etternavn}"
         val beslutterEnhetnavn = beslutterInfo.enhet.navn
@@ -92,11 +84,6 @@ class BrevService(
                 ?: error("Fant ikke brev for behandlingId=$behandlingId ved oppdatering av beslutter")
         val oppdatertBrev = eksisterendeBrev.copy(beslutter = beslutterNavn, beslutterEnhetnavn = beslutterEnhetnavn, beslutterEnhetnummer = beslutterEnhetnummer)
         brevRepository.update(oppdatertBrev)
-        endringshistorikkService.registrerEndring(
-            behandlingId = behandlingId,
-            endringType = EndringType.BESLUTTER_GODKJENT,
-        )
-        taskService.opprett(BrevTask.TYPE, lagBrevPdfTask(behandlingId))
     }
 
     fun lagHtml(brev: Brev): String {

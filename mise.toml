@@ -1,0 +1,133 @@
+# Felles inngang for lokal utvikling. Kjør `mise tasks` for oversikt.
+# Appene bygges fortsatt hver for seg fra sin egen katalog. Oppgavene under
+# setter bare riktig katalog og riktige verktøyversjoner.
+
+[tools]
+java = "temurin-25"   # Samme som CI (actions/setup-java, temurin 25)
+maven = "3.9.16"
+node = "26"           # Samme som apps/frontend/.nvmrc
+pnpm = "11.28.11"     # Samme som packageManager i apps/frontend/package.json
+
+# ---------- sak ----------
+
+[tasks."sak:mock"]
+description = "Start Postgres, mock-oauth2-server og WireMock for sak"
+dir = "{{config_root}}/apps/sak"
+run = "./start-mock.sh"
+
+[tasks."sak:mock:stopp"]
+description = "Stopp mock-miljøet for sak (beholder data)"
+dir = "{{config_root}}/apps/sak"
+run = "docker compose --profile mock down"
+
+[tasks."sak:mock:nullstill"]
+description = "Slett den lokale Postgres-databasen og start mock-miljøet for sak på nytt"
+dir = "{{config_root}}/apps/sak"
+run = "docker compose --profile mock down --volumes && ./start-mock.sh"
+
+[tasks."sak:dev"]
+description = "Start mock-miljøet og kjør sak lokalt med profilen local-mock på http://localhost:8082"
+dir = "{{config_root}}/apps/sak"
+depends = ["sak:mock"]
+# ApplicationLocal.kt ligger i src/test, så appen må kjøres med test-classpath.
+# spring-boot:test-run kompilerer ikke selv, derfor test-compile først.
+run = "mvn test-compile spring-boot:test-run --settings .m2/maven-settings.xml -Dspring-boot.run.main-class=no.nav.grunn.og.hjelpestonad.ApplicationLocalKt"
+
+[tasks."sak:verify"]
+description = "Bygg, ktlint og tester for sak (krever GITHUB_USERNAME og GITHUB_TOKEN)"
+dir = "{{config_root}}/apps/sak"
+run = "mvn clean verify"
+# De to Maven-byggene deler ~/.m2 og starter hver sine Testcontainers.
+# Kjør infotrygd først når begge er med i samme kjøring.
+wait_for = ["infotrygd:verify"]
+
+[tasks."sak:format"]
+description = "Formater Kotlin-koden i sak med ktlint"
+dir = "{{config_root}}/apps/sak"
+run = "mvn antrun:run@ktlint-format"
+
+# ---------- infotrygd ----------
+
+[tasks."infotrygd:verify"]
+description = "Bygg, ktlint og tester for infotrygd (krever GITHUB_USERNAME og GITHUB_TOKEN)"
+dir = "{{config_root}}/apps/infotrygd"
+run = "mvn clean verify"
+
+[tasks."infotrygd:dev"]
+description = "Kjør infotrygd lokalt med profilen test og en tom Testcontainers-Postgres på http://localhost:8083"
+dir = "{{config_root}}/apps/infotrygd"
+# Samme oppsett som ApplicationTest: profilen test fra src/test/resources, derfor test-classpath.
+# Port 8083 fordi frontend bruker 8080 og sak 8082.
+run = "mvn test-compile spring-boot:test-run -Dspring-boot.run.main-class=no.nav.grunn.og.hjelpestonad.infotrygd.ApplicationKt -Dspring-boot.run.profiles=test -Dspring-boot.run.arguments=--server.port=8083"
+
+[tasks."infotrygd:format"]
+description = "Formater Kotlin-koden i infotrygd med ktlint"
+dir = "{{config_root}}/apps/infotrygd"
+run = "mvn antrun:run@ktlint-format"
+
+# ---------- frontend ----------
+
+[tasks."frontend:install"]
+description = "Installer avhengigheter for frontend"
+dir = "{{config_root}}/apps/frontend"
+run = "pnpm install --frozen-lockfile"
+
+[tasks."frontend:env"]
+description = "Lag .env for frontend mot lokal mock-oauth2-server"
+dir = "{{config_root}}/apps/frontend"
+run = "sh hent-og-lagre-miljovariabler.sh"
+
+[tasks."frontend:dev"]
+description = "Start frontend på http://localhost:8080"
+dir = "{{config_root}}/apps/frontend"
+depends = ["frontend:install"]
+run = "pnpm run dev"
+
+[tasks."frontend:verify"]
+description = "Generer API-klienten, så lint, typesjekk, tester og bygg for frontend"
+dir = "{{config_root}}/apps/frontend"
+depends = ["frontend:install", "frontend:api"]
+run = [
+  "pnpm run lint",
+  "pnpm run typecheck",
+  "pnpm test",
+  "pnpm run build",
+  "pnpm run build:server",
+]
+
+[tasks."frontend:api"]
+description = "Generer API-klienten fra sak. Starter sak som daemon hvis den ikke svarer på port 8082."
+dir = "{{config_root}}/apps/frontend"
+depends = ["frontend:install"]
+# Venter på sak:verify når begge er med i samme kjøring. Ellers kan `mvn clean`
+# slette target/ mens daemonen kompilerer og starter sak.
+wait_for = ["sak:verify"]
+# Sjekker porten selv i stedet for `daemons = "sak"`. Da gjenbrukes en sak som
+# allerede kjører i IntelliJ eller med `mise run sak:dev`, uten at en ny instans
+# kompilerer og krasjer på opptatt port.
+run = '''
+if ! curl --silent --fail --max-time 2 --output /dev/null http://localhost:8082/v3/api-docs; then
+  echo "sak svarer ikke på port 8082. Starter sak midlertidig for å generere API-klienten."
+  # Stopp sak igjen når oppgaven er ferdig, også hvis genereringen feiler.
+  # En sak som allerede kjørte, i IntelliJ eller med `mise run sak:dev`, får stå.
+  trap 'mise daemons stop sak' EXIT
+  mise daemons start sak
+fi
+pnpm run generate:api
+'''
+
+# ---------- daemons ----------
+# Daemons er eksperimentelt i mise og krever pitchfork, som mise installerer selv.
+
+[settings]
+experimental = true
+
+[daemons.sak]
+task = "sak:dev"
+ready_cmd = { run = "curl --silent --fail --output /dev/null http://localhost:8082/v3/api-docs", timeout = "2m" }
+
+# ---------- alle ----------
+
+[tasks.verify]
+description = "Verifiser alle tre appene, for eksempel etter merge fra main"
+depends = ["sak:verify", "infotrygd:verify", "frontend:verify"]
