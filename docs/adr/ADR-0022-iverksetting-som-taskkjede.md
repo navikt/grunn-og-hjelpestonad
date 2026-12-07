@@ -9,8 +9,9 @@ Når beslutter godkjenner et vedtak, iverksetter vi det med en kjede av tasker.
 Rekkefølgen står ett sted: `hentNesteIverksettingstask` i
 `beslutter/iverksettingsflyt/Iverksettingsflyt.kt`. Taskene vet ikke hvilken
 task som kommer etter dem. Når en task er ferdig, kaller den
-`kontekst.opprettNesteIverksettingstask(...)` med steget den har fullført, og
-flyten velger neste task.
+`kontekst.opprettNesteIverksettingstask()`, og flyten velger neste task ut fra
+`kontekst.task.type`. Bare `IverksettOppdragTask` sender med
+`Iverksettingsresultat`, fordi resultatet avgjør neste task.
 
 Behandlingen får status `FERDIGSTILT` først i siste task, etter at PDF,
 oppdrag, journalføring og distribusjon er fullført.
@@ -30,20 +31,19 @@ flowchart TD
     godkjenn -.-> ferdigstillOppgave["FerdigstillOppgaveTask<br/>(utenfor kjeden)"]
     godkjenn -.->|bare ved innvilgelse| infotrygd["SendVedtakTilInfotrygdFeedTask<br/>(utenfor kjeden)"]
 
-    lagPdf -->|LagPdf| iverksettOppdrag["IverksettOppdragTask"]
+    lagPdf --> iverksettOppdrag["IverksettOppdragTask"]
 
-    iverksettOppdrag -->|"IverksettOppdrag(Sendt eller AlleredeIverksatt)"| hentStatus["HentOppdragStatusTask<br/>venter 30 s før første forsøk"]
-    iverksettOppdrag -->|"IverksettOppdrag(IngentingÅSende eller IngenEndring)"| journalfør
+    iverksettOppdrag -->|"Sendt eller AlleredeIverksatt"| hentStatus["HentOppdragStatusTask<br/>venter 30 s før første forsøk"]
+    iverksettOppdrag -->|"IngentingÅSende eller IngenEndring"| journalfør
 
-    hentStatus -->|"HentOppdragStatus (KVITTERT_OK)"| journalfør["JournalførVedtaksbrevTask<br/>toggle sak-journalfoer"]
+    hentStatus -->|"KVITTERT_OK"| journalfør["JournalførVedtaksbrevTask<br/>toggle sak-journalfoer"]
     hentStatus -->|annen status: kaster og prøver<br/>på nytt i opptil 24 timer| hentStatus
 
-    journalfør -->|JournalførVedtaksbrev| distribuer["DistribuerVedtaksbrevTask<br/>toggle sak-distribuer"]
-    distribuer -->|DistribuerVedtaksbrev| ferdigstillBehandling["FerdigstillBehandlingTask<br/>status FERDIGSTILT"]
+    journalfør --> distribuer["DistribuerVedtaksbrevTask<br/>toggle sak-distribuer"]
+    distribuer --> ferdigstillBehandling["FerdigstillBehandlingTask<br/>status FERDIGSTILT"]
 ```
 
-Teksten på pilene er steget (`Iverksettingssteg`) tasken melder at den har
-fullført.
+Teksten på pilene viser resultatet eller statusen som avgjør om flyten går videre.
 
 ## Kontekst
 
@@ -64,13 +64,13 @@ svaret fra OS avgjør om vi går videre eller venter.
 
 ## Slik virker flyten
 
-- `Iverksettingssteg` er en sealed interface med ett steg per task som har en
-  neste task: `LagPdf`, `IverksettOppdrag`, `HentOppdragStatus`,
-  `JournalførVedtaksbrev` og `DistribuerVedtaksbrev`. `IverksettOppdrag` har
-  med seg `Iverksettingsresultat`, fordi resultatet avgjør neste task.
-- `hentNesteIverksettingstask` er en ren funksjon med én `when` over stegene.
-  Kompilatoren klager hvis et steg mangler. Funksjonen returnerer
-  `NesteIverksettingstask` med tasktype og ventetid.
+- `hentNesteIverksettingstask` er en ren funksjon med én `when` over den
+  fullførte tasktypen. Den sammenligner med taskenes `TYPE.navn` og returnerer
+  `NesteIverksettingstask` med tasktype og ventetid. Etter `IverksettOppdragTask`
+  avgjør `Iverksettingsresultat.erResultatIverksatt()` om vi henter status eller
+  går rett til journalføring.
+- Ukjente tasktyper og manglende resultat etter `IverksettOppdragTask` avvises
+  som systemfeil før neste task opprettes.
 - Alle taskene i kjeden har samme payload, `IverksettingTaskData(behandlingId)`.
   Det er nødvendig fordi `TaskType<P>` er typet på payload, og flyten må kunne
   sende samme payload videre til hvilken som helst task. Data en task trenger
@@ -86,10 +86,10 @@ kjeden.
 ## Konsekvenser
 
 - Rekkefølgen leses i `hentNesteIverksettingstask` og testes i
-  `IverksettingsflytTest`. En ny task i kjeden krever et nytt steg i
-  `Iverksettingssteg` og en ny gren i `when`.
-- Taskene tester bare at de melder riktig steg. Hvilken task som kommer etter,
-  testes ett sted.
+  `IverksettingsflytTest`. En ny task i kjeden krever en ny gren i `when`.
+  Tasktypene er strenger, så kompilatoren sjekker ikke at alle er dekket.
+- Tasktestene bruker taskens egen type i konteksten og sjekker at neste task
+  opprettes etter vellykket utføring, men ikke etter feil.
 - Alle taskene i kjeden må bruke `IverksettingTaskData`. En task som trenger mer
   data, må hente den selv.
 - En task som feiler, stopper kjeden der den er. Behandlingen blir stående i
