@@ -198,7 +198,11 @@ data class LagOppgaveRequest(
     val beskrivelse: String,
     val tilordnetRessurs: String? = null,
     val behandlesAvApplikasjon: String,
-    val tildeltEnhetsnr: String,
+    // Null betyr at Oppgave fordeler oppgaven etter arbeidsfordelingen i Norg2. Oppgave spør da arbeidsfordeling-facade,
+    // som tar hensyn til geografi, skjerming og adressebeskyttelse. Sett enheten bare når den er kjent fra saksbehandler.
+    // https://github.com/navikt/oppgave/blob/master/src/main/java/no/nav/oppgave/oppgave/json/OpprettOppgaveRequest.java
+    // https://github.com/navikt/arbeidsfordeling-facade/blob/master/README.md
+    val tildeltEnhetsnr: String? = null,
     // Idempotensnøkkel for duplikatkontroll i Oppgave v1, ikke oppgave-ID eller sporings-ID
     val uuid: UUID,
 )

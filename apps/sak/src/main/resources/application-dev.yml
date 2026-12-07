@@ -6,6 +6,11 @@ oppdrag:
         # Midlertidig: endepunkt for å teste iverksetting mot oppdrag. Skal ikke settes i prod.
         testendepunkt-aktivert: true
 
+inst2-hendelser:
+    enabled: true
+    # q2 passer med inst2-q2, som vi henter institusjonsopphold fra.
+    topic: team-rocket.institusjon-opphold-hendelser-q2
+
 unleash:
     enabled: true
     api:

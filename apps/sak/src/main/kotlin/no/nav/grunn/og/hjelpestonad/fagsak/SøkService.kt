@@ -14,7 +14,7 @@ class SøkService(
     private val pdlService: PdlService,
 ) {
     fun søkPerson(personident: String): SøkeresultatResponse {
-        val fagsakPerson = fagsakPersonService.finnPerson(setOf(personident))
+        val fagsakPerson = fagsakPersonService.finnPerson(personident)
 
         val person =
             if (fagsakPerson == null) {

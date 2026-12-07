@@ -58,7 +58,7 @@ class FagsakControllerRolleTest {
     @Test
     @WithMockUser(roles = ["SAKSBEHANDLER"])
     fun `saksbehandler får hente fagsak`() {
-        every { fagsakService.hentFagsak(fagsakPersonId, StønadType.GRUNNSTØNAD) } returns fagsak
+        every { fagsakService.hentFagsakEllerKast(fagsakPersonId, StønadType.GRUNNSTØNAD) } returns fagsak
 
         mockMvc.get(hentUrl).andExpect { status { isOk() } }
     }
@@ -66,7 +66,7 @@ class FagsakControllerRolleTest {
     @Test
     @WithMockUser(roles = ["BESLUTTER"])
     fun `beslutter får hente fagsak`() {
-        every { fagsakService.hentFagsak(fagsakPersonId, StønadType.GRUNNSTØNAD) } returns fagsak
+        every { fagsakService.hentFagsakEllerKast(fagsakPersonId, StønadType.GRUNNSTØNAD) } returns fagsak
 
         mockMvc.get(hentUrl).andExpect { status { isOk() } }
     }
@@ -74,7 +74,7 @@ class FagsakControllerRolleTest {
     @Test
     @WithMockUser(roles = ["LESETILGANG"])
     fun `bruker med lesetilgang får hente fagsak`() {
-        every { fagsakService.hentFagsak(fagsakPersonId, StønadType.GRUNNSTØNAD) } returns fagsak
+        every { fagsakService.hentFagsakEllerKast(fagsakPersonId, StønadType.GRUNNSTØNAD) } returns fagsak
 
         mockMvc.get(hentUrl).andExpect { status { isOk() } }
     }
@@ -85,7 +85,7 @@ class FagsakControllerRolleTest {
         mockMvc.get(hentUrl).andExpect { status { isForbidden() } }
 
         verify(exactly = 0) { tilgangService.validerTilgangTilFagsakPerson(any()) }
-        verify(exactly = 0) { fagsakService.hentFagsak(any(), any()) }
+        verify(exactly = 0) { fagsakService.hentFagsakEllerKast(any(), any()) }
     }
 
     @Test

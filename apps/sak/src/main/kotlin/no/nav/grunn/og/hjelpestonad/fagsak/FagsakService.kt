@@ -32,12 +32,17 @@ open class FagsakService(
         return fagsak.tilResponse(personident)
     }
 
-    fun hentFagsak(
+    fun finnFagsak(
+        fagsakPersonId: UUID,
+        stønadstype: StønadType,
+    ): Fagsak? = fagsakRepository.findByFagsakPersonIdAndStønadstype(fagsakPersonId, stønadstype)
+
+    fun hentFagsakEllerKast(
         fagsakPersonId: UUID,
         stønadstype: StønadType,
     ): FagsakResponse {
         val fagsak =
-            fagsakRepository.findByFagsakPersonIdAndStønadstype(fagsakPersonId, stønadstype)
+            finnFagsak(fagsakPersonId, stønadstype)
                 ?: throw Feil(
                     melding = "Fant ikke fagsak med stønadstype $stønadstype for fagsakPersonId=$fagsakPersonId",
                     httpStatus = HttpStatus.NOT_FOUND,
@@ -55,6 +60,6 @@ open class FagsakService(
         fagsakPerson: FagsakPerson,
         stønadstype: StønadType,
     ): Fagsak =
-        fagsakRepository.findByFagsakPersonIdAndStønadstype(fagsakPerson.id, stønadstype)
+        finnFagsak(fagsakPerson.id, stønadstype)
             ?: fagsakRepository.insert(Fagsak(fagsakPersonId = fagsakPerson.id, stønadstype = stønadstype))
 }
