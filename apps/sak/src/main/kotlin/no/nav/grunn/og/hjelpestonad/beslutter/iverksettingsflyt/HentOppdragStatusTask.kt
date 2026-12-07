@@ -33,7 +33,7 @@ class HentOppdragStatusTask(
         when (oppdragStatusSvar.status) {
             OppdragStatus.KVITTERT_OK -> {
                 logger.info("Oppdrag for behandling={} er kvittert OK", behandlingId)
-                kontekst.opprettNesteIverksettingstask(Iverksettingssteg.HentOppdragStatus)
+                kontekst.opprettNesteIverksettingstask()
             }
 
             OppdragStatus.LAGT_PÅ_KØ -> {

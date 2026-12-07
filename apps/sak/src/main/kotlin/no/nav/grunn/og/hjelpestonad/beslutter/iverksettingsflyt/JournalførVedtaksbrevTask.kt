@@ -35,7 +35,7 @@ class JournalførVedtaksbrevTask(
             }
         }
         logger.info("Journalføring av vedtaksbrev er ferdig for behandlingId={}", behandlingId)
-        kontekst.opprettNesteIverksettingstask(Iverksettingssteg.JournalførVedtaksbrev)
+        kontekst.opprettNesteIverksettingstask()
     }
 
     companion object {

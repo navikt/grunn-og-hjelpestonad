@@ -34,7 +34,7 @@ class DistribuerVedtaksbrevTask(
             logger.info("Distribusjon skrudd av for behandling=$behandlingId")
         }
 
-        kontekst.opprettNesteIverksettingstask(Iverksettingssteg.DistribuerVedtaksbrev)
+        kontekst.opprettNesteIverksettingstask()
     }
 
     fun distribuerVedtaksbrev(behandlingId: UUID) {

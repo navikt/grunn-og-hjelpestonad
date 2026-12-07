@@ -18,7 +18,7 @@ import kotlin.time.Duration.Companion.minutes
 
 /**
  * Sender oppdraget for en godkjent behandling til OS hvis vedtaket endrer utbetalingen. Iverksettingsflyten velger
- * neste task ut fra [no.nav.grunn.og.hjelpestonad.oppdrag.Iverksettingsresultat], se [Iverksettingssteg.IverksettOppdrag].
+ * neste task ut fra [Iverksettingsresultat], se [hentNesteIverksettingstask].
  *
  * Et nytt forsøk etter feil sender det lagrede oppdraget på nytt bare når statusen fortsatt er `OPPRETTET`. Var det
  * sendt før, svarer `familie-oppdrag-backend` med 409, og tasken går videre som om sendingen lyktes. Er statusen
@@ -41,7 +41,7 @@ class IverksettOppdragTask(
         val iverksettingsresultat = iverksettingsresultat(behandlingId)
         logger.info("Behandling={} fikk iverksettingsresultat={}", behandlingId, iverksettingsresultat::class.simpleName)
 
-        kontekst.opprettNesteIverksettingstask(Iverksettingssteg.IverksettOppdrag(iverksettingsresultat.erResultatIverksatt()), clock)
+        kontekst.opprettNesteIverksettingstask(iverksettingsresultat = iverksettingsresultat)
     }
 
     private fun iverksettingsresultat(behandlingId: UUID): Iverksettingsresultat {

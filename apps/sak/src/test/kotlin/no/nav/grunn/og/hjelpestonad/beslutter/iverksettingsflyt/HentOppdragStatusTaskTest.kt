@@ -138,5 +138,6 @@ class HentOppdragStatusTaskTest {
     private fun kontekst(payload: IverksettingTaskData) =
         mockk<TaskKontekst<IverksettingTaskData>>(relaxed = true) {
             every { this@mockk.payload } returns payload
+            every { this@mockk.task.type } returns HentOppdragStatusTask.TYPE.navn
         }
 }

@@ -1,7 +1,13 @@
 package no.nav.grunn.og.hjelpestonad.beslutter.iverksettingsflyt
 
+import efterlatte.prosessering.TaskKontekst
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
 import no.nav.grunn.og.hjelpestonad.behandling.FerdigstillBehandlingTask
+import no.nav.grunn.og.hjelpestonad.oppdrag.Iverksettingsresultat
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import java.time.Duration
 import java.util.UUID
 import kotlin.test.Test
@@ -14,42 +20,70 @@ class IverksettingsflytTest {
 
     @Test
     fun `etter pdf kommer iverksetting mot oppdrag`() {
-        assertThat(Iverksettingssteg.LagPdf.hentNesteIverksettingstask())
+        assertThat(hentNesteIverksettingstask(fullførtTasktype = LagPdfTask.TYPE.navn))
             .isEqualTo(NesteIverksettingstask(IverksettOppdragTask.TYPE))
     }
 
     @Test
     fun `sendt oppdrag venter 30 sekunder før statusen hentes`() {
-        val iverksettingssteg = Iverksettingssteg.IverksettOppdrag(true)
+        val iverksettingsresultat = Iverksettingsresultat.Sendt(oppdragResultat = mockk())
 
-        assertThat(iverksettingssteg.hentNesteIverksettingstask())
+        assertThat(hentNesteIverksettingstask(fullførtTasktype = IverksettOppdragTask.TYPE.navn, iverksettingsresultat = iverksettingsresultat))
             .isEqualTo(NesteIverksettingstask(HentOppdragStatusTask.TYPE, ventetid = Duration.ofSeconds(30)))
     }
 
     @Test
     fun `ingenting å sende går rett til journalføring`() {
-        val iverksettingssteg = Iverksettingssteg.IverksettOppdrag(false)
+        val iverksettingsresultat = Iverksettingsresultat.IngentingÅSende
 
-        assertThat(iverksettingssteg.hentNesteIverksettingstask())
+        assertThat(hentNesteIverksettingstask(fullførtTasktype = IverksettOppdragTask.TYPE.navn, iverksettingsresultat = iverksettingsresultat))
             .isEqualTo(NesteIverksettingstask(JournalførVedtaksbrevTask.TYPE))
     }
 
     @Test
     fun `kvittert oppdrag går videre til journalføring`() {
-        assertThat(Iverksettingssteg.HentOppdragStatus.hentNesteIverksettingstask())
+        assertThat(hentNesteIverksettingstask(fullførtTasktype = HentOppdragStatusTask.TYPE.navn))
             .isEqualTo(NesteIverksettingstask(JournalførVedtaksbrevTask.TYPE))
     }
 
     @Test
     fun `etter journalføring kommer distribusjon`() {
-        assertThat(Iverksettingssteg.JournalførVedtaksbrev.hentNesteIverksettingstask())
+        assertThat(hentNesteIverksettingstask(fullførtTasktype = JournalførVedtaksbrevTask.TYPE.navn))
             .isEqualTo(NesteIverksettingstask(DistribuerVedtaksbrevTask.TYPE))
     }
 
     @Test
     fun `etter distribusjon ferdigstilles behandlingen`() {
-        assertThat(Iverksettingssteg.DistribuerVedtaksbrev.hentNesteIverksettingstask())
+        assertThat(hentNesteIverksettingstask(fullførtTasktype = DistribuerVedtaksbrevTask.TYPE.navn))
             .isEqualTo(NesteIverksettingstask(FerdigstillBehandlingTask.TYPE))
+    }
+
+    @Test
+    fun `ukjent tasktype avvises uten å opprette neste task`() {
+        val kontekst =
+            mockk<TaskKontekst<IverksettingTaskData>>(relaxed = true) {
+                every { task.type } returns "ukjentTask"
+            }
+
+        assertThatThrownBy { kontekst.opprettNesteIverksettingstask() }
+            .isInstanceOf(IllegalStateException::class.java)
+            .hasMessage("Tasktype=ukjentTask har ingen neste task i iverksettingsflyten")
+
+        verify(exactly = 0) { kontekst.opprettNesteTask<Any>(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `manglende iverksettingsresultat avvises uten å opprette neste task`() {
+        val kontekst =
+            mockk<TaskKontekst<IverksettingTaskData>>(relaxed = true) {
+                every { task.type } returns IverksettOppdragTask.TYPE.navn
+            }
+
+        assertThatThrownBy { kontekst.opprettNesteIverksettingstask() }
+            .isInstanceOf(IllegalStateException::class.java)
+            .hasMessage("Iverksettingsresultat mangler for tasktype=${IverksettOppdragTask.TYPE.navn}")
+
+        verify(exactly = 0) { kontekst.opprettNesteTask<Any>(any(), any(), any(), any()) }
     }
 
     @Test

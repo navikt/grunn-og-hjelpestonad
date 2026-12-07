@@ -129,6 +129,7 @@ class JournalførVedtaksbrevTaskTest {
     private fun kontekst(behandlingId: UUID) =
         mockk<TaskKontekst<IverksettingTaskData>>(relaxed = true) {
             every { this@mockk.payload } returns IverksettingTaskData(behandlingId)
+            every { this@mockk.task.type } returns JournalførVedtaksbrevTask.TYPE.navn
         }
 
     private fun verifiserDistribusjonstaskOpprettet(

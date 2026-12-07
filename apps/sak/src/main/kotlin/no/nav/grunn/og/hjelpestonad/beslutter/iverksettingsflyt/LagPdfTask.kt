@@ -29,7 +29,7 @@ class LagPdfTask(
         }
         logger.info("Gjennomført LagPdfTask: behandlingId={}", behandlingId)
 
-        kontekst.opprettNesteIverksettingstask(Iverksettingssteg.LagPdf)
+        kontekst.opprettNesteIverksettingstask()
     }
 
     private fun lagPdf(behandlingId: UUID): ByteArray {

@@ -1,6 +1,7 @@
 package no.nav.grunn.og.hjelpestonad.beslutter.iverksettingsflyt
 
 import efterlatte.prosessering.TaskKontekst
+import io.mockk.MockKVerificationScope
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -65,11 +66,13 @@ class IverksettOppdragTaskTest {
             kontekst.opprettNesteTask(
                 type = HentOppdragStatusTask.TYPE,
                 payload = IverksettingTaskData(behandlingId),
-                triggerTid = klokke.instant().plusSeconds(30),
+                triggerTid = forventerTrettiSekundersDelayTriggertid(),
             )
         }
         verifiserIngenJournalføringstask(kontekst)
     }
+
+    private fun MockKVerificationScope.forventerTrettiSekundersDelayTriggertid(): Instant = match { klokke -> klokke > Clock.systemDefaultZone().instant().plusSeconds(29) }
 
     @Test
     fun `allerede iverksatt oppdrag på kø oppretter status-task, fordi testendepunktet ikke oppretter en`() {
@@ -86,7 +89,7 @@ class IverksettOppdragTaskTest {
             kontekst.opprettNesteTask(
                 type = HentOppdragStatusTask.TYPE,
                 payload = IverksettingTaskData(behandlingId),
-                triggerTid = klokke.instant().plusSeconds(30),
+                triggerTid = forventerTrettiSekundersDelayTriggertid(),
             )
         }
         verifiserIngenJournalføringstask(kontekst)
@@ -107,7 +110,7 @@ class IverksettOppdragTaskTest {
             kontekst.opprettNesteTask(
                 type = HentOppdragStatusTask.TYPE,
                 payload = IverksettingTaskData(behandlingId),
-                triggerTid = klokke.instant().plusSeconds(30),
+                triggerTid = forventerTrettiSekundersDelayTriggertid(),
             )
         }
         verifiserIngenJournalføringstask(kontekst)
@@ -172,7 +175,7 @@ class IverksettOppdragTaskTest {
             kontekst.opprettNesteTask(
                 type = HentOppdragStatusTask.TYPE,
                 payload = IverksettingTaskData(behandlingId),
-                triggerTid = klokke.instant().plusSeconds(30),
+                triggerTid = forventerTrettiSekundersDelayTriggertid(),
             )
         }
         verifiserIngenJournalføringstask(kontekst)
@@ -199,6 +202,7 @@ class IverksettOppdragTaskTest {
         every { totrinnskontrollService.hentSaksbehandlerSomSendteTilBeslutter(behandlingId) } returns saksbehandlerSomSendteTilBeslutter
         return mockk<TaskKontekst<IverksettingTaskData>>(relaxed = true) {
             every { this@mockk.payload } returns IverksettingTaskData(behandlingId)
+            every { this@mockk.task.type } returns IverksettOppdragTask.TYPE.navn
         }
     }
 
@@ -211,7 +215,7 @@ class IverksettOppdragTaskTest {
         behandlingId: UUID,
     ) {
         verify(exactly = 1) {
-            kontekst.opprettNesteTask(JournalførVedtaksbrevTask.TYPE, IverksettingTaskData(behandlingId), klokke.instant(), any())
+            kontekst.opprettNesteTask(JournalførVedtaksbrevTask.TYPE, IverksettingTaskData(behandlingId), any(), any())
         }
     }
 

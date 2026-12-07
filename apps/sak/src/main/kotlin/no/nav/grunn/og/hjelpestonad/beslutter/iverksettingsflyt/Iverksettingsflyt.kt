@@ -3,33 +3,10 @@ package no.nav.grunn.og.hjelpestonad.beslutter.iverksettingsflyt
 import efterlatte.prosessering.TaskKontekst
 import efterlatte.prosessering.TaskType
 import no.nav.grunn.og.hjelpestonad.behandling.FerdigstillBehandlingTask
-import no.nav.grunn.og.hjelpestonad.beslutter.iverksettingsflyt.Iverksettingssteg.DistribuerVedtaksbrev
-import no.nav.grunn.og.hjelpestonad.beslutter.iverksettingsflyt.Iverksettingssteg.HentOppdragStatus
-import no.nav.grunn.og.hjelpestonad.beslutter.iverksettingsflyt.Iverksettingssteg.IverksettOppdrag
-import no.nav.grunn.og.hjelpestonad.beslutter.iverksettingsflyt.Iverksettingssteg.JournalførVedtaksbrev
-import no.nav.grunn.og.hjelpestonad.beslutter.iverksettingsflyt.Iverksettingssteg.LagPdf
+import no.nav.grunn.og.hjelpestonad.oppdrag.Iverksettingsresultat
 import java.time.Clock
 import java.time.Duration
 import java.util.UUID
-
-/**
- * Flyten for iverksetting av et godkjent vedtak.
- * [hentNesteIverksettingstask] velger neste task.
- * [FerdigstillBehandlingTask] er siste task og oppretter ingen ny task.
- */
-sealed interface Iverksettingssteg {
-    data object LagPdf : Iverksettingssteg
-
-    data class IverksettOppdrag(
-        val harIverksattMotOppdrag: Boolean,
-    ) : Iverksettingssteg
-
-    data object HentOppdragStatus : Iverksettingssteg
-
-    data object JournalførVedtaksbrev : Iverksettingssteg
-
-    data object DistribuerVedtaksbrev : Iverksettingssteg
-}
 
 /** Felles payload for taskene i iverksettingsflyten. */
 data class IverksettingTaskData(
@@ -53,40 +30,49 @@ private val journalførVedtaksbrevTask = NesteIverksettingstask(JournalførVedta
 private val distribuerVedtaksbrevTask = NesteIverksettingstask(DistribuerVedtaksbrevTask.TYPE)
 private val ferdigstillBehandlingTask = NesteIverksettingstask(FerdigstillBehandlingTask.TYPE)
 
-fun Iverksettingssteg.hentNesteIverksettingstask(): NesteIverksettingstask =
-    when (this) {
-        LagPdf -> {
+fun hentNesteIverksettingstask(
+    fullførtTasktype: String,
+    iverksettingsresultat: Iverksettingsresultat? = null,
+): NesteIverksettingstask =
+    when (fullførtTasktype) {
+        LagPdfTask.TYPE.navn -> {
             iverksettOppdragTask
         }
 
-        is IverksettOppdrag -> {
-            when (harIverksattMotOppdrag) {
+        IverksettOppdragTask.TYPE.navn -> {
+            val påkrevdIverksettingsresultat =
+                checkNotNull(iverksettingsresultat) { "Iverksettingsresultat mangler for tasktype=$fullførtTasktype" }
+            when (påkrevdIverksettingsresultat.erResultatIverksatt()) {
                 true -> hentOppdragStatusTaskOm30Sekunder
                 false -> journalførVedtaksbrevTask
             }
         }
 
-        HentOppdragStatus -> {
+        HentOppdragStatusTask.TYPE.navn -> {
             journalførVedtaksbrevTask
         }
 
-        JournalførVedtaksbrev -> {
+        JournalførVedtaksbrevTask.TYPE.navn -> {
             distribuerVedtaksbrevTask
         }
 
-        DistribuerVedtaksbrev -> {
+        DistribuerVedtaksbrevTask.TYPE.navn -> {
             ferdigstillBehandlingTask
+        }
+
+        else -> {
+            error("Tasktype=$fullførtTasktype har ingen neste task i iverksettingsflyten")
         }
     }
 
 fun TaskKontekst<IverksettingTaskData>.opprettNesteIverksettingstask(
-    fullførtIverksettingssteg: Iverksettingssteg,
-    klokke: Clock = Clock.systemDefaultZone(),
+    iverksettingsresultat: Iverksettingsresultat? = null,
 ) {
-    val nesteIverksettingstask = fullførtIverksettingssteg.hentNesteIverksettingstask()
+    val nesteIverksettingstask = hentNesteIverksettingstask(fullførtTasktype = task.type, iverksettingsresultat = iverksettingsresultat)
+
     opprettNesteTask(
         type = nesteIverksettingstask.type,
         payload = payload,
-        triggerTid = klokke.instant().plus(nesteIverksettingstask.ventetid),
+        triggerTid = Clock.systemDefaultZone().instant().plus(nesteIverksettingstask.ventetid),
     )
 }
