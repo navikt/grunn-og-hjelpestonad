@@ -15,7 +15,12 @@ const hentInstitusjonsoppholdFraBackend = (behandlingId: string, signal: AbortSi
     path: { behandlingId },
     signal,
     throwOnError: true,
-  }).then(({ data }) => data);
+  }).then(({ data }) => {
+    if (data === undefined) {
+      throw new Error("Tomt svar ved henting av institusjonsopphold");
+    }
+    return data;
+  });
 
 export function useInstitusjonsoppholdFaktagrunnlag(behandlingId: string) {
   const [hentIndeks, settHentIndeks] = useState(0);
@@ -55,6 +60,7 @@ export function useInstitusjonsoppholdFaktagrunnlag(behandlingId: string) {
   return {
     institusjonsoppholdFaktagrunnlag: hentet.respons,
     error: hentet.error,
+    lasterLagretFaktagrunnlag: hentet.laster,
     lesLagretFaktagrunnlagPåNytt,
     innhentInstitusjonsoppholdFraInst2,
     laster: innhentFraInst2.laster,

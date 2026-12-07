@@ -28,6 +28,8 @@ export interface VilkårLeggTil {
   tekst?: string;
 }
 
+export type GrunnlagPlassering = "venstre" | "over";
+
 export interface VilkårGruppering<T> {
   grupper: VilkårPeriodeGruppe<T>[];
   åpenGruppe: string | undefined;
@@ -50,6 +52,7 @@ export function VilkårSeksjon<
   leggTil,
   gruppering,
   grunnlag,
+  grunnlagPlassering = "venstre",
   children,
   åpneVedFeil,
 }: {
@@ -62,6 +65,7 @@ export function VilkårSeksjon<
   leggTil: VilkårLeggTil;
   gruppering?: VilkårGruppering<T>;
   grunnlag?: React.ReactNode;
+  grunnlagPlassering?: GrunnlagPlassering;
   children: React.ReactNode;
   åpneVedFeil?: number;
 }) {
@@ -141,14 +145,21 @@ export function VilkårSeksjon<
             {vilkårHjemmel[nøkkel]}
           </BodyShort>
 
-          {grunnlag ? (
+          {grunnlag && grunnlagPlassering === "over" && (
+            <>
+              {grunnlag}
+              {vurderinger}
+            </>
+          )}
+
+          {grunnlag && grunnlagPlassering === "venstre" && (
             <HGrid columns={{ xs: 1, xl: 2 }} gap="space-32" align="start">
               {grunnlag}
               {vurderinger}
             </HGrid>
-          ) : (
-            vurderinger
           )}
+
+          {!grunnlag && vurderinger}
         </VStack>
       </Accordion.Content>
     </Accordion.Item>
