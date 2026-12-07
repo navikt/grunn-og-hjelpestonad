@@ -87,11 +87,13 @@ SDK for prosjektet.
 | Kommando | Hva den gjør |
 |----------|--------------|
 | `mise run verify` | Bygger og tester alle appene i rekkefølgen infotrygd, sak, frontend |
+| `mise run sak:dev` | Starter mock-miljøet og kjører sak lokalt på http://localhost:8082, som `ApplicationLocalMock` i IntelliJ |
 | `mise run sak:mock` | Starter PostgreSQL, mock-oauth2-server og WireMock |
 | `mise run sak:mock:stopp` | Stopper mock-miljøet og beholder dataene |
 | `mise run sak:mock:nullstill` | Sletter den lokale databasen og starter mock-miljøet på nytt |
 | `mise run sak:verify` | `mvn clean verify` for sak |
 | `mise run sak:format` | Formaterer Kotlin-koden i sak med ktlint |
+| `mise run infotrygd:dev` | Kjører infotrygd lokalt på http://localhost:8083 med profilen `test` og en tom database |
 | `mise run infotrygd:verify` | `mvn clean verify` for infotrygd |
 | `mise run infotrygd:format` | Formaterer Kotlin-koden i infotrygd med ktlint |
 | `mise run frontend:env` | Lager `.env` for frontend mot lokal mock-oauth2-server |

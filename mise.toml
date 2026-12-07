@@ -25,6 +25,14 @@ description = "Slett den lokale Postgres-databasen og start mock-miljøet for sa
 dir = "{{config_root}}/apps/sak"
 run = "docker compose --profile mock down --volumes && ./start-mock.sh"
 
+[tasks."sak:dev"]
+description = "Start mock-miljøet og kjør sak lokalt med profilen local-mock på http://localhost:8082"
+dir = "{{config_root}}/apps/sak"
+depends = ["sak:mock"]
+# ApplicationLocal.kt ligger i src/test, så appen må kjøres med test-classpath.
+# spring-boot:test-run kompilerer ikke selv, derfor test-compile først.
+run = "mvn test-compile spring-boot:test-run --settings .m2/maven-settings.xml -Dspring-boot.run.main-class=no.nav.grunn.og.hjelpestonad.ApplicationLocalKt"
+
 [tasks."sak:verify"]
 description = "Bygg, ktlint og tester for sak (krever GITHUB_USERNAME og GITHUB_TOKEN)"
 dir = "{{config_root}}/apps/sak"
@@ -44,6 +52,13 @@ run = "mvn antrun:run@ktlint-format"
 description = "Bygg, ktlint og tester for infotrygd (krever GITHUB_USERNAME og GITHUB_TOKEN)"
 dir = "{{config_root}}/apps/infotrygd"
 run = "mvn clean verify"
+
+[tasks."infotrygd:dev"]
+description = "Kjør infotrygd lokalt med profilen test og en tom Testcontainers-Postgres på http://localhost:8083"
+dir = "{{config_root}}/apps/infotrygd"
+# Samme oppsett som ApplicationTest: profilen test fra src/test/resources, derfor test-classpath.
+# Port 8083 fordi frontend bruker 8080 og sak 8082.
+run = "mvn test-compile spring-boot:test-run --settings .m2/maven-settings.xml -Dspring-boot.run.main-class=no.nav.grunn.og.hjelpestonad.infotrygd.ApplicationKt -Dspring-boot.run.profiles=test -Dspring-boot.run.arguments=--server.port=8083"
 
 [tasks."infotrygd:format"]
 description = "Formater Kotlin-koden i infotrygd med ktlint"
