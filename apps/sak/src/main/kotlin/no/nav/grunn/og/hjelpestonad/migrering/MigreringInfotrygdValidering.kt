@@ -24,6 +24,8 @@ enum class InfotrygdblokkeringForMigrering {
  */
 object MigreringInfotrygdValidering {
     private const val ENDRINGSKODE_FØRSTEGANGSVEDTAK = "F"
+    private val godkjenteHjemmelbokstaver = setOf("F")
+    private val godkjenteSatser = setOf(1L)
 
     fun valider(
         grunnstønader: List<InfotrygdStonadResponse>,
@@ -51,9 +53,9 @@ object MigreringInfotrygdValidering {
                 erLøpende(stønad = grunnstønadMedVedtak, vedtak = grunnstønadsvedtak)
             },
             InfotrygdblokkeringForMigrering.MANGLENDE_GODKJENT_HJEMMEL.takeUnless {
-                hjemmelbokstav?.singleOrNull()?.isLetter() == true
+                hjemmelbokstav in godkjenteHjemmelbokstaver
             },
-            InfotrygdblokkeringForMigrering.MANGLENDE_GODKJENT_SATS.takeIf { nyesteGhRegistrering?.satsGs == null },
+            InfotrygdblokkeringForMigrering.MANGLENDE_GODKJENT_SATS.takeUnless { nyesteGhRegistrering?.satsGs in godkjenteSatser },
             InfotrygdblokkeringForMigrering.MANGLENDE_TRYGDETID.takeIf { nyesteGhRegistrering?.trygdetid == null },
         )
     }

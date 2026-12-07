@@ -209,8 +209,8 @@ class MigreringInfotrygdValideringTest {
 
     @ParameterizedTest
     @NullAndEmptySource
-    @ValueSource(strings = [" ", "AB", "B  hjemmel", "1", "?"])
-    fun `blokkerer hjemmel som ikke er én bokstav`(hjemmelbokstav: String?) {
+    @ValueSource(strings = [" ", "AB", "F  hjemmel", "1", "?", "A", "B", "f"])
+    fun `blokkerer hjemmel som ikke er godkjent`(hjemmelbokstav: String?) {
         val grunnstønadsvedtak =
             løpendeFørstegangsvedtak(vedtakId = 1L).copy(
                 evaluering = InfotrygdTestdata.evaluering().copy(hjemmelbokstav = hjemmelbokstav),
@@ -240,8 +240,8 @@ class MigreringInfotrygdValideringTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["A", " b ", "Z"])
-    fun `godkjenner én hjemmelbokstav etter trimming uten krav om bestemt bokstav`(hjemmelbokstav: String) {
+    @ValueSource(strings = ["F", " F "])
+    fun `godkjenner hjemmel F etter trimming`(hjemmelbokstav: String) {
         val grunnstønadsvedtak =
             løpendeFørstegangsvedtak(vedtakId = 1L).copy(
                 evaluering = InfotrygdTestdata.evaluering().copy(hjemmelbokstav = hjemmelbokstav),
@@ -294,10 +294,10 @@ class MigreringInfotrygdValideringTest {
     }
 
     @Test
-    fun `godkjenner nyeste registrering med sats og trygdetid lik 0 uavhengig av eldre verdier`() {
-        val eldreGhRegistrering = InfotrygdTestdata.gh()
+    fun `godkjenner sats 1 og trygdetid 0 i nyeste registrering uavhengig av eldre verdier`() {
+        val eldreGhRegistrering = InfotrygdTestdata.gh().copy(satsGs = 2L)
         val nyesteGhRegistrering =
-            eldreGhRegistrering.copy(tidspunktReg = eldreGhRegistrering.tidspunktReg.plusDays(1), satsGs = 0L, trygdetid = 0L)
+            eldreGhRegistrering.copy(tidspunktReg = eldreGhRegistrering.tidspunktReg.plusDays(1), satsGs = 1L, trygdetid = 0L)
         val grunnstønadsvedtak =
             løpendeFørstegangsvedtak(vedtakId = 1L).copy(gh = listOf(nyesteGhRegistrering, eldreGhRegistrering))
 
@@ -310,7 +310,7 @@ class MigreringInfotrygdValideringTest {
     @Test
     fun `manglende sats i eldre registrering blokkerer ikke nyeste registrering`() {
         val eldreGhRegistrering = InfotrygdTestdata.gh().copy(satsGs = null)
-        val nyesteGhRegistrering = eldreGhRegistrering.copy(tidspunktReg = eldreGhRegistrering.tidspunktReg.plusDays(1), satsGs = 2L)
+        val nyesteGhRegistrering = eldreGhRegistrering.copy(tidspunktReg = eldreGhRegistrering.tidspunktReg.plusDays(1), satsGs = 1L)
         val grunnstønadsvedtak =
             løpendeFørstegangsvedtak(vedtakId = 1L).copy(gh = listOf(eldreGhRegistrering, nyesteGhRegistrering))
 
@@ -318,6 +318,20 @@ class MigreringInfotrygdValideringTest {
             MigreringInfotrygdValidering.valider(grunnstønader = listOf(grunnstønad(grunnstønadsvedtak)), hjelpestønader = emptyList())
 
         assertThat(infotrygdblokkeringer).isEmpty()
+    }
+
+    @ParameterizedTest
+    @ValueSource(longs = [0L, 2L, 3L, 4L, 5L, 6L])
+    fun `blokkerer sats som ikke er godkjent selv om eldre registrering har sats 1`(sats: Long) {
+        val eldreGhRegistrering = InfotrygdTestdata.gh()
+        val nyesteGhRegistrering = eldreGhRegistrering.copy(tidspunktReg = eldreGhRegistrering.tidspunktReg.plusDays(1), satsGs = sats)
+        val grunnstønadsvedtak =
+            løpendeFørstegangsvedtak(vedtakId = 1L).copy(gh = listOf(nyesteGhRegistrering, eldreGhRegistrering))
+
+        val infotrygdblokkeringer =
+            MigreringInfotrygdValidering.valider(grunnstønader = listOf(grunnstønad(grunnstønadsvedtak)), hjelpestønader = emptyList())
+
+        assertThat(infotrygdblokkeringer).containsExactly(InfotrygdblokkeringForMigrering.MANGLENDE_GODKJENT_SATS)
     }
 
     private fun grunnstønad(
@@ -338,7 +352,7 @@ class MigreringInfotrygdValideringTest {
     private fun løpendeFørstegangsvedtak(vedtakId: Long): InfotrygdVedtakResponse =
         InfotrygdTestdata.vedtak(
             vedtakId = vedtakId,
-            evaluering = InfotrygdTestdata.evaluering().copy(hjemmelbokstav = "B"),
+            evaluering = InfotrygdTestdata.evaluering().copy(hjemmelbokstav = "F"),
             gh = listOf(InfotrygdTestdata.gh()),
         )
 
