@@ -54,8 +54,6 @@ class InngangsvilkårStegService(
         return InngangsvilkårResultat(perioder = perioder, nesteSteg = nesteSteg)
     }
 
-    fun hentPerioder(behandlingId: UUID): List<PeriodeMedOppfylteInngangsvilkår> = PerioderMedOppfylteInngangsvilkårUtleder.utled(hentVurderteInngangsvilkår(behandlingId))
-
     private fun hentVurderteInngangsvilkår(behandlingId: UUID) =
         VurderteInngangsvilkår(
             behandlingId = behandlingId,
