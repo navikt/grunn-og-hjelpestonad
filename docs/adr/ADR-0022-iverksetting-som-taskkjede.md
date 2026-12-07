@@ -7,7 +7,7 @@
 
 Når beslutter godkjenner et vedtak, iverksetter vi det med en kjede av tasker.
 Rekkefølgen står ett sted: `hentNesteIverksettingstask` i
-`beslutter/iverksettingsflyt/Iverksettingsflyt.kt`. Taskene vet ikke hvilken
+`iverksett/iverksettingsflyt/Iverksettingsflyt.kt`. Taskene vet ikke hvilken
 task som kommer etter dem. Når en task er ferdig, kaller den
 `kontekst.opprettNesteIverksettingstask()`, og flyten velger neste task ut fra
 `kontekst.task.type`. Bare `IverksettOppdragTask` sender med
@@ -15,6 +15,11 @@ task som kommer etter dem. Når en task er ferdig, kaller den
 
 Behandlingen får status `FERDIGSTILT` først i siste task, etter at PDF,
 oppdrag, journalføring og distribusjon er fullført.
+
+Flyten, felles taskdata og taskene fra `LagPdfTask` til
+`DistribuerVedtaksbrevTask` ligger i pakken `iverksett.iverksettingsflyt`.
+Testene ligger i samme pakke under `src/test/kotlin`.
+`FerdigstillBehandlingTask` og testen til den ligger fortsatt i `behandling`.
 
 `BeslutterService.godkjennVedtak` starter kjeden. Den setter status
 `IVERKSETTER_VEDTAK`, lagrer beslutteren på brevet og oppretter første task med
