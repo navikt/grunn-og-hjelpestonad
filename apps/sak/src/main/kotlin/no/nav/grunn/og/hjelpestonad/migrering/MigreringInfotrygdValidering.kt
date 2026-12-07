@@ -56,7 +56,7 @@ object MigreringInfotrygdValidering {
                 hjemmelbokstav in godkjenteHjemmelbokstaver
             },
             InfotrygdblokkeringForMigrering.MANGLENDE_GODKJENT_SATS.takeUnless { nyesteGhRegistrering?.satsGs in godkjenteSatser },
-            InfotrygdblokkeringForMigrering.MANGLENDE_TRYGDETID.takeIf { nyesteGhRegistrering?.trygdetid == null },
+            InfotrygdblokkeringForMigrering.MANGLENDE_TRYGDETID.takeUnless { nyesteGhRegistrering?.trygdetid in 1L..40L },
         )
     }
 

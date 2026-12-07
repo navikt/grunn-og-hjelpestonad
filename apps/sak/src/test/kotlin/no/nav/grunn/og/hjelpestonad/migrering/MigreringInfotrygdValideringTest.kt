@@ -294,10 +294,10 @@ class MigreringInfotrygdValideringTest {
     }
 
     @Test
-    fun `godkjenner sats 1 og trygdetid 0 i nyeste registrering uavhengig av eldre verdier`() {
+    fun `godkjenner sats 1 og gyldig trygdetid i nyeste registrering uavhengig av eldre verdier`() {
         val eldreGhRegistrering = InfotrygdTestdata.gh().copy(satsGs = 2L)
         val nyesteGhRegistrering =
-            eldreGhRegistrering.copy(tidspunktReg = eldreGhRegistrering.tidspunktReg.plusDays(1), satsGs = 1L, trygdetid = 0L)
+            eldreGhRegistrering.copy(tidspunktReg = eldreGhRegistrering.tidspunktReg.plusDays(1), satsGs = 1L, trygdetid = 1L)
         val grunnstønadsvedtak =
             løpendeFørstegangsvedtak(vedtakId = 1L).copy(gh = listOf(nyesteGhRegistrering, eldreGhRegistrering))
 
@@ -332,6 +332,36 @@ class MigreringInfotrygdValideringTest {
             MigreringInfotrygdValidering.valider(grunnstønader = listOf(grunnstønad(grunnstønadsvedtak)), hjelpestønader = emptyList())
 
         assertThat(infotrygdblokkeringer).containsExactly(InfotrygdblokkeringForMigrering.MANGLENDE_GODKJENT_SATS)
+    }
+
+    @ParameterizedTest
+    @ValueSource(longs = [-1L, 0L, 41L, Long.MAX_VALUE])
+    fun `blokkerer trygdetid utenfor 1 til 40 i nyeste registrering`(trygdetid: Long) {
+        val eldreGhRegistrering = InfotrygdTestdata.gh()
+        val nyesteGhRegistrering =
+            eldreGhRegistrering.copy(tidspunktReg = eldreGhRegistrering.tidspunktReg.plusDays(1), trygdetid = trygdetid)
+        val grunnstønadsvedtak =
+            løpendeFørstegangsvedtak(vedtakId = 1L).copy(gh = listOf(nyesteGhRegistrering, eldreGhRegistrering))
+
+        val infotrygdblokkeringer =
+            MigreringInfotrygdValidering.valider(grunnstønader = listOf(grunnstønad(grunnstønadsvedtak)), hjelpestønader = emptyList())
+
+        assertThat(infotrygdblokkeringer).containsExactly(InfotrygdblokkeringForMigrering.MANGLENDE_TRYGDETID)
+    }
+
+    @ParameterizedTest
+    @ValueSource(longs = [1L, 20L, 40L])
+    fun `godkjenner trygdetid fra 1 til 40 i nyeste registrering`(trygdetid: Long) {
+        val eldreGhRegistrering = InfotrygdTestdata.gh(trygdetid = 0L)
+        val nyesteGhRegistrering =
+            eldreGhRegistrering.copy(tidspunktReg = eldreGhRegistrering.tidspunktReg.plusDays(1), trygdetid = trygdetid)
+        val grunnstønadsvedtak =
+            løpendeFørstegangsvedtak(vedtakId = 1L).copy(gh = listOf(eldreGhRegistrering, nyesteGhRegistrering))
+
+        val infotrygdblokkeringer =
+            MigreringInfotrygdValidering.valider(grunnstønader = listOf(grunnstønad(grunnstønadsvedtak)), hjelpestønader = emptyList())
+
+        assertThat(infotrygdblokkeringer).isEmpty()
     }
 
     private fun grunnstønad(
