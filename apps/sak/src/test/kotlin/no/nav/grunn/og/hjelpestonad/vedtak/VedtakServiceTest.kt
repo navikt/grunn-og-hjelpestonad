@@ -16,7 +16,6 @@ import no.nav.grunn.og.hjelpestonad.behandling.BehandlingStegService
 import no.nav.grunn.og.hjelpestonad.beslutter.BeslutterService
 import no.nav.grunn.og.hjelpestonad.beslutter.TotrinnskontrollService
 import no.nav.grunn.og.hjelpestonad.beslutter.dto.BeslutteVedtakRequest
-import no.nav.grunn.og.hjelpestonad.beslutter.iverksettingsflyt.IverksettOppdragTask
 import no.nav.grunn.og.hjelpestonad.beslutter.ÅrsakUnderkjent
 import no.nav.grunn.og.hjelpestonad.brev.BrevService
 import no.nav.grunn.og.hjelpestonad.endringshistorikk.EndringshistorikkService
@@ -24,6 +23,7 @@ import no.nav.grunn.og.hjelpestonad.felles.UgyldigInput
 import no.nav.grunn.og.hjelpestonad.felles.sikkerhet.SikkerhetContext
 import no.nav.grunn.og.hjelpestonad.infrastruktur.exception.Feil
 import no.nav.grunn.og.hjelpestonad.infrastruktur.exception.IkkeAnsvarligSaksbehandlerFeil
+import no.nav.grunn.og.hjelpestonad.iverksett.iverksettingsflyt.IverksettOppdragTask
 import no.nav.grunn.og.hjelpestonad.oppgave.AnsvarligSaksbehandlerService
 import no.nav.grunn.og.hjelpestonad.oppgave.Oppgave
 import no.nav.grunn.og.hjelpestonad.oppgave.OppgaveService

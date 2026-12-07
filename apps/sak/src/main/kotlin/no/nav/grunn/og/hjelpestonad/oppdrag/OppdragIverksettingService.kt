@@ -11,7 +11,7 @@ import java.util.UUID
  * Sender oppdraget for en behandling til OS gjennom `familie-oppdrag-backend`.
  *
  * Oppdraget lages, kjedes og lagres først (se [UtbetalingsoppdragService.lagOgLagreUtbetalingsoppdrag]), og sendes
- * etterpå. Kvitteringen fra OS kommer asynkront og hentes med [hentStatus], fra [no.nav.grunn.og.hjelpestonad.beslutter.iverksettingsflyt.HentOppdragStatusTask] eller
+ * etterpå. Kvitteringen fra OS kommer asynkront og hentes med [hentStatus], fra [no.nav.grunn.og.hjelpestonad.iverksett.iverksettingsflyt.HentOppdragStatusTask] eller
  * testendepunktet.
  */
 @Service

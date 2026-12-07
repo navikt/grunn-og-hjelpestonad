@@ -2,7 +2,7 @@ package no.nav.grunn.og.hjelpestonad.behandling
 
 import efterlatte.prosessering.TaskKontekst
 import efterlatte.prosessering.TaskStep
-import no.nav.grunn.og.hjelpestonad.beslutter.iverksettingsflyt.IverksettingTaskData
+import no.nav.grunn.og.hjelpestonad.iverksett.iverksettingsflyt.IverksettingTaskData
 import no.nav.grunn.og.hjelpestonad.task.lagTaskType
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service

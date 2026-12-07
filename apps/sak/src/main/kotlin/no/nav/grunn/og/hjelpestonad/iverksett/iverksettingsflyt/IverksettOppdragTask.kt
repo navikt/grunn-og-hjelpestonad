@@ -1,4 +1,4 @@
-package no.nav.grunn.og.hjelpestonad.beslutter.iverksettingsflyt
+package no.nav.grunn.og.hjelpestonad.iverksett.iverksettingsflyt
 
 import efterlatte.prosessering.RetryPolicy
 import efterlatte.prosessering.TaskKontekst
@@ -12,7 +12,6 @@ import no.nav.grunn.og.hjelpestonad.vedtak.VedtakService
 import no.nav.grunn.og.hjelpestonad.vedtak.endrerUtbetaling
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
-import java.time.Clock
 import java.util.UUID
 import kotlin.time.Duration.Companion.minutes
 
@@ -27,7 +26,6 @@ import kotlin.time.Duration.Companion.minutes
 @Service
 class IverksettOppdragTask(
     private val oppdragIverksettingService: OppdragIverksettingService,
-    private val clock: Clock = Clock.systemDefaultZone(),
     private val vedtakService: VedtakService,
     private val totrinnskontrollService: TotrinnskontrollService,
 ) : TaskStep<IverksettingTaskData> {

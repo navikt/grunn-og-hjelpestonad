@@ -1,4 +1,4 @@
-package no.nav.grunn.og.hjelpestonad.beslutter.iverksettingsflyt
+package no.nav.grunn.og.hjelpestonad.iverksett.iverksettingsflyt
 
 import efterlatte.prosessering.TaskKontekst
 import io.mockk.every
@@ -28,16 +28,24 @@ class IverksettingsflytTest {
     fun `sendt oppdrag venter 30 sekunder før statusen hentes`() {
         val iverksettingsresultat = Iverksettingsresultat.Sendt(oppdragResultat = mockk())
 
-        assertThat(hentNesteIverksettingstask(fullførtTasktype = IverksettOppdragTask.TYPE.navn, iverksettingsresultat = iverksettingsresultat))
-            .isEqualTo(NesteIverksettingstask(HentOppdragStatusTask.TYPE, ventetid = Duration.ofSeconds(30)))
+        assertThat(
+            hentNesteIverksettingstask(
+                fullførtTasktype = IverksettOppdragTask.TYPE.navn,
+                iverksettingsresultat = iverksettingsresultat,
+            ),
+        ).isEqualTo(NesteIverksettingstask(HentOppdragStatusTask.TYPE, ventetid = Duration.ofSeconds(30)))
     }
 
     @Test
     fun `ingenting å sende går rett til journalføring`() {
         val iverksettingsresultat = Iverksettingsresultat.IngentingÅSende
 
-        assertThat(hentNesteIverksettingstask(fullførtTasktype = IverksettOppdragTask.TYPE.navn, iverksettingsresultat = iverksettingsresultat))
-            .isEqualTo(NesteIverksettingstask(JournalførVedtaksbrevTask.TYPE))
+        assertThat(
+            hentNesteIverksettingstask(
+                fullførtTasktype = IverksettOppdragTask.TYPE.navn,
+                iverksettingsresultat = iverksettingsresultat,
+            ),
+        ).isEqualTo(NesteIverksettingstask(JournalførVedtaksbrevTask.TYPE))
     }
 
     @Test

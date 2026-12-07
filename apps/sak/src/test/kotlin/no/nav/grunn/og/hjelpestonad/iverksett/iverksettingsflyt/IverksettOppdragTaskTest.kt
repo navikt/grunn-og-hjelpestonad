@@ -1,4 +1,4 @@
-package no.nav.grunn.og.hjelpestonad.beslutter.iverksettingsflyt
+package no.nav.grunn.og.hjelpestonad.iverksett.iverksettingsflyt
 
 import efterlatte.prosessering.TaskKontekst
 import io.mockk.MockKVerificationScope
@@ -22,16 +22,14 @@ import org.junit.jupiter.api.Test
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneOffset
 import java.util.UUID
 import kotlin.time.Duration.Companion.minutes
 
 class IverksettOppdragTaskTest {
     private val vedtakService = mockk<VedtakService>()
     private val oppdragIverksettingService = mockk<OppdragIverksettingService>()
-    private val klokke = Clock.fixed(Instant.parse("2026-11-13T20:00:00Z"), ZoneOffset.UTC)
     private val totrinnskontrollService = mockk<TotrinnskontrollService>()
-    private val task = IverksettOppdragTask(oppdragIverksettingService, klokke, vedtakService, totrinnskontrollService)
+    private val task = IverksettOppdragTask(oppdragIverksettingService, vedtakService, totrinnskontrollService)
 
     @Test
     fun `feil ved sending prøves igjen etter 15 minutter uten å opprette statustask`() {

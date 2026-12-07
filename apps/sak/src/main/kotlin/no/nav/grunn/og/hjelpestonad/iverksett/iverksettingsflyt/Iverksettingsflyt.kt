@@ -1,4 +1,4 @@
-package no.nav.grunn.og.hjelpestonad.beslutter.iverksettingsflyt
+package no.nav.grunn.og.hjelpestonad.iverksett.iverksettingsflyt
 
 import efterlatte.prosessering.TaskKontekst
 import efterlatte.prosessering.TaskType

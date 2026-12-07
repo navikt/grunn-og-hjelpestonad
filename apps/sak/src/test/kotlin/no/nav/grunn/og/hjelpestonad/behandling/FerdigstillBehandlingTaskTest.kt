@@ -4,7 +4,7 @@ import efterlatte.prosessering.TaskKontekst
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
-import no.nav.grunn.og.hjelpestonad.beslutter.iverksettingsflyt.IverksettingTaskData
+import no.nav.grunn.og.hjelpestonad.iverksett.iverksettingsflyt.IverksettingTaskData
 import org.assertj.core.api.Assertions.assertThat
 import java.util.UUID
 import kotlin.test.Test
