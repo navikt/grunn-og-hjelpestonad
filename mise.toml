@@ -84,10 +84,9 @@ depends = ["frontend:install"]
 run = "pnpm run dev"
 
 [tasks."frontend:verify"]
-description = "Generer API-klienten hvis sak kjører, så lint, typesjekk, tester og bygg for frontend"
+description = "Generer API-klienten, så lint, typesjekk, tester og bygg for frontend"
 dir = "{{config_root}}/apps/frontend"
-depends = ["frontend:install", "frontend:api:hvis-sak-kjorer"]
-wait_for = ["sak:verify"]
+depends = ["frontend:install", "frontend:api"]
 run = [
   "pnpm run lint",
   "pnpm run typecheck",
@@ -97,26 +96,35 @@ run = [
 ]
 
 [tasks."frontend:api"]
-description = "Generer API-klienten fra backendens OpenAPI (krever at sak kjører på port 8082)"
+description = "Generer API-klienten fra sak. Starter sak som daemon hvis den ikke svarer på port 8082."
 dir = "{{config_root}}/apps/frontend"
 depends = ["frontend:install"]
-run = "pnpm run generate:api"
-
-[tasks."frontend:api:hvis-sak-kjorer"]
-description = "Som frontend:api, men hopper over med en advarsel når sak ikke kjører"
-hide = true
-dir = "{{config_root}}/apps/frontend"
-depends = ["frontend:install"]
-# Venter på sak:verify når begge er med i samme kjøring, slik at frontend kommer etter sak.
+# Venter på sak:verify når begge er med i samme kjøring. Ellers kan `mvn clean`
+# slette target/ mens daemonen kompilerer og starter sak.
 wait_for = ["sak:verify"]
+# Sjekker porten selv i stedet for `daemons = "sak"`. Da gjenbrukes en sak som
+# allerede kjører i IntelliJ eller med `mise run sak:dev`, uten at en ny instans
+# kompilerer og krasjer på opptatt port.
 run = '''
-if curl --silent --fail --max-time 2 --output /dev/null http://localhost:8082/v3/api-docs; then
-  pnpm run generate:api
-else
-  echo "ADVARSEL: sak svarer ikke på http://localhost:8082. API-klienten er IKKE generert på nytt." >&2
-  echo "Frontend sjekkes mot klienten som ligger i app/api/generated." >&2
+if ! curl --silent --fail --max-time 2 --output /dev/null http://localhost:8082/v3/api-docs; then
+  echo "sak svarer ikke på port 8082. Starter sak midlertidig for å generere API-klienten."
+  # Stopp sak igjen når oppgaven er ferdig, også hvis genereringen feiler.
+  # En sak som allerede kjørte, i IntelliJ eller med `mise run sak:dev`, får stå.
+  trap 'mise daemons stop sak' EXIT
+  mise daemons start sak
 fi
+pnpm run generate:api
 '''
+
+# ---------- daemons ----------
+# Daemons er eksperimentelt i mise og krever pitchfork, som mise installerer selv.
+
+[settings]
+experimental = true
+
+[daemons.sak]
+task = "sak:dev"
+ready_cmd = { run = "curl --silent --fail --output /dev/null http://localhost:8082/v3/api-docs", timeout = "2m" }
 
 # ---------- alle ----------
 

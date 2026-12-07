@@ -98,8 +98,12 @@ SDK for prosjektet.
 | `mise run infotrygd:format` | Formaterer Kotlin-koden i infotrygd med ktlint |
 | `mise run frontend:env` | Lager `.env` for frontend mot lokal mock-oauth2-server |
 | `mise run frontend:dev` | Installerer avhengigheter og starter frontend på http://localhost:8080 |
-| `mise run frontend:verify` | Genererer API-klienten hvis sak kjører på port 8082, og kjører så lint, typesjekk, tester og bygg for frontend |
-| `mise run frontend:api` | Genererer API-klienten fra backendens OpenAPI. Feiler hvis sak ikke kjører. |
+| `mise run frontend:verify` | Genererer API-klienten, og kjører så lint, typesjekk, tester og bygg for frontend |
+| `mise run frontend:api` | Genererer API-klienten fra sak. Kjører ikke sak på port 8082, starter den sak midlertidig og stopper den igjen etterpå. |
+
+Kjører sak allerede, i IntelliJ eller med `mise run sak:dev`, bruker `frontend:api` den og lar
+den kjøre videre. Er det `frontend:api` som starter sak, tar første kjøring 30–60 sekunder.
+Oppsettet bruker [daemons](https://mise.jdx.dev/daemons.html), som er eksperimentelt i mise.
 
 ## Kom i gang
 
