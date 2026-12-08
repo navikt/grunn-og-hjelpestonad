@@ -195,7 +195,6 @@ class EndepunktRegisterTest {
                 "BeslutterController#sendTilBeslutter",
                 "BeslutterController#besluttVedtak",
                 "BeslutterController#hentTotrinnskontrollStatus",
-                "BrevController#lagBrevTask",
                 "BrevController#mellomlagreBrev",
                 "BrevController#hentMellomlagretBrev",
                 "BrevmottakerController#hentBrevmottakere",
@@ -209,10 +208,11 @@ class EndepunktRegisterTest {
                 "PdlFaktagrunnlagController#hentMedlemskapFaktagrunnlag",
                 "PdlFaktagrunnlagController#hentFalskIdentitet",
                 "PdlFaktagrunnlagController#innhentFaktagrunnlagFraPdl",
+                "Inst2FaktagrunnlagController#hentInstitusjonsoppholdFaktagrunnlag",
+                "Inst2FaktagrunnlagController#innhentFaktagrunnlagFraInst2",
                 "InfotrygdController#hentStønaderForPerson",
                 "InfotrygdController#hentGjeldendePerioderForPerson",
-                "IverksettVedtaksbrevController#lagIverksettVedtaksbrevTask",
-                "IverksettVedtaksbrevController#distribuerVedtaksbrev",
+                "MigreringController#validerMigrering",
                 "OppdragSimuleringController#simulerMotOppdrag",
                 "OppdragSimuleringController#hentSimulering",
                 "OppdragIverksettingController#iverksettMotOppdrag",
@@ -258,6 +258,7 @@ class EndepunktRegisterTest {
                 "InfotrygdController#hentStønaderForPerson",
                 "InfotrygdController#hentGjeldendePerioderForPerson",
                 "InngangsvilkårStegController#hentPerioderMedOppfylteInngangsvilkår",
+                "Inst2FaktagrunnlagController#hentInstitusjonsoppholdFaktagrunnlag",
                 "OppdragSimuleringController#hentSimulering",
                 "OppgaveController#hentAnsvarligSaksbehandler",
                 "PdlFaktagrunnlagController#hentMedlemskapFaktagrunnlag",
@@ -277,10 +278,7 @@ class EndepunktRegisterTest {
         private val BESLUTTER_HANDLINGER =
             setOf(
                 "BeslutterController#besluttVedtak",
-                "BrevController#lagBrevTask",
                 "FordelOppgaveController#fordelOppgave",
-                "IverksettVedtaksbrevController#lagIverksettVedtaksbrevTask",
-                "IverksettVedtaksbrevController#distribuerVedtaksbrev",
             )
 
         private val BESLUTTER_SLIPPER_INN = LESETILGANG_SLIPPER_INN + BESLUTTER_HANDLINGER

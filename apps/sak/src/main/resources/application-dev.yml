@@ -6,6 +6,11 @@ oppdrag:
         # Midlertidig: endepunkt for å teste iverksetting mot oppdrag. Skal ikke settes i prod.
         testendepunkt-aktivert: true
 
+migrering:
+    pdl-kontroll:
+        # PDL i dev har ikke personene fra Infotrygd i dev.
+        aktivert: false
+
 unleash:
     enabled: true
     api:

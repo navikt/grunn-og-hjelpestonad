@@ -76,6 +76,10 @@ Actuator eksponerer liveness og readiness på `/internal/health/liveness` og
 `/internal/health/readiness`. Prometheus-metrikker er tilgjengelige på
 `/internal/prometheus` og inkluderer Spring Boot-, JVM-, database- og Kafka-metrikker.
 
+`Korrelasjonsfilter` legger den aktive OpenTelemetry-spanens trace-ID i MDC som
+`trace_id`, slik at logger, klientkall og tasks (`metadata.traceId`) bruker samme ID.
+Uten gyldig span brukes en UUID for loggkorrelasjon, ikke Tempo-sporing.
+
 ## Prosessering i efterlatte-verktoy (kun dev)
 
 Tasks i dev finnes i [efterlatte-verktoy](https://efterlatte-verktoy.intern.dev.nav.no),

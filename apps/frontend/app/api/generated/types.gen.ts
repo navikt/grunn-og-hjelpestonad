@@ -446,6 +446,25 @@ export type OpplysningResponse = {
     beskrivelse: string;
 };
 
+export type InstitusjonsoppholdFaktagrunnlagResponse = {
+    hentetTidspunkt?: string | null;
+    institusjonsopphold: Array<InstitusjonsoppholdResponse>;
+};
+
+export type InstitusjonsoppholdResponse = {
+    oppholdId: number;
+    institusjonstype?: string | null;
+    kategori?: string | null;
+    varighet?: string | null;
+    startdato: string;
+    faktiskSluttdato?: string | null;
+    forventetSluttdato?: string | null;
+    forventetGjenopptagelsesdato?: string | null;
+    tilleggsinformasjon?: string | null;
+    kilde: string;
+    endringstidspunkt?: string | null;
+};
+
 export type OpprettRequest = {
     fagsakId: string;
 };
@@ -1072,6 +1091,21 @@ export type InnhentFaktagrunnlagFraPdlResponses = {
 
 export type InnhentFaktagrunnlagFraPdlResponse = InnhentFaktagrunnlagFraPdlResponses[keyof InnhentFaktagrunnlagFraPdlResponses];
 
+export type InnhentFaktagrunnlagFraInst2Data = {
+    body?: never;
+    path: {
+        behandlingId: string;
+    };
+    query?: never;
+    url: '/api/behandling/{behandlingId}/faktagrunnlag/inst2';
+};
+
+export type InnhentFaktagrunnlagFraInst2Responses = {
+    200: InstitusjonsoppholdFaktagrunnlagResponse;
+};
+
+export type InnhentFaktagrunnlagFraInst2Response = InnhentFaktagrunnlagFraInst2Responses[keyof InnhentFaktagrunnlagFraInst2Responses];
+
 export type OpprettBehandlingData = {
     body: OpprettRequest;
     path?: never;
@@ -1453,6 +1487,21 @@ export type HentFalskIdentitetResponses = {
 };
 
 export type HentFalskIdentitetResponse = HentFalskIdentitetResponses[keyof HentFalskIdentitetResponses];
+
+export type HentInstitusjonsoppholdFaktagrunnlagData = {
+    body?: never;
+    path: {
+        behandlingId: string;
+    };
+    query?: never;
+    url: '/api/behandling/{behandlingId}/faktagrunnlag/inst2/institusjonsopphold';
+};
+
+export type HentInstitusjonsoppholdFaktagrunnlagResponses = {
+    200: InstitusjonsoppholdFaktagrunnlagResponse;
+};
+
+export type HentInstitusjonsoppholdFaktagrunnlagResponse = HentInstitusjonsoppholdFaktagrunnlagResponses[keyof HentInstitusjonsoppholdFaktagrunnlagResponses];
 
 export type HentBehandlingerData = {
     body?: never;

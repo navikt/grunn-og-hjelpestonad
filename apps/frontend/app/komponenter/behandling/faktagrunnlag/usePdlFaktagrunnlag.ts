@@ -25,7 +25,7 @@ const hentFalskIdentitetFraBackend = (behandlingId: string, signal: AbortSignal)
     ({ data }) => data
   );
 
-function useHentetFaktagrunnlag<Respons>(
+export function useHentetFaktagrunnlag<Respons>(
   behandlingId: string,
   hentIndeks: number,
   hentRespons: (behandlingId: string, signal: AbortSignal) => Promise<Respons>

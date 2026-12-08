@@ -1,9 +1,9 @@
 package no.nav.grunn.og.hjelpestonad.oppgave
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties
+import efterlatte.prosessering.Sporing
 import no.nav.grunn.og.hjelpestonad.texas.TexasClient
 import org.slf4j.LoggerFactory
-import org.slf4j.MDC
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Component
@@ -37,7 +37,7 @@ class OppgaveClient(
                     .uri(API_BASE_URL)
                     .headers { headers ->
                         headers.setBearerAuth(maskinToken)
-                        headers.set("X-Correlation-ID", correlationId())
+                        headers.set("X-Correlation-ID", hentKorrelasjonsId())
                     }.body(oppgaveRequest)
                     .retrieve()
                     .body<OppgaveDto>()
@@ -79,7 +79,7 @@ class OppgaveClient(
                 .uri("$API_BASE_URL/{oppgaveId}", oppgaveId)
                 .headers { headers ->
                     headers.setBearerAuth(maskinToken)
-                    headers.set("X-Correlation-ID", correlationId())
+                    headers.set("X-Correlation-ID", hentKorrelasjonsId())
                 }.retrieve()
                 .body(OppgaveDto::class.java)
         }.also { response ->
@@ -152,7 +152,7 @@ class OppgaveClient(
                 .uri("$API_BASE_URL/{oppgaveId}", oppgaveId)
                 .headers { headers ->
                     headers.setBearerAuth(maskinToken)
-                    headers.set("X-Correlation-ID", correlationId())
+                    headers.set("X-Correlation-ID", hentKorrelasjonsId())
                 }.body(body)
                 .retrieve()
                 .body<OppgaveDto>()
@@ -173,7 +173,7 @@ class OppgaveClient(
             throw e
         }
 
-    private fun correlationId(): String = MDC.get("callId") ?: UUID.randomUUID().toString()
+    private fun hentKorrelasjonsId(): String = Sporing.gjeldendeTraceId() ?: UUID.randomUUID().toString()
 
     companion object {
         private const val API_BASE_URL = "/api/v1/oppgaver"

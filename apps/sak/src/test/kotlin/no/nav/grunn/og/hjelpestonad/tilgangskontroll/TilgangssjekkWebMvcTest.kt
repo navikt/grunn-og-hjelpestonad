@@ -13,6 +13,10 @@ import no.nav.grunn.og.hjelpestonad.behandling.oppretteBehandling.OpprettBehandl
 import no.nav.grunn.og.hjelpestonad.endringshistorikk.EndringshistorikkService
 import no.nav.grunn.og.hjelpestonad.fagsak.FagsakController
 import no.nav.grunn.og.hjelpestonad.fagsak.FagsakService
+import no.nav.grunn.og.hjelpestonad.faktagrunnlag.inst2.Inst2Faktagrunnlag
+import no.nav.grunn.og.hjelpestonad.faktagrunnlag.inst2.Inst2FaktagrunnlagController
+import no.nav.grunn.og.hjelpestonad.faktagrunnlag.inst2.Inst2FaktagrunnlagService
+import no.nav.grunn.og.hjelpestonad.faktagrunnlag.inst2.Inst2Institusjonsopphold
 import no.nav.grunn.og.hjelpestonad.faktagrunnlag.pdl.PdlFaktagrunnlag
 import no.nav.grunn.og.hjelpestonad.faktagrunnlag.pdl.PdlFaktagrunnlagController
 import no.nav.grunn.og.hjelpestonad.faktagrunnlag.pdl.PdlFaktagrunnlagService
@@ -40,6 +44,7 @@ import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.ResultActionsDsl
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
 
@@ -56,6 +61,7 @@ import java.util.UUID
         FagsakController::class,
         BehandlingController::class,
         PdlFaktagrunnlagController::class,
+        Inst2FaktagrunnlagController::class,
     ],
 )
 @ContextConfiguration(classes = [ApplicationLocalSetup::class])
@@ -98,9 +104,82 @@ class TilgangssjekkWebMvcTest {
     @MockkBean
     private lateinit var pdlFaktagrunnlagService: PdlFaktagrunnlagService
 
+    @MockkBean
+    private lateinit var inst2FaktagrunnlagService: Inst2FaktagrunnlagService
+
     private val avslag = ManglerTilgangTilPersonFeil(avvisningskode = null)
     private val behandlingId = UUID.randomUUID()
     private val falskIdentitetUrl = "/api/behandling/$behandlingId/faktagrunnlag/pdl/falsk-identitet"
+    private val institusjonsoppholdUrl = "/api/behandling/$behandlingId/faktagrunnlag/inst2/institusjonsopphold"
+    private val hentInst2PåNyttUrl = "/api/behandling/$behandlingId/faktagrunnlag/inst2"
+
+    @Test
+    fun `avslag ved opprettelse gir 403, og behandlingen og tasken mot inst2 opprettes ikke`() {
+        every { tilgangService.validerTilgangTilFagsak(any()) } throws avslag
+
+        mockMvc.postJson("/api/behandling/opprett", """{"fagsakId":"${UUID.randomUUID()}"}""").forventAvslag()
+
+        verify(exactly = 0) { opprettBehandlingService.opprettBehandling(any()) }
+    }
+
+    @Test
+    fun `avslag gir 403 på institusjonsopphold, og grunnlaget leses ikke`() {
+        every { tilgangService.validerTilgangTilBehandling(behandlingId) } throws avslag
+
+        mockMvc.get(institusjonsoppholdUrl).forventAvslag()
+
+        verify(exactly = 0) { inst2FaktagrunnlagService.hent(any()) }
+    }
+
+    @Test
+    fun `avslag gir 403 på henting fra inst2 på nytt, og inst2 kalles ikke`() {
+        every { tilgangService.validerTilgangTilBehandling(behandlingId) } throws avslag
+
+        mockMvc.post(hentInst2PåNyttUrl) { with(csrf()) }.forventAvslag()
+
+        verify(exactly = 0) { inst2FaktagrunnlagService.innhentFaktagrunnlagFraInst2(any<UUID>()) }
+    }
+
+    @Test
+    @WithMockUser(roles = ["LESETILGANG"])
+    fun `lesetilgang får ikke hente fra inst2 på nytt, og tilgangen sjekkes ikke`() {
+        mockMvc.post(hentInst2PåNyttUrl) { with(csrf()) }.andExpect { status { isForbidden() } }
+
+        verify(exactly = 0) { tilgangService.validerTilgangTilBehandling(any()) }
+        verify(exactly = 0) { inst2FaktagrunnlagService.innhentFaktagrunnlagFraInst2(any<UUID>()) }
+    }
+
+    @Test
+    @WithMockUser(roles = ["LESETILGANG"])
+    fun `lesetilgang får institusjonsoppholdene nyeste først med no-store`() {
+        every { tilgangService.validerTilgangTilBehandling(behandlingId) } just Runs
+        every { inst2FaktagrunnlagService.hent(behandlingId) } returns
+            Inst2Faktagrunnlag(
+                hentetTidspunkt = LocalDateTime.of(2026, 11, 25, 9, 12),
+                institusjonsopphold = listOf(institusjonsopphold(oppholdId = 1, startdato = LocalDate.of(2020, 1, 1)), institusjonsopphold(oppholdId = 2, startdato = LocalDate.of(2024, 1, 1))),
+            )
+
+        mockMvc.get(institusjonsoppholdUrl).andExpect {
+            status { isOk() }
+            header { string(HttpHeaders.CACHE_CONTROL, "no-store") }
+            jsonPath("$.hentetTidspunkt") { exists() }
+            jsonPath("$.institusjonsopphold[0].oppholdId") { value(2) }
+            jsonPath("$.institusjonsopphold[1].oppholdId") { value(1) }
+        }
+    }
+
+    @Test
+    fun `ikke hentet fra inst2 gir 200 uten hentetTidspunkt og tom liste`() {
+        every { tilgangService.validerTilgangTilBehandling(behandlingId) } just Runs
+        every { inst2FaktagrunnlagService.hent(behandlingId) } returns null
+
+        mockMvc.get(institusjonsoppholdUrl).andExpect {
+            status { isOk() }
+            header { string(HttpHeaders.CACHE_CONTROL, "no-store") }
+            jsonPath("$.hentetTidspunkt") { doesNotExist() }
+            jsonPath("$.institusjonsopphold") { isEmpty() }
+        }
+    }
 
     @Test
     fun `behandlingId i stien gir 403 ved avslag`() {
@@ -218,6 +297,25 @@ class TilgangssjekkWebMvcTest {
             jsonPath("$.melding") { value(TilgangService.MANGLER_TILGANG_MELDING) }
         }
     }
+
+    // Syntetiske data: ingen fødselsnummer eller navn, bare felt som endepunktet leser.
+    private fun institusjonsopphold(
+        oppholdId: Long,
+        startdato: LocalDate,
+    ) = Inst2Institusjonsopphold(
+        behandlingId = behandlingId,
+        oppholdId = oppholdId,
+        institusjonstype = "HS",
+        kategori = "H",
+        varighet = "L",
+        startdato = startdato,
+        faktiskSluttdato = null,
+        forventetSluttdato = null,
+        forventetGjenopptagelsesdato = null,
+        tilleggsinformasjon = null,
+        kilde = "INNRAPPORTERING",
+        endringstidspunkt = null,
+    )
 
     // Syntetiske data: ingen fødselsnummer eller navn, bare felt som endepunktet leser.
     private fun grunnlagMedFalskIdentitet(erFalsk: Boolean) =

@@ -8,6 +8,7 @@ import no.nav.grunn.og.hjelpestonad.behandling.BehandlingStatus
 import no.nav.grunn.og.hjelpestonad.behandling.LagBehandleSakOppgaveTask
 import no.nav.grunn.og.hjelpestonad.endringshistorikk.EndringType
 import no.nav.grunn.og.hjelpestonad.endringshistorikk.EndringshistorikkService
+import no.nav.grunn.og.hjelpestonad.faktagrunnlag.inst2.HentInstitusjonsoppholdFraInst2Task
 import no.nav.grunn.og.hjelpestonad.faktagrunnlag.pdl.PdlFaktagrunnlagService
 import no.nav.grunn.og.hjelpestonad.felles.sikkerhet.SikkerhetContext
 import no.nav.grunn.og.hjelpestonad.infrastruktur.exception.Feil
@@ -64,6 +65,7 @@ class OpprettBehandlingService(
         )
 
         pdlFaktagrunnlagService.innhentFaktagrunnlagFraPdl(behandling)
+        taskService.opprett(HentInstitusjonsoppholdFraInst2Task.TYPE, behandling.id)
 
         return behandling
     }
