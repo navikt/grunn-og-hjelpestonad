@@ -99,6 +99,7 @@ class DokumentklienterTest {
         wireMockServer.stubFor(
             post(urlEqualTo("/rest/v1/distribuerjournalpost"))
                 .withRequestBody(matchingJsonPath("$.bestillendeFagsystem", equalTo("GRUNN_OG_HJELP")))
+                .withRequestBody(matchingJsonPath("$.dokumentProdApp", equalTo("GRUNN_OG_HJELP")))
                 .withHeader("Authorization", equalTo("Bearer maskin-token"))
                 .willReturn(jsonResponse("""{"bestillingsId":"bestilling-1"}""")),
         )
@@ -107,7 +108,7 @@ class DokumentklienterTest {
             DistribuerJournalpostRequest(
                 journalpostId = "journalpost-1",
                 bestillendeFagsystem = Fagsystem.GRUNN_OG_HJELP,
-                dokumentProdApp = "grunn-og-hjelpestonad",
+                dokumentProdApp = "GRUNN_OG_HJELP",
                 distribusjonstype = Distribusjonstype.VEDTAK,
             ),
         )

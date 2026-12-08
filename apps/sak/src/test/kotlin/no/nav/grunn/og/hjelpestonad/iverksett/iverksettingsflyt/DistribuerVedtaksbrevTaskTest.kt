@@ -42,7 +42,10 @@ class DistribuerVedtaksbrevTaskTest {
                     match {
                         it.journalpostId == journalpostId &&
                             it.distribusjonstype == Distribusjonstype.VEDTAK &&
-                            it.bestillendeFagsystem == Fagsystem.GRUNN_OG_HJELP
+                            it.bestillendeFagsystem == Fagsystem.GRUNN_OG_HJELP &&
+                            it.dokumentProdApp == "GRUNN_OG_HJELP" &&
+                            // Dokdist krever at dokumentProdApp er 20 tegn eller mindre.
+                            it.dokumentProdApp.length <= 20
                     },
                 )
             }
