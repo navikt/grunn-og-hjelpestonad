@@ -1,5 +1,6 @@
 package no.nav.grunn.og.hjelpestonad.config
 
+import efterlatte.prosessering.Sporing
 import efterlatte.prosessering.Status
 import efterlatte.prosessering.TaskRepository
 import efterlatte.prosessering.spring.TaskService
@@ -22,6 +23,7 @@ import tools.jackson.module.kotlin.jacksonObjectMapper
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 import java.util.UUID
+import javax.sql.DataSource
 
 @Import(SpringTransaksjonTaskRepositoryTest.KorrelasjonstestController::class)
 class SpringTransaksjonTaskRepositoryTest : SpringContextTest() {
@@ -55,6 +57,12 @@ class SpringTransaksjonTaskRepositoryTest : SpringContextTest() {
 
     @Autowired
     private lateinit var prosesseringRepository: ProsesseringRepository
+
+    @Autowired
+    private lateinit var dataSource: DataSource
+
+    @Autowired
+    private lateinit var transactionManager: PlatformTransactionManager
 
     @Test
     fun `bruker adapteren og ikke bibliotekets standardrepository`() {
@@ -153,14 +161,59 @@ class SpringTransaksjonTaskRepositoryTest : SpringContextTest() {
     }
 
     @Test
-    fun `exception som kastes videre har verken cause eller opprinnelig melding`() {
-        val feil =
-            runCatching {
-                taskRepository.iEgenTransaksjon { error("hemmelig-detalj") }
-            }.exceptionOrNull()
+    fun `exception som kastes videre har verken cause, suppressed eller meldinger fra årsakskjeden`() {
+        val opprinneligException =
+            IllegalStateException("hemmelig-melding", IllegalArgumentException("hemmelig-årsak")).apply {
+                addSuppressed(IllegalStateException("hemmelig-suppressed"))
+            }
 
-        assertThat(feil).isInstanceOf(TaskStegFeiletException::class.java).hasNoCause()
-        assertThat(feil?.message).doesNotContain("hemmelig-detalj").contains("IllegalStateException")
+        val taskStegFeiletException =
+            assertThrows<TaskStegFeiletException> {
+                taskRepository.iEgenTransaksjon<Unit> { throw opprinneligException }
+            }
+
+        assertThat(taskStegFeiletException).hasNoCause()
+        assertThat(taskStegFeiletException.suppressed).isEmpty()
+        assertThat(taskStegFeiletException.stackTraceToString())
+            .doesNotContain("hemmelig-melding", "hemmelig-årsak", "hemmelig-suppressed")
+    }
+
+    @Test
+    fun `exception som kastes videre viser klassene i årsakskjeden og stacken der feilen oppsto`() {
+        val opprinneligException = IllegalStateException("hemmelig-melding", IllegalArgumentException("hemmelig-årsak"))
+
+        val taskStegFeiletException =
+            assertThrows<TaskStegFeiletException> {
+                taskRepository.iEgenTransaksjon<Unit> { throw opprinneligException }
+            }
+
+        assertThat(taskStegFeiletException.message)
+            .isEqualTo("Task-steg feilet: IllegalStateException → IllegalArgumentException. Se team logs.")
+        assertThat(taskStegFeiletException.stackTrace).isEqualTo(opprinneligException.stackTrace)
+    }
+
+    @Test
+    fun `exception som kastes videre lenker til team logs for trace-ID-en motoren har satt`() {
+        val traceId = "c3a78dd65cf52cfa23da3153b151debc"
+        val teamLogsLenke = TeamLogsLenke(appnavn = "grunn-og-hjelpestonad", gcpProsjekt = "grunn-og-hjelp-dev-bda6")
+        val taskRepositoryMedTeamLogsLenke =
+            SpringTransaksjonTaskRepository(
+                delegate = taskRepository,
+                dataSource = dataSource,
+                transactionTemplate = TransactionTemplate(transactionManager),
+                teamLogsLenke = teamLogsLenke,
+            )
+
+        val taskStegFeiletException =
+            assertThrows<TaskStegFeiletException> {
+                Sporing.kjorMedTraceId(traceId) {
+                    taskRepositoryMedTeamLogsLenke.iEgenTransaksjon<Unit> { error("hemmelig-melding") }
+                }
+            }
+
+        assertThat(taskStegFeiletException.message).isEqualTo(
+            "Task-steg feilet: IllegalStateException. Se team logs:\n${teamLogsLenke.forTraceId(traceId)}",
+        )
     }
 
     /** Trigger-tid i morgen, så motoren ikke plukker tasken mens testen kjører. */

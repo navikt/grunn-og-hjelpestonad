@@ -1,11 +1,13 @@
 package no.nav.grunn.og.hjelpestonad.config
 
+import efterlatte.prosessering.Sporing
 import efterlatte.prosessering.TaskRepository
 import efterlatte.prosessering.Transaksjon
 import efterlatte.prosessering.postgres.JdbcTransaksjon
 import efterlatte.prosessering.postgres.PostgresTaskRepository
 import efterlatte.prosessering.spring.ProsesseringProperties
 import org.slf4j.LoggerFactory
+import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.jdbc.datasource.DataSourceUtils
@@ -24,11 +26,14 @@ class ProsesseringConfig {
         dataSource: DataSource,
         transactionManager: PlatformTransactionManager,
         properties: ProsesseringProperties,
+        @Value("\${NAIS_APP_NAME:}") appnavn: String,
+        @Value("\${GOOGLE_CLOUD_PROJECT:}") gcpProsjekt: String,
     ): TaskRepository =
         SpringTransaksjonTaskRepository(
             delegate = PostgresTaskRepository(dataSource = dataSource, skjema = properties.skjema),
             dataSource = dataSource,
             transactionTemplate = TransactionTemplate(transactionManager),
+            teamLogsLenke = TeamLogsLenke(appnavn = appnavn, gcpProsjekt = gcpProsjekt),
         )
 }
 
@@ -41,13 +46,15 @@ class ProsesseringConfig {
  *
  * Exceptions fra steget kan inneholde personopplysninger, for eksempel feilsvar fra dokarkiv.
  * Biblioteket logger exceptionen til vanlig logg og lagrer stacktrace i kjørehistorikken.
- * Vi logger den fullstendig til team logs og kaster videre en exception uten `cause`,
- * suppressed-unntak og opprinnelig melding.
+ * Vi logger den fullstendig til team logs og kaster videre en skjermet kopi, se
+ * [TaskStegFeiletException.skjermetKopiAv]. Kopien lenker til team logs for trace-ID-en
+ * som motoren har satt i MDC, den samme som loggmeldingen får.
  */
 class SpringTransaksjonTaskRepository(
     private val delegate: TaskRepository,
     private val dataSource: DataSource,
     private val transactionTemplate: TransactionTemplate,
+    private val teamLogsLenke: TeamLogsLenke,
 ) : TaskRepository by delegate {
     override fun <T> iEgenTransaksjon(block: (Transaksjon) -> T): T =
         try {
@@ -62,7 +69,10 @@ class SpringTransaksjonTaskRepository(
             } as T
         } catch (e: Exception) {
             secureLogger.warn("Task-steg feilet", e)
-            throw TaskStegFeiletException("Task-steg feilet (${e::class.simpleName}). Se team logs.")
+            throw TaskStegFeiletException.skjermetKopiAv(
+                opprinneligException = e,
+                lenkeTilTeamLogs = teamLogsLenke.forTraceId(Sporing.gjeldendeTraceId()),
+            )
         }
 
     private companion object {
@@ -70,6 +80,30 @@ class SpringTransaksjonTaskRepository(
     }
 }
 
-class TaskStegFeiletException(
+/**
+ * Har bare klassenavnene i årsakskjeden og stackframes fra den opprinnelige exceptionen,
+ * slik at kjørehistorikken viser hvor steget feilet. Meldinger, `cause` og suppressed-unntak
+ * holdes utenfor fordi de kan inneholde personopplysninger.
+ */
+class TaskStegFeiletException private constructor(
     melding: String,
-) : RuntimeException(melding)
+) : RuntimeException(melding) {
+    companion object {
+        private const val MAKS_ANTALL_I_ÅRSAKSKJEDEN = 5
+
+        fun skjermetKopiAv(
+            opprinneligException: Throwable,
+            lenkeTilTeamLogs: String?,
+        ): TaskStegFeiletException {
+            val årsakskjede =
+                generateSequence(opprinneligException) { it.cause }
+                    .take(MAKS_ANTALL_I_ÅRSAKSKJEDEN)
+                    .toList()
+            val klassenavnIÅrsakskjeden =
+                årsakskjede.joinToString(separator = " → ") { it.javaClass.name.substringAfterLast('.') }
+            val henvisningTilTeamLogs = lenkeTilTeamLogs?.let { "Se team logs:\n$it" } ?: "Se team logs."
+            return TaskStegFeiletException("Task-steg feilet: $klassenavnIÅrsakskjeden. $henvisningTilTeamLogs")
+                .apply { stackTrace = opprinneligException.stackTrace }
+        }
+    }
+}
