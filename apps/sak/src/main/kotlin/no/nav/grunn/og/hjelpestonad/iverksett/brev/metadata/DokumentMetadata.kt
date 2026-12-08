@@ -22,8 +22,8 @@ sealed interface Dokumentmetadata {
 enum class Behandlingstema(
     @JsonValue val value: String,
 ) {
-    Barnetilsyn("ab0028"),
-    Skolepenger("ab0177"),
+    Grunnstønad("ab0132"),
+    Hjelpestønad("ab0138"),
     ;
 
     companion object {
@@ -37,6 +37,6 @@ enum class Behandlingstema(
 
 fun Dokumenttype.tilMetadata(): Dokumentmetadata =
     when (this) {
-        Dokumenttype.VEDTAKSBREV_BARNETILSYN -> BarnetilsynVedtaksbrevMetadata
-        Dokumenttype.VEDTAKSBREV_SKOLEPENGER -> SkolepengerVedtaksbrevMetadata
+        Dokumenttype.VEDTAKSBREV_GRUNNSTØNAD -> GrunnstønadVedtaksbrevMetadata
+        Dokumenttype.VEDTAKSBREV_HJELPESTØNAD -> HjelpestønadVedtaksbrevMetadata
     }

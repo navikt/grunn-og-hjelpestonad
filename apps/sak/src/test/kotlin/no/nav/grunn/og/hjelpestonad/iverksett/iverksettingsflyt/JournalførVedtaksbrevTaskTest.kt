@@ -152,8 +152,8 @@ class JournalførVedtaksbrevTaskTest {
                 idType = AvsenderMottakerIdType.FNR,
                 navn = "Test Person",
             ),
-        tema = "EYO",
-        tittel = "Vedtak om innvilget stønad til barnetilsyn",
+        tema = "GRU",
+        tittel = "Vedtak om grunnstønad",
         eksternReferanseId = "$behandlingId-vedtaksbrev-mottaker$mottakerIndeks",
     )
 

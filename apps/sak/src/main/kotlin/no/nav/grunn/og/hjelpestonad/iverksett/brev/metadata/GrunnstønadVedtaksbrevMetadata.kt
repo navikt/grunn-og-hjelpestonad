@@ -7,14 +7,14 @@ import no.nav.grunn.og.hjelpestonad.iverksett.brev.domene.JournalpostType
 import org.springframework.stereotype.Component
 
 @Component
-object SkolepengerVedtaksbrevMetadata : Dokumentmetadata {
+object GrunnstønadVedtaksbrevMetadata : Dokumentmetadata {
     override val journalpostType: JournalpostType = JournalpostType.UTGAAENDE
     override val fagsakSystem: Fagsystem = Fagsystem.EY
-    override val tema: String = "EYO"
-    override val behandlingstema: Behandlingstema = Behandlingstema.Skolepenger
+    override val tema: String = "GRU"
+    override val behandlingstema: Behandlingstema = Behandlingstema.Grunnstønad
     override val kanal: String? = null
-    override val dokumenttype: Dokumenttype = Dokumenttype.VEDTAKSBREV_SKOLEPENGER
+    override val dokumenttype: Dokumenttype = Dokumenttype.VEDTAKSBREV_GRUNNSTØNAD
     override val tittel: String? = null
-    override val brevkode: String = "EYO_BREV_SKOLEPENGER_VEDTAK"
+    override val brevkode: String = "GRU_BREV_GRUNNSTONAD_VEDTAK"
     override val dokumentKategori: Dokumentkategori = Dokumentkategori.VB
 }

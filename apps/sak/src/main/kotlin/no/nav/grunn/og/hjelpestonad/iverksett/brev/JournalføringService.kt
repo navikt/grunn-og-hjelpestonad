@@ -84,8 +84,8 @@ class JournalføringService(
 
     fun vedtaksbrevForStønadType(stønadType: StønadType): Dokumenttype =
         when (stønadType) {
-            StønadType.GRUNNSTØNAD -> Dokumenttype.VEDTAKSBREV_BARNETILSYN
-            StønadType.HJELPESTØNAD -> Dokumenttype.VEDTAKSBREV_SKOLEPENGER
+            StønadType.GRUNNSTØNAD -> Dokumenttype.VEDTAKSBREV_GRUNNSTØNAD
+            StønadType.HJELPESTØNAD -> Dokumenttype.VEDTAKSBREV_HJELPESTØNAD
         }
 
     fun hentVariantformat(dokument: Dokument): String =
@@ -97,8 +97,8 @@ class JournalføringService(
 
     fun lagStønadtypeTekst(stønadstype: StønadType): String =
         when (stønadstype) {
-            StønadType.GRUNNSTØNAD -> "stønad til barnetilsyn"
-            StønadType.HJELPESTØNAD -> "stønad til skolepenger"
+            StønadType.GRUNNSTØNAD -> "grunnstønad"
+            StønadType.HJELPESTØNAD -> "hjelpestønad"
         }
 
     private fun Brevmottaker.tilAvsenderMottaker(): AvsenderMottaker =
