@@ -79,7 +79,7 @@ class JournalføringServiceTest {
         assertThat(result[0].behandlingstema).isEqualTo("ab0132")
         assertThat(result[0].dokumenter.single().brevkode).isEqualTo("GRU_BREV_GRUNNSTONAD_VEDTAK")
         assertThat(result[0].dokumenter.single().tittel).isEqualTo("Vedtak om grunnstønad")
-        assertThat(result[0].sak?.fagsaksystem).isEqualTo(Fagsystem.EY)
+        assertThat(result[0].sak?.fagsaksystem).isEqualTo(Fagsystem.GRUNN_OG_HJELP)
         assertThat(result[0].avsenderMottaker?.id).isEqualTo(personident)
         assertThat(result[0].avsenderMottaker?.idType).isEqualTo(AvsenderMottakerIdType.FNR)
         assertThat(result[0].avsenderMottaker?.navn).isEqualTo("Ola Nordmann")
@@ -118,7 +118,7 @@ class JournalføringServiceTest {
             assertThat(journalpostRequest.behandlingstema).isEqualTo("ab0138")
             assertThat(journalpostRequest.dokumenter.single().brevkode).isEqualTo("GRU_BREV_HJELPESTONAD_VEDTAK")
             assertThat(journalpostRequest.dokumenter.single().tittel).isEqualTo("Vedtak om hjelpestønad")
-            assertThat(journalpostRequest.sak?.fagsaksystem).isEqualTo(Fagsystem.EY)
+            assertThat(journalpostRequest.sak?.fagsaksystem).isEqualTo(Fagsystem.GRUNN_OG_HJELP)
         }
         assertThat(result[0].eksternReferanseId).isEqualTo("$behandlingId-vedtaksbrev-mottaker-0")
         assertThat(result[1].eksternReferanseId).isEqualTo("$behandlingId-vedtaksbrev-mottaker-1")

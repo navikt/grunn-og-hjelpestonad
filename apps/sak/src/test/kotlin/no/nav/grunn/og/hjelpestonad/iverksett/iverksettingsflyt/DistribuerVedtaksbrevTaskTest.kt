@@ -8,6 +8,7 @@ import no.nav.grunn.og.hjelpestonad.behandling.FerdigstillBehandlingTask
 import no.nav.grunn.og.hjelpestonad.iverksett.brev.DokdistClient
 import no.nav.grunn.og.hjelpestonad.iverksett.brev.JournalpostForBehandlingService
 import no.nav.grunn.og.hjelpestonad.iverksett.brev.domene.Distribusjonstype
+import no.nav.grunn.og.hjelpestonad.iverksett.brev.domene.Fagsystem
 import no.nav.grunn.og.hjelpestonad.unleash.FeatureToggle
 import no.nav.grunn.og.hjelpestonad.unleash.UnleashService
 import org.assertj.core.api.Assertions.assertThatThrownBy
@@ -39,7 +40,9 @@ class DistribuerVedtaksbrevTaskTest {
             verify(exactly = 1) {
                 dokdistClient.distribuerDokument(
                     match {
-                        it.journalpostId == journalpostId && it.distribusjonstype == Distribusjonstype.VEDTAK
+                        it.journalpostId == journalpostId &&
+                            it.distribusjonstype == Distribusjonstype.VEDTAK &&
+                            it.bestillendeFagsystem == Fagsystem.GRUNN_OG_HJELP
                     },
                 )
             }

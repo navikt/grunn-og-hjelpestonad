@@ -59,7 +59,7 @@ class JournalføringService(
         val mottakere = brevmottakerService.hentBrevmottakere(behandlingId)
         val dokarkivBruker = DokarkivBruker(BrukerIdType.FNR, personident)
         val sak =
-            Sak(fagsakId = fagsak.eksternId.toString(), sakstype = "FAGSAK", fagsaksystem = Fagsystem.EY)
+            Sak(fagsakId = fagsak.eksternId.toString(), sakstype = "FAGSAK", fagsaksystem = Fagsystem.GRUNN_OG_HJELP)
         val dokumenter = listOf(mapTilArkivdokument(dokument))
         val journalpostRequester = mutableListOf<JournalpostRequest>()
         require(mottakere.isNotEmpty()) { "Ingen brevmottakere funnet for behandlingId=$behandlingId" }

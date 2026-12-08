@@ -3,6 +3,7 @@ package no.nav.grunn.og.hjelpestonad.iverksett.brev
 import com.github.tomakehurst.wiremock.WireMockServer
 import com.github.tomakehurst.wiremock.client.WireMock.aResponse
 import com.github.tomakehurst.wiremock.client.WireMock.equalTo
+import com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath
 import com.github.tomakehurst.wiremock.client.WireMock.post
 import com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration
@@ -97,6 +98,7 @@ class DokumentklienterTest {
     fun `distribuerer dokument med maskintoken`() {
         wireMockServer.stubFor(
             post(urlEqualTo("/rest/v1/distribuerjournalpost"))
+                .withRequestBody(matchingJsonPath("$.bestillendeFagsystem", equalTo("GRUNN_OG_HJELP")))
                 .withHeader("Authorization", equalTo("Bearer maskin-token"))
                 .willReturn(jsonResponse("""{"bestillingsId":"bestilling-1"}""")),
         )
@@ -104,7 +106,7 @@ class DokumentklienterTest {
         dokdistClient.distribuerDokument(
             DistribuerJournalpostRequest(
                 journalpostId = "journalpost-1",
-                bestillendeFagsystem = Fagsystem.EY,
+                bestillendeFagsystem = Fagsystem.GRUNN_OG_HJELP,
                 dokumentProdApp = "grunn-og-hjelpestonad",
                 distribusjonstype = Distribusjonstype.VEDTAK,
             ),
