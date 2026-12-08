@@ -109,17 +109,20 @@ class KonsistensavstemmingStatusTest : SpringContextTest() {
     }
 
     @Test
-    fun `tom avstemming oppretter avslutning etter start`() {
-        val konsistensavstemmingsplan = konsistensavstemmingsplan(antallBatcher = 0)
-        opprettOgStart(konsistensavstemmingsplan)
+    fun `tom plan avvises før avstemmingen opprettes og startes`() {
+        assertThatThrownBy {
+            opprettOgStart(konsistensavstemmingsplan(antallBatcher = 0))
+        }.isInstanceOf(IllegalStateException::class.java)
+            .hasMessage("Konsistensavstemmingsplan kan ikke være tom")
+
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM konsistensavstemming", Int::class.java)).isZero()
         assertThat(antallTasker(ForberedKonsistensavstemmingBatchTask.TYPE.navn)).isZero()
-        assertThat(antallTasker(AvsluttKonsistensavstemmingTask.TYPE.navn)).isEqualTo(1)
-        avslutt(konsistensavstemmingsplan.tilAvsluttData())
-        verify(exactly = 1) { oppdragClient.konsistensavstem(any(), false, true, konsistensavstemmingsplan.transaksjonId) }
+        assertThat(antallTasker(AvsluttKonsistensavstemmingTask.TYPE.navn)).isZero()
+        verify(exactly = 0) { oppdragClient.konsistensavstem(any(), any(), any(), any()) }
     }
 
     @Test
-    fun `batch uten løpende oppdrag fullføres og avsluttes uten datasending`() {
+    fun `batch uten data stopper uten fullføring eller avslutning`() {
         val konsistensavstemmingsplan = konsistensavstemmingsplan(antallBatcher = 1)
         val batch = konsistensavstemmingsplan.lagBatch(batchnummer = 1)!!
         opprettOgStart(konsistensavstemmingsplan)
@@ -127,15 +130,18 @@ class KonsistensavstemmingStatusTest : SpringContextTest() {
         every { konsistensavstemmingService.lagAvstemmingsgrunnlagForBatch(batch) } returns taskData(batch)
         val forberedTask = ForberedKonsistensavstemmingBatchTask(konsistensavstemmingService, konsistensavstemmingStatusService)
         repeat(2) {
-            taskRepository.iEgenTransaksjon { transaksjon ->
-                forberedTask.utfor(kontekst(transaksjon, batch))
-            }
+            assertThatThrownBy {
+                taskRepository.iEgenTransaksjon { transaksjon ->
+                    forberedTask.utfor(kontekst(transaksjon, batch))
+                }
+            }.isInstanceOf(TaskStegFeiletException::class.java)
         }
-        assertThat(antallTasker(AvsluttKonsistensavstemmingTask.TYPE.navn)).isEqualTo(1)
+        assertThat(antallTasker(AvsluttKonsistensavstemmingTask.TYPE.navn)).isZero()
         assertThat(antallTasker(SendKonsistensavstemmingBatchTask.TYPE.navn)).isZero()
-        verify(exactly = 1) { konsistensavstemmingService.lagAvstemmingsgrunnlagForBatch(batch) }
+        verify(exactly = 2) { konsistensavstemmingService.lagAvstemmingsgrunnlagForBatch(batch) }
+        verify(exactly = 0) { oppdragClient.konsistensavstem(any(), false, true, batch.transaksjonId) }
         taskRepository.iEgenTransaksjon {
-            assertThat(konsistensavstemmingStatusRepository.hentOgLåsBatch(batch)).isEqualTo(KonsistensavstemmingBatchStatus.FULLFØRT)
+            assertThat(konsistensavstemmingStatusRepository.hentOgLåsBatch(batch)).isEqualTo(KonsistensavstemmingBatchStatus.OPPRETTET)
         }
     }
 
@@ -190,7 +196,7 @@ class KonsistensavstemmingStatusTest : SpringContextTest() {
 
     private fun avslutt(avsluttData: KonsistensavstemmingAvsluttData) =
         taskRepository.iEgenTransaksjon { transaksjon ->
-            AvsluttKonsistensavstemmingTask(oppdragClient, konsistensavstemmingStatusService).utfor(kontekst(transaksjon, avsluttData))
+            AvsluttKonsistensavstemmingTask(oppdragClient, konsistensavstemmingStatusService, mockk(relaxed = true)).utfor(kontekst(transaksjon, avsluttData))
         }
 
     private fun taskData(batch: KonsistensavstemmingBatchData) =

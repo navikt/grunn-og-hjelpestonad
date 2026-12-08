@@ -286,6 +286,8 @@ class EndepunktRegisterTest {
         // Prosessering har gruppekrav uten personsjekk (ADR-0009); øvrige peker ikke på en person.
         private val UTEN_PERSONSJEKK =
             setOf(
+                // Aktivering gjelder hele avstemmingskjeden og beskyttes av prosesseringsrollen i sikkerhetsfilteret.
+                "KonsistensavstemmingController#aktiver",
                 "ProsesseringController#hentStatusoversikt",
                 "ProsesseringController#hentTyper",
                 "ProsesseringController#hentTasks",

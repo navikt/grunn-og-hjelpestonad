@@ -126,30 +126,121 @@ internal class OppdragResultatRepositoryTest : SpringContextTest() {
     }
 
     @Test
+    fun `forsinket avstemming bruker avtalt tidspunkt og ignorerer senere opphør og uavklarte oppdrag`() {
+        val avstemmingstidspunkt = LocalDateTime.of(2025, 3, 1, 22, 0)
+        val fagsak = opprettFagsak()
+        val innvilgetBehandling = opprettBehandling(fagsak)
+        lagreTilkjentYtelse(innvilgetBehandling, andelTilkjentYtelse(innvilgetBehandling, 1000, "2025-01-01", "2025-06-30"))
+        iverksettOgKvitter(innvilgetBehandling)
+        jdbcTemplate.update("UPDATE oppdrag_resultat SET opprettet_tid = ? WHERE behandling_id = ?", avstemmingstidspunkt, innvilgetBehandling.id)
+
+        val opphørtBehandling = opprettBehandling(fagsak)
+        lagreTilkjentYtelse(opphørtBehandling)
+        iverksettOgKvitter(opphørtBehandling)
+        jdbcTemplate.update("UPDATE oppdrag_resultat SET opprettet_tid = ? WHERE behandling_id = ?", avstemmingstidspunkt.plusDays(1), opphørtBehandling.id)
+
+        val senereFagsak = opprettFagsak("02020299998")
+        val senereBehandling = opprettBehandling(senereFagsak)
+        oppdragResultatRepository.insert(oppdragResultat(senereBehandling, oppdrag(senereBehandling), setOf(andel(senereBehandling))))
+        jdbcTemplate.update("UPDATE oppdrag_resultat SET opprettet_tid = ? WHERE behandling_id = ?", avstemmingstidspunkt.plusDays(1), senereBehandling.id)
+        val konsistensavstemmingService =
+            KonsistensavstemmingService(
+                oppdragResultatRepository,
+                fagsakService,
+                mockk<TaskService>(),
+                konsistensavstemmingStatusRepository,
+                Clock.fixed(Instant.parse("2025-03-03T12:00:00Z"), ZoneId.of("Europe/Oslo")),
+            )
+
+        val konsistensavstemmingsplan =
+            konsistensavstemmingService.opprettAvstemmingsplan(
+                transaksjonId = UUID.randomUUID(),
+                avstemmingstidspunkt = avstemmingstidspunkt,
+            )
+        val konsistensavstemmingTaskData = konsistensavstemmingService.lagAvstemmingsgrunnlagForBatch(konsistensavstemmingsplan.lagBatch(batchnummer = 1)!!)
+
+        assertThat(konsistensavstemmingsplan.behandlingIderPerBatch).containsExactlyEntriesOf(mapOf(1 to listOf(innvilgetBehandling.id)))
+        assertThat(konsistensavstemmingTaskData.konsistensavstemmingRequest.avstemmingstidspunkt).isEqualTo(avstemmingstidspunkt)
+        assertThat(
+            konsistensavstemmingTaskData.konsistensavstemmingRequest.utbetalingsoppdrag
+                .single()
+                .utbetalingsperiode
+                .single()
+                .vedtakdatoTom,
+        ).isEqualTo(LocalDate.of(2025, 6, 30))
+    }
+
+    @Test
     fun `uavklart siste oppdrag stopper klargjøringen av avstemmingen`() {
         val fagsak = opprettFagsak()
         val behandling = opprettBehandling(fagsak)
         oppdragResultatRepository.insert(oppdragResultat(behandling, oppdrag(behandling), setOf(andel(behandling))))
         val konsistensavstemmingService = KonsistensavstemmingService(oppdragResultatRepository, fagsakService, mockk<TaskService>(), konsistensavstemmingStatusRepository)
 
-        assertThatThrownBy { konsistensavstemmingService.opprettAvstemmingsplan(UUID.randomUUID()) }
-            .isInstanceOf(IllegalStateException::class.java)
+        assertThatThrownBy {
+            konsistensavstemmingService.opprettAvstemmingsplan(
+                transaksjonId = UUID.randomUUID(),
+                avstemmingstidspunkt = oppdragResultatRepository.hentAvstemmingstidspunktIDatabasen(),
+            )
+        }.isInstanceOf(IllegalStateException::class.java)
             .hasMessageContaining("siste oppdrag på alle fagsaker er avklart")
     }
 
     @Test
-    fun `avstemming finner siste oppdrag også ved fullt opphør og uavklart status`() {
+    fun `avstemming utelater fullt opphør uten å velge eldre oppdrag og oppdager uavklart opphør`() {
         val fagsak = opprettFagsak()
         val førsteBehandling = opprettBehandling(fagsak)
         val sisteBehandling = opprettBehandling(fagsak)
         oppdragResultatRepository.insert(oppdragResultat(førsteBehandling, oppdrag(førsteBehandling), setOf(andel(førsteBehandling))).copy(status = OppdragStatus.KVITTERT_OK))
-        val sisteOppdragResultat = oppdragResultatRepository.insert(oppdragResultat(sisteBehandling, oppdrag(sisteBehandling), emptySet()))
+        oppdragResultatRepository.insert(oppdragResultat(sisteBehandling, oppdrag(sisteBehandling), emptySet()))
+        jdbcTemplate.update("UPDATE oppdrag_resultat SET opprettet_tid = ? WHERE behandling_id = ?", LocalDateTime.of(2025, 1, 1, 0, 0), førsteBehandling.id)
         val annenFagsak = opprettFagsak("02020299998")
         val annenBehandling = opprettBehandling(annenFagsak)
         val annetOppdragResultat = oppdragResultatRepository.insert(oppdragResultat(annenBehandling, oppdrag(annenBehandling), setOf(andel(annenBehandling))))
 
-        assertThat(oppdragResultatRepository.finnSisteOppdragTilAvstemming(oppdragResultatRepository.hentAvstemmingstidspunktIDatabasen()).map { it.behandlingId })
-            .containsExactlyInAnyOrder(sisteOppdragResultat.behandlingId, annetOppdragResultat.behandlingId)
+        val oppdragOpprettetTilOgMed = oppdragResultatRepository.hentAvstemmingstidspunktIDatabasen()
+        assertThat(oppdragResultatRepository.finnSisteOppdragTilAvstemming(oppdragOpprettetTilOgMed, LocalDate.of(2025, 3, 1)).map { it.behandlingId })
+            .containsExactly(annetOppdragResultat.behandlingId)
+        oppdragResultatRepository.oppdaterStatus(annenBehandling.id, OppdragStatus.KVITTERT_OK, kvitteringsmelding = null)
+        assertThat(oppdragResultatRepository.harUavklarteOppdragTilAvstemming(oppdragOpprettetTilOgMed, OppdragStatus.FERDIG)).isTrue()
+    }
+
+    @Test
+    fun `avstemming velger åpne og fremtidige andeler og andeler som utløper på avstemmingsdatoen`() {
+        val avstemmingsdato = LocalDate.of(2026, 12, 1)
+        val andelerPerFagsak =
+            listOf(
+                avstemmingsdato.minusDays(1) to 1000,
+                avstemmingsdato to 1000,
+                avstemmingsdato.plusMonths(2) to 1000,
+                null to 1000,
+                null to 0,
+            )
+        val behandlinger =
+            andelerPerFagsak.mapIndexed { indeks, andelData ->
+                val fagsak = opprettFagsak("0101019999$indeks")
+                val behandling = opprettBehandling(fagsak)
+                val utbetalingsandel =
+                    andel(behandling).copy(
+                        fom = if (indeks == 2) avstemmingsdato.plusMonths(1) else avstemmingsdato.minusMonths(1),
+                        tom = andelData.first,
+                        beløp = andelData.second,
+                    )
+                oppdragResultatRepository.insert(oppdragResultat(behandling, oppdrag(behandling), setOf(utbetalingsandel)).copy(status = OppdragStatus.KVITTERT_OK))
+                behandling
+            }
+
+        val oppdragReferanser =
+            oppdragResultatRepository.finnSisteOppdragTilAvstemming(
+                oppdragOpprettetTilOgMed = oppdragResultatRepository.hentAvstemmingstidspunktIDatabasen(),
+                avstemmingsdato = avstemmingsdato,
+            )
+
+        assertThat(oppdragReferanser.map { it.behandlingId }).containsExactlyInAnyOrder(
+            behandlinger[1].id,
+            behandlinger[2].id,
+            behandlinger[3].id,
+        )
     }
 
     @Test
@@ -159,7 +250,7 @@ internal class OppdragResultatRepositoryTest : SpringContextTest() {
             List(3) { indeks ->
                 val fagsak = opprettFagsak("0101019999$indeks")
                 val behandling = opprettBehandling(fagsak)
-                oppdragResultatRepository.insert(oppdragResultat(behandling, oppdrag(behandling), emptySet()).copy(status = OppdragStatus.KVITTERT_OK))
+                oppdragResultatRepository.insert(oppdragResultat(behandling, oppdrag(behandling), setOf(andel(behandling).copy(tom = avstemmingstidspunkt.toLocalDate()))).copy(status = OppdragStatus.KVITTERT_OK))
                 jdbcTemplate.update("UPDATE oppdrag_resultat SET opprettet_tid = ? WHERE behandling_id = ?", avstemmingstidspunkt.minusDays(1), behandling.id)
                 AvstemmingsoppdragReferanse(fagsak.id, behandling.id)
             }
@@ -167,7 +258,7 @@ internal class OppdragResultatRepositoryTest : SpringContextTest() {
         oppdragResultatRepository.insert(oppdragResultat(nyBehandling, oppdrag(nyBehandling), emptySet()))
         jdbcTemplate.update("UPDATE oppdrag_resultat SET opprettet_tid = ? WHERE behandling_id = ?", avstemmingstidspunkt.plusSeconds(1), nyBehandling.id)
 
-        val oppdragReferanser = oppdragResultatRepository.finnSisteOppdragTilAvstemming(avstemmingstidspunkt)
+        val oppdragReferanser = oppdragResultatRepository.finnSisteOppdragTilAvstemming(avstemmingstidspunkt, avstemmingstidspunkt.toLocalDate())
 
         assertThat(oppdragReferanser).containsExactlyInAnyOrderElementsOf(forventedeOppdrag)
         assertThat(oppdragResultatRepository.harUavklarteOppdragTilAvstemming(avstemmingstidspunkt, OppdragStatus.FERDIG)).isFalse()

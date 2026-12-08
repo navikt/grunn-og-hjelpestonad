@@ -2,22 +2,32 @@ package no.nav.grunn.og.hjelpestonad.oppdrag.konsistensavstemming
 
 import efterlatte.prosessering.TaskKontekst
 import efterlatte.prosessering.TaskStep
-import no.nav.grunn.og.hjelpestonad.task.lagUuidTaskType
+import no.nav.grunn.og.hjelpestonad.task.lagTaskType
 import org.springframework.stereotype.Service
-import java.util.UUID
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneId
 
 @Service
 class LagKonsistensavstemmingsplanTask(
     private val konsistensavstemmingService: KonsistensavstemmingService,
-) : TaskStep<UUID> {
+    private val clock: Clock = Clock.system(ZoneId.of("Europe/Oslo")),
+) : TaskStep<KonsistensavstemmingPlanTaskData> {
     override val type = TYPE
 
-    override fun utfor(kontekst: TaskKontekst<UUID>) {
-        val konsistensavstemmingsplan = konsistensavstemmingService.opprettAvstemmingsplan(kontekst.payload)
-        kontekst.opprettNesteTask(StartKonsistensavstemmingTask.TYPE, konsistensavstemmingsplan)
+    override fun utfor(kontekst: TaskKontekst<KonsistensavstemmingPlanTaskData>) {
+        val konsistensavstemmingPlanTaskData = kontekst.payload
+        val tidligsteOppstart = konsistensavstemmingPlanTaskData.avstemmingstidspunkt.atZone(ZoneId.of("Europe/Oslo")).toInstant()
+        check(!Instant.now(clock).isBefore(tidligsteOppstart)) { "Konsistensavstemming kan ikke starte før avtalt avstemmingstidspunkt" }
+        val konsistensavstemmingsplan =
+            konsistensavstemmingService.opprettAvstemmingsplan(
+                transaksjonId = konsistensavstemmingPlanTaskData.transaksjonId,
+                avstemmingstidspunkt = konsistensavstemmingPlanTaskData.avstemmingstidspunkt,
+            )
+        kontekst.opprettNesteTask(TYPE.nesteKonsistensavstemmingTask(), konsistensavstemmingsplan)
     }
 
     companion object {
-        val TYPE = lagUuidTaskType("forberedKonsistensavstemming")
+        val TYPE = lagTaskType<KonsistensavstemmingPlanTaskData>("forberedKonsistensavstemming")
     }
 }

@@ -9,6 +9,10 @@ data class Konsistensavstemmingsplan(
     val avstemmingstidspunkt: LocalDateTime,
     val behandlingIderPerBatch: Map<Int, List<UUID>>,
 ) {
+    init {
+        check(behandlingIderPerBatch.isNotEmpty()) { "Konsistensavstemmingsplan kan ikke være tom" }
+    }
+
     internal fun lagBatch(
         batchnummer: Int,
     ): KonsistensavstemmingBatchData? =

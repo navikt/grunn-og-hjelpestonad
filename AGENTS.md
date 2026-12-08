@@ -8,6 +8,7 @@ Tilbakemeldingen fra PR-er er at variabelnavn ofte er for korte og forklarer for
 # Lesbarhet
 - Når ansvaret til en funksjon endres, kontroller også filnavn, testklasse, testnavn og kommentarer. De skal beskrive dagens oppførsel.
 - Bruk navngitte argumenter når flere parametre av samme type har ulike roller, særlig i testoppsett.
+- Bruk strenginterpolering i Kotlin-loggmeldinger, for eksempel `logger.info("Behandler batchnummer=$batchnummer")`, fremfor plassholdere med separate argumenter som `logger.info("Behandler batchnummer={}", batchnummer)`. Hold verdien ved teksten den tilhører, slik at loggkallet er lettere å lese.
 
 # Scope og ansvar
 - Les oppgavens avgrensning og relevante ADR-er før implementering. Legg bare til logikk, parametre og tester som oppgaven trenger. Ikke implementer deler av fremtidige flyter «for sikkerhets skyld».

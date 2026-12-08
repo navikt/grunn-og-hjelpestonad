@@ -25,23 +25,31 @@ class KonsistensavstemmingService(
     private val konsistensavstemmingStatusRepository: KonsistensavstemmingStatusRepository,
     private val clock: Clock = Clock.system(ZoneId.of("Europe/Oslo")),
 ) {
+    @Transactional
     fun opprettTask(
         transaksjonId: UUID,
         triggerTid: Instant,
-    ): TaskId = taskService.opprettIEgenTransaksjon(LagKonsistensavstemmingsplanTask.TYPE, transaksjonId, triggerTid)
+    ): TaskId =
+        taskService.opprett(
+            LagKonsistensavstemmingsplanTask.TYPE,
+            KonsistensavstemmingPlanTaskData(transaksjonId, LocalDateTime.ofInstant(triggerTid, ZoneId.of("Europe/Oslo"))),
+            triggerTid,
+        )
 
     @Transactional
-    fun opprettAvstemmingsplan(transaksjonId: UUID): Konsistensavstemmingsplan {
-        val avstemmingstidspunkt = LocalDateTime.now(clock)
-        // Iverksetting er stanset under uttrekket. Senere batcher bruker bare de lagrede behandlings-ID-ene.
-        val oppdragOpprettetTilOgMed = oppdragResultatRepository.hentAvstemmingstidspunktIDatabasen()
-        check(!oppdragResultatRepository.harUavklarteOppdragTilAvstemming(oppdragOpprettetTilOgMed, OppdragStatus.FERDIG)) {
+    fun opprettAvstemmingsplan(
+        transaksjonId: UUID,
+        avstemmingstidspunkt: LocalDateTime = LocalDateTime.now(clock),
+    ): Konsistensavstemmingsplan {
+        check(!oppdragResultatRepository.harUavklarteOppdragTilAvstemming(avstemmingstidspunkt, OppdragStatus.FERDIG)) {
             "Konsistensavstemming krever at siste oppdrag på alle fagsaker er avklart"
         }
         val behandlingIderPerBatch =
             oppdragResultatRepository
-                .finnSisteOppdragTilAvstemming(oppdragOpprettetTilOgMed)
-                .map { it.behandlingId }
+                .finnSisteOppdragTilAvstemming(
+                    oppdragOpprettetTilOgMed = avstemmingstidspunkt,
+                    avstemmingsdato = avstemmingstidspunkt.toLocalDate(),
+                ).map { it.behandlingId }
                 .chunked(BATCHSTØRRELSE)
                 .mapIndexed { indeks, behandlingIder -> (indeks + 1) to behandlingIder }
                 .toMap()

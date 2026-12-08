@@ -4,13 +4,80 @@ Konsistensavstemmingen i grunn-og-hjelpestønad følger samme meldingsflyt som B
 datameldinger og avsluttmelding. Implementasjonen har likevel en egen planleggingsfase og en annen
 måte å koordinere batchene på.
 
-Dette dokumentet beskriver koden per 3. desember 2026. Det dokumenterer forskjeller og konsekvenser,
+Dette dokumentet beskriver koden per 8. desember 2026. Det dokumenterer forskjeller og konsekvenser,
 ikke en ny arkitekturbeslutning. [ADR-0019](adr/ADR-0019-grensesnittavstemming-som-i-ba.md) gjelder
 grensesnittavstemming og begrunner ikke i seg selv valgene i konsistensavstemmingen.
+
+## Datoer og aktivering
+
+De 12 avtalte datoene for 2027 ligger i `Konsistensavstemmingsdatoer.kt`. Datoene valideres som
+en ikke-tom, stigende liste uten duplikater. Kjøringene starter klokken 22.00 i `Europe/Oslo`.
+Datoene aktiveres ikke ved deploy.
+
+Kall `POST /api/prosessering/konsistensavstemming/aktiver` uten request-body for å aktivere
+taskkjeden. Endepunktet krever delegert brukertoken med
+prosesseringsrollen. Vellykket aktivering gir `204 No Content`.
+Endepunktet skal senere begrenses til forvaltere. Inntil da gjelder prosesseringsrollen.
+
+Aktiveringen oppretter bare første kommende plan-task med triggertid klokken 22 på datoen.
+Etter fullført avstemming leser avslutnings-tasken datolisten på nytt og oppretter én ny plan-task
+for den første datoen som er større enn den fullførte avstemmingsdatoen.
+Nye og endrede fremtidige datoer fanges dermed opp uten ny aktivering. En task som allerede er
+opprettet, beholder sin triggertid.
+
+Siste planlagte dato leses fra plan-taskenes payload i `prosessering_task`. En transaksjonslås
+serialiserer aktivering og videreføring av kjeden, også før første task finnes. Gjentatte og samtidige kall
+oppretter ikke parallelle kjeder. Ingen egen jobbtabell er nødvendig. Taskhistorikken må beholdes
+for at kontrollen av tidligere aktivering skal fungere. Taskene beholdes ved omstart. Det er ingen scheduler eller
+ventende kontrolltask. Listen må utvides før siste kjøring fullføres, ellers stopper kjeden.
+Ved første aktivering utelates passerte kjøretidspunkter. Hvis ingen kommende datoer finnes,
+svarer endepunktet med `409 Conflict`. Aktivering av en kjede som allerede er startet, gjør ingenting.
+
+Plan-taskens payload inneholder avtalt avstemmingstidspunkt. Før uttrekk og lagring kontrollerer tasken
+at dette tidspunktet er nådd. Manuell omkjøring endrer `trigger_tid` til nå, men endrer ikke payloaden
+og kan derfor ikke starte avstemmingen for tidlig. Ved forsinket kjøring brukes fortsatt avtalt
+avstemmingstidspunkt som dato for grunnlaget og videreføring av kjeden.
 
 ## Flyten i grunn-og-hjelpestønad
 
 Koden ligger i [pakken `oppdrag/konsistensavstemming`](../apps/sak/src/main/kotlin/no/nav/grunn/og/hjelpestonad/oppdrag/konsistensavstemming).
+Rekkefølgen på taskene står i [TaskFlyt.kt](../apps/sak/src/main/kotlin/no/nav/grunn/og/hjelpestonad/oppdrag/konsistensavstemming/KonsistensavstemmingTaskFlyt.kt).
+
+```mermaid
+flowchart TD
+    X["Aktiveringsendepunkt"] --> B["Start databasetransaksjon"]
+    B --> C["Finn kommende datoer i koden"]
+    C --> D{"Finnes kommende datoer?"}
+    D -- Nei --> E["Avvis med 409 Conflict"]
+    D -- Ja --> F["Hvis taskhistorikken ikke viser en startet kjede:<br/>Opprett én plan-task med avtalt tidspunkt<br/>og triggertid kl. 22"]
+    F --> H["Commit plan-tasken"]
+
+    H --> I["Taskmotor plukker plan-tasken<br/>kl. 22 på kjøredatoen"]
+    I --> TID{"Er avtalt tidspunkt nådd?"}
+    TID -- Nei --> V["Stopp plan-tasken med feil"]
+    TID -- Ja --> J["Lag avstemmingsplan<br/>Velg siste oppdrag per fagsak<br/>Behold oppdrag med relevante andeler<br/>Del i batcher på maks. 500"]
+    J --> L{"Har planen batcher?"}
+    L -- Nei --> V["Stopp plan-tasken med feil"]
+    L -- Ja --> K["Start-task<br/>Send startmelding til Oppdrag"]
+    K --> M["Én forberedelses-task per batch<br/>Bygg avstemmingsgrunnlaget"]
+    M --> N{"Har batchen data?"}
+    N -- Ja --> O["Sende-task<br/>Send batchen til Oppdrag"]
+    N -- Nei --> W["Stopp forberedelses-tasken med feil"]
+    O --> P["Marker batchen fullført"]
+    P --> Q{"Er alle batcher fullført?"}
+    Q -- Nei --> R["Vent på resterende batcher"]
+    Q -- Ja --> S["Opprett avslutnings-task"]
+    S --> T["Send avsluttmelding til Oppdrag"]
+    T --> U["Marker avstemmingen FULLFØRT"]
+    U --> Y{"Finnes en dato etter fullført dato<br/>i gjeldende datoliste?"}
+    Y -- Ja --> Z["Opprett neste plan-task<br/>i samme transaksjon som fullføringen"]
+    Z --> I
+    Y -- Nei --> SLUTT["Kjeden er avsluttet"]
+```
+
+Feil før commit ruller tilbake taskopprettelsen. Aktiveringskallet kan
+da forsøkes på nytt. Feil i selve avstemmingen gir en stoppet task.
+Passerte kjøretidspunkter tas ikke med ved aktivering.
 
 ```text
 KonsistensavstemmingService.opprettTask(transaksjonId, triggerTid)
@@ -24,11 +91,15 @@ KonsistensavstemmingService.opprettTask(transaksjonId, triggerTid)
                  └─ AvsluttKonsistensavstemmingTask når alle batcher er fullført
 ```
 
-1. **Lag planen.** Servicen velger siste oppdrag per fagsak før et skjæringstidspunkt fra databasen.
-   Den stopper hvis noen av disse oppdragene har uavklart status. Behandlings-ID-ene fordeles i
+1. **Lag planen.** Servicen bruker avtalt avstemmingstidspunkt fra plan-taskens payload som skjæringstidspunkt,
+   også når tasken kjøres forsinket. Servicen kontrollerer at siste oppdrag per fagsak til og med dette tidspunktet
+   har avklart status, også ved opphør. Utvalget beholder bare siste oppdrag med minst én andel med beløp
+   ulik null og sluttdato på eller etter avstemmingsdatoen, eller uten sluttdato. Fremtidige andeler tas med.
+   Filtreringen skjer etter at siste oppdrag er valgt, slik at et opphør ikke gir treff på et eldre oppdrag.
+   Servicen stopper hvis utvalget er tomt. Behandlings-ID-ene fordeles i
    batcher på maksimalt 500. Statusrader opprettes for kjøringen og hver batch, og planen lagres
-   som payload til start-tasken. Koden forutsetter at iverksetting er stanset under uttrekket;
-   metoden stanser ikke iverksetting selv.
+   som payload til start-tasken. Oppdrag opprettet etter avtalt tidspunkt påvirker ikke utvalget,
+   selv om de er opprettet før den forsinkede tasken kjøres.
 2. **Send startmeldingen.** Start-tasken sender en tom forespørsel med `sendStartmelding = true`,
    markerer kjøringen som `STARTET` og oppretter en forberedelses-task per batch.
 3. **Forbered batchen.** Servicen henter oppdragene for de valgte behandlings-ID-ene og bygger
@@ -37,10 +108,14 @@ KonsistensavstemmingService.opprettTask(transaksjonId, triggerTid)
 4. **Send batchen.** Sende-tasken bruker grunnlaget i payloaden og markerer batchen som `FULLFØRT`
    etter vellykket svar. Batchen som fullfører sist, oppretter avslutnings-tasken.
 5. **Avslutt.** Avslutnings-tasken kontrollerer at alle batcher er fullført, sender en tom forespørsel
-   med `sendAvsluttmelding = true` og markerer kjøringen som `FULLFØRT`.
+    med `sendAvsluttmelding = true` og markerer kjøringen som `FULLFØRT`. Deretter oppretter den
+    neste kjøring fra gjeldende datoliste. Taskopprettelse og lokal fullføring
+    skjer i samme transaksjon.
 
-En batch uten avstemmingsoppdrag fullføres under forberedelsen uten datasending. En plan uten batcher
-går direkte fra start til avslutning. Begge tilfellene sender fortsatt start- og avsluttmelding.
+En plan uten batcher avvises før status lagres og start-tasken opprettes. En batch uten
+avstemmingsoppdrag stopper forberedelses-tasken uten å fullføre batchen eller opprette avslutnings-tasken.
+Utvalget filtreres før batching, så hver batch skal inneholde data.
+Kjøringen skal ikke sende start- og avsluttmelding uten data imellom.
 
 `KonsistensavstemmingStatusService` koordinerer statusovergangene gjennom
 `KonsistensavstemmingStatusRepository`. Ved sending holder den en databaselås på kjøringen gjennom
@@ -56,7 +131,7 @@ I BA betyr `Batch` hele kjøringen, mens `DataChunk` tilsvarer det vi kaller en 
 | Område | BA | Grunn-og-hjelpestønad |
 |---|---|---|
 | Taskmotor | `familie.prosessering`, JSON-payload og `doTask()` | `efterlatte.prosessering`, typet payload og `utfor()` |
-| Utvalg | Start-tasken finner siste iverksatte behandlinger på løpende fagsaker etter startmeldingen | En egen plan-task velger siste oppdrag per fagsak før startmeldingen |
+| Utvalg | Start-tasken finner siste iverksatte behandlinger på løpende fagsaker etter startmeldingen | En egen plan-task velger siste oppdrag per fagsak med relevante utbetalingsandeler før startmeldingen |
 | Datagrunnlag | Relevante andeler fra beregningslaget gir behandlings- og periodereferanser | Lagrede `OppdragResultat` og `Utbetalingsandel` brukes til å bygge utbetalingsoppdrag |
 | Kontrakt | Sender `PerioderForBehandling` til `/v2/konsistensavstemming` | Sender `KonsistensavstemmingRequest` med utbetalingsoppdrag til `/api/konsistensavstemming` |
 | Fremdrift | `Batch` med kjørestatus og `DataChunk.erSendt` | Egne statuser for kjøring og batch: `OPPRETTET`, `STARTET`/`KLARGJORT` og `FULLFØRT` |

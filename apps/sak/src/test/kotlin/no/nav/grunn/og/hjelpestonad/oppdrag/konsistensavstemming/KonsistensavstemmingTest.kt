@@ -27,7 +27,6 @@ import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import java.time.LocalDate
-import java.time.LocalDateTime
 import java.util.UUID
 
 class KonsistensavstemmingTest {
@@ -76,14 +75,13 @@ class KonsistensavstemmingTest {
         val oppdragResultatRepository = mockk<OppdragResultatRepository>()
         val oppdragOpprettetTilOgMed = avstemmingsdato.atTime(22, 0)
         val oppdragReferanser = List(501) { AvstemmingsoppdragReferanse(UUID.randomUUID(), UUID.randomUUID()) }
-        every { oppdragResultatRepository.hentAvstemmingstidspunktIDatabasen() } returns oppdragOpprettetTilOgMed
         every { oppdragResultatRepository.harUavklarteOppdragTilAvstemming(oppdragOpprettetTilOgMed, OppdragStatus.FERDIG) } returns false
-        every { oppdragResultatRepository.finnSisteOppdragTilAvstemming(oppdragOpprettetTilOgMed) } returns oppdragReferanser
+        every { oppdragResultatRepository.finnSisteOppdragTilAvstemming(oppdragOpprettetTilOgMed, any()) } returns oppdragReferanser
         val konsistensavstemmingService = KonsistensavstemmingService(oppdragResultatRepository, mockk<FagsakService>(), mockk<TaskService>(), mockk<KonsistensavstemmingStatusRepository>(relaxed = true))
         val produsent = mockk<TaskProdusent>(relaxed = true)
         val transaksjonId = UUID.randomUUID()
 
-        LagKonsistensavstemmingsplanTask(konsistensavstemmingService).utfor(TaskKontekst(mockk(), transaksjonId, mockk(), produsent))
+        LagKonsistensavstemmingsplanTask(konsistensavstemmingService).utfor(TaskKontekst(mockk(), KonsistensavstemmingPlanTaskData(transaksjonId, avstemmingsdato.atTime(22, 0)), mockk(), produsent))
 
         verify(exactly = 1) {
             produsent.opprett(
@@ -104,17 +102,16 @@ class KonsistensavstemmingTest {
     @Test
     fun `uavklart oppdrag oppretter ingen starttask eller melding`() {
         val oppdragResultatRepository = mockk<OppdragResultatRepository>()
-        every { oppdragResultatRepository.hentAvstemmingstidspunktIDatabasen() } returns avstemmingsdato.atTime(22, 0)
         every { oppdragResultatRepository.harUavklarteOppdragTilAvstemming(any(), OppdragStatus.FERDIG) } returns true
         val konsistensavstemmingService = KonsistensavstemmingService(oppdragResultatRepository, mockk<FagsakService>(), mockk<TaskService>(), mockk<KonsistensavstemmingStatusRepository>())
         val produsent = mockk<TaskProdusent>(relaxed = true)
 
         assertThatThrownBy {
-            LagKonsistensavstemmingsplanTask(konsistensavstemmingService).utfor(TaskKontekst(mockk(), UUID.randomUUID(), mockk(), produsent))
+            LagKonsistensavstemmingsplanTask(konsistensavstemmingService).utfor(TaskKontekst(mockk(), KonsistensavstemmingPlanTaskData(UUID.randomUUID(), avstemmingsdato.atTime(22, 0)), mockk(), produsent))
         }.isInstanceOf(IllegalStateException::class.java)
 
         verify { produsent wasNot Called }
-        verify(exactly = 0) { oppdragResultatRepository.finnSisteOppdragTilAvstemming(any()) }
+        verify(exactly = 0) { oppdragResultatRepository.finnSisteOppdragTilAvstemming(any(), any()) }
     }
 
     @Test
@@ -195,7 +192,8 @@ class KonsistensavstemmingTest {
         val startTask = StartKonsistensavstemmingTask(oppdragClient, konsistensavstemmingStatusService)
         val forberedBatchTask = ForberedKonsistensavstemmingBatchTask(konsistensavstemmingService, konsistensavstemmingStatusService)
         val sendBatchTask = SendKonsistensavstemmingBatchTask(oppdragClient, konsistensavstemmingStatusService)
-        val avsluttTask = AvsluttKonsistensavstemmingTask(oppdragClient, konsistensavstemmingStatusService)
+        val konsistensavstemmingPlanleggingService = mockk<KonsistensavstemmingPlanleggingService>(relaxed = true)
+        val avsluttTask = AvsluttKonsistensavstemmingTask(oppdragClient, konsistensavstemmingStatusService, konsistensavstemmingPlanleggingService)
 
         startTask.utfor(TaskKontekst(mockk(), konsistensavstemmingsplan, mockk(), produsent))
 
@@ -244,6 +242,7 @@ class KonsistensavstemmingTest {
         verify(exactly = 1) {
             konsistensavstemmingStatusService.kontrollerAtAlleBatcherErFullført(konsistensavstemmingsplan.transaksjonId)
             konsistensavstemmingStatusService.markerAvstemmingFullført(konsistensavstemmingsplan.transaksjonId)
+            konsistensavstemmingPlanleggingService.opprettNesteKjøring(avstemmingsdato)
         }
 
         verifyOrder {
@@ -256,19 +255,24 @@ class KonsistensavstemmingTest {
     }
 
     @Test
-    fun `tom avstemming sender start og slutt`() {
-        val oppdragClient = mockk<OppdragClient>(relaxed = true)
-        val forespørsel = KonsistensavstemmingRequest("IT28", emptyList(), LocalDateTime.of(2026, 12, 1, 22, 0))
-        val konsistensavstemmingsplan = Konsistensavstemmingsplan(UUID.randomUUID(), forespørsel.avstemmingstidspunkt, emptyMap())
-        val konsistensavstemmingService = mockk<KonsistensavstemmingService>()
+    fun `tom plan avvises uten lagret status eller starttask`() {
+        val oppdragResultatRepository = mockk<OppdragResultatRepository>()
+        val oppdragOpprettetTilOgMed = avstemmingsdato.atTime(22, 0)
+        every { oppdragResultatRepository.harUavklarteOppdragTilAvstemming(oppdragOpprettetTilOgMed, OppdragStatus.FERDIG) } returns false
+        every { oppdragResultatRepository.finnSisteOppdragTilAvstemming(oppdragOpprettetTilOgMed, any()) } returns emptyList()
+        val konsistensavstemmingStatusRepository = mockk<KonsistensavstemmingStatusRepository>()
+        val konsistensavstemmingService = KonsistensavstemmingService(oppdragResultatRepository, mockk<FagsakService>(), mockk<TaskService>(), konsistensavstemmingStatusRepository)
+        val produsent = mockk<TaskProdusent>()
 
-        kjørTaskkjede(konsistensavstemmingsplan, konsistensavstemmingService, oppdragClient)
+        assertThatThrownBy {
+            LagKonsistensavstemmingsplanTask(konsistensavstemmingService).utfor(TaskKontekst(mockk(), KonsistensavstemmingPlanTaskData(UUID.randomUUID(), avstemmingsdato.atTime(22, 0)), mockk(), produsent))
+        }.isInstanceOf(IllegalStateException::class.java)
+            .hasMessage("Konsistensavstemmingsplan kan ikke være tom")
 
-        verifyOrder {
-            oppdragClient.konsistensavstem(forespørsel, true, false, konsistensavstemmingsplan.transaksjonId)
-            oppdragClient.konsistensavstem(forespørsel, false, true, konsistensavstemmingsplan.transaksjonId)
+        verify {
+            konsistensavstemmingStatusRepository wasNot Called
+            produsent wasNot Called
         }
-        verify(exactly = 2) { oppdragClient.konsistensavstem(any(), any(), any(), any()) }
     }
 
     @Test
@@ -305,12 +309,12 @@ class KonsistensavstemmingTest {
 
         verify { produsent wasNot Called }
         assertThat(startTask.retry.maxAntallFeil).isEqualTo(1)
-        assertThat(AvsluttKonsistensavstemmingTask(oppdragClient, konsistensavstemmingStatusService).retry.maxAntallFeil).isEqualTo(1)
+        assertThat(AvsluttKonsistensavstemmingTask(oppdragClient, konsistensavstemmingStatusService, mockk(relaxed = true)).retry.maxAntallFeil).isEqualTo(1)
         verify(exactly = 0) { konsistensavstemmingStatusService.markerStartet(any()) }
     }
 
     @Test
-    fun `batcher uten løpende oppdrag fullføres uten datasending`() {
+    fun `batcher uten data stopper uten datasending eller sluttmelding`() {
         val konsistensavstemmingsplan = Konsistensavstemmingsplan(UUID.randomUUID(), avstemmingsdato.atTime(22, 0), mapOf(1 to listOf(kildeBehandlingId), 2 to listOf(UUID.randomUUID())))
         val batchData = konsistensavstemmingsplan.lagBatch(batchnummer = 1)!!
         val nesteBatch = konsistensavstemmingsplan.lagBatch(batchnummer = 2)!!
@@ -319,10 +323,13 @@ class KonsistensavstemmingTest {
         every { konsistensavstemmingService.lagAvstemmingsgrunnlagForBatch(nesteBatch) } returns KonsistensavstemmingTaskData(KonsistensavstemmingRequest("IT28", emptyList(), batchData.avstemmingstidspunkt), nesteBatch)
         val oppdragClient = mockk<OppdragClient>(relaxed = true)
 
-        kjørTaskkjede(konsistensavstemmingsplan, konsistensavstemmingService, oppdragClient)
+        assertThatThrownBy {
+            kjørTaskkjede(konsistensavstemmingsplan, konsistensavstemmingService, oppdragClient)
+        }.isInstanceOf(IllegalStateException::class.java)
+            .hasMessage("Konsistensavstemmingsbatch kan ikke være uten data")
 
         verify(exactly = 0) { oppdragClient.konsistensavstem(any(), false, false, any()) }
-        verify(exactly = 1) { oppdragClient.konsistensavstem(any(), false, true, batchData.transaksjonId) }
+        verify(exactly = 0) { oppdragClient.konsistensavstem(any(), false, true, batchData.transaksjonId) }
     }
 
     @Test
@@ -330,6 +337,20 @@ class KonsistensavstemmingTest {
         val avstemmingsoppdrag = lagKonsistensavstemmingsoppdrag(kildeOppdragResultat.copy(andeler = setOf(utbetalingsandel.copy(tom = null))), mapOf(kildeBehandlingId to kildeOppdragResultat), "01010199997", avstemmingsdato)!!
 
         assertThat(avstemmingsoppdrag.utbetalingsperiode.single().vedtakdatoTom).isNull()
+    }
+
+    @Test
+    fun `tasker følger rekkefølgen i konsistensavstemmingsflyten`() {
+        assertThat(konsistensavstemmingsflyt().map { it.navn }).containsExactly(
+            LagKonsistensavstemmingsplanTask.TYPE.navn,
+            StartKonsistensavstemmingTask.TYPE.navn,
+            ForberedKonsistensavstemmingBatchTask.TYPE.navn,
+            SendKonsistensavstemmingBatchTask.TYPE.navn,
+            AvsluttKonsistensavstemmingTask.TYPE.navn,
+        )
+        assertThat(LagKonsistensavstemmingsplanTask.TYPE.nesteKonsistensavstemmingTask<Any>()).isSameAs(StartKonsistensavstemmingTask.TYPE)
+        assertThat(SendKonsistensavstemmingBatchTask.TYPE.nesteKonsistensavstemmingTask<Any>()).isSameAs(AvsluttKonsistensavstemmingTask.TYPE)
+        assertThatThrownBy { AvsluttKonsistensavstemmingTask.TYPE.nesteKonsistensavstemmingTask<Any>() }.isInstanceOf(NoSuchElementException::class.java)
     }
 
     private fun kjørTaskkjede(
@@ -362,7 +383,7 @@ class KonsistensavstemmingTest {
                 StartKonsistensavstemmingTask.TYPE -> StartKonsistensavstemmingTask(oppdragClient, konsistensavstemmingStatusService).utfor(TaskKontekst(mockk(), StartKonsistensavstemmingTask.TYPE.deserialiser(payload), mockk(), produsent))
                 ForberedKonsistensavstemmingBatchTask.TYPE -> ForberedKonsistensavstemmingBatchTask(konsistensavstemmingService, konsistensavstemmingStatusService).utfor(TaskKontekst(mockk(), ForberedKonsistensavstemmingBatchTask.TYPE.deserialiser(payload), mockk(), produsent))
                 SendKonsistensavstemmingBatchTask.TYPE -> SendKonsistensavstemmingBatchTask(oppdragClient, konsistensavstemmingStatusService).utfor(TaskKontekst(mockk(), SendKonsistensavstemmingBatchTask.TYPE.deserialiser(payload), mockk(), produsent))
-                AvsluttKonsistensavstemmingTask.TYPE -> AvsluttKonsistensavstemmingTask(oppdragClient, konsistensavstemmingStatusService).utfor(TaskKontekst(mockk(), AvsluttKonsistensavstemmingTask.TYPE.deserialiser(payload), mockk(), produsent))
+                AvsluttKonsistensavstemmingTask.TYPE -> AvsluttKonsistensavstemmingTask(oppdragClient, konsistensavstemmingStatusService, mockk(relaxed = true)).utfor(TaskKontekst(mockk(), AvsluttKonsistensavstemmingTask.TYPE.deserialiser(payload), mockk(), produsent))
                 else -> error("Uventet tasktype")
             }
         }

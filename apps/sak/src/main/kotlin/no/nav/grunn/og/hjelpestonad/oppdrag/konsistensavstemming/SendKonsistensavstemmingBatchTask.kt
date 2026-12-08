@@ -31,8 +31,8 @@ class SendKonsistensavstemmingBatchTask(
             transaksjonId = batch.transaksjonId,
         )
         val erAlleBatcherFullført = konsistensavstemmingStatusService.fullførBatch(batch)
-        if (erAlleBatcherFullført) {
-            kontekst.opprettNesteTask(AvsluttKonsistensavstemmingTask.TYPE, batch.tilAvsluttData())
+        if (erAlleBatcherFullført) { // Vurder hvor den kan legges
+            kontekst.opprettNesteTask(TYPE.nesteKonsistensavstemmingTask(), batch.tilAvsluttData())
         }
         logger.info(
             "Sendt konsistensavstemming id={} batchnummer={} antallOppdrag={}",

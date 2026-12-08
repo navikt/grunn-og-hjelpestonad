@@ -13,6 +13,7 @@ import kotlin.time.Duration
 class AvsluttKonsistensavstemmingTask(
     private val oppdragClient: OppdragClient,
     private val konsistensavstemmingStatusService: KonsistensavstemmingStatusService,
+    private val konsistensavstemmingPlanleggingService: KonsistensavstemmingPlanleggingService,
 ) : TaskStep<KonsistensavstemmingAvsluttData> {
     override val type = TYPE
     override val retry = RetryPolicy(maxAntallFeil = 1, backoff = { Duration.ZERO })
@@ -29,7 +30,8 @@ class AvsluttKonsistensavstemmingTask(
             transaksjonId = konsistensavstemmingAvsluttData.transaksjonId,
         )
         konsistensavstemmingStatusService.markerAvstemmingFullført(konsistensavstemmingAvsluttData.transaksjonId)
-        logger.info("Fullført konsistensavstemming id={}", konsistensavstemmingAvsluttData.transaksjonId)
+        konsistensavstemmingPlanleggingService.opprettNesteKjøring(konsistensavstemmingAvsluttData.avstemmingstidspunkt.toLocalDate())
+        logger.info("Fullført konsistensavstemming id=${konsistensavstemmingAvsluttData.transaksjonId}")
     }
 
     companion object {

@@ -29,12 +29,14 @@ class StartKonsistensavstemmingTask(
         konsistensavstemmingStatusService.markerStartet(konsistensavstemmingsplan.transaksjonId)
         konsistensavstemmingsplan.behandlingIderPerBatch.forEach { behandlingIderForBatch ->
             kontekst.opprettNesteTask(
-                ForberedKonsistensavstemmingBatchTask.TYPE,
-                KonsistensavstemmingBatchData(konsistensavstemmingsplan.transaksjonId, konsistensavstemmingsplan.avstemmingstidspunkt, behandlingIderForBatch.key, behandlingIderForBatch.value),
+                TYPE.nesteKonsistensavstemmingTask(),
+                KonsistensavstemmingBatchData(
+                    transaksjonId = konsistensavstemmingsplan.transaksjonId,
+                    avstemmingstidspunkt = konsistensavstemmingsplan.avstemmingstidspunkt,
+                    batchnummer = behandlingIderForBatch.key,
+                    behandlingIder = behandlingIderForBatch.value,
+                ),
             )
-        }
-        if (konsistensavstemmingsplan.behandlingIderPerBatch.isEmpty()) {
-            kontekst.opprettNesteTask(AvsluttKonsistensavstemmingTask.TYPE, konsistensavstemmingsplan.tilAvsluttData())
         }
     }
 
