@@ -24,7 +24,7 @@ class Inst2KafkaHendelseService(
      * Legger én [HåndterInst2HendelseTask] i kø for hver fagsak som ikke har fått hendelsen før.
      * Duplikatkontrollen og køleggingen skjer i samme transaksjon.
      */
-    @Transactional(rollbackFor = [Exception::class])
+    @Transactional
     fun behandleKafkaHendelse(
         inst2KafkaHendelse: Inst2KafkaHendelse,
         publiseringsmåned: YearMonth,
