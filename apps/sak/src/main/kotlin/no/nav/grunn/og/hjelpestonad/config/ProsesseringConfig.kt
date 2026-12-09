@@ -89,7 +89,7 @@ class TaskStegFeiletException private constructor(
     melding: String,
 ) : RuntimeException(melding) {
     companion object {
-        private const val MAKS_ANTALL_I_ÅRSAKSKJEDEN = 5
+        private const val MAKS_ANTALL_I_ÅRSAKSKJEDEN = 10
 
         fun skjermetKopiAv(
             opprinneligException: Throwable,
