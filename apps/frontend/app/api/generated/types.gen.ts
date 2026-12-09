@@ -167,6 +167,15 @@ export type OppdragIverksettingResponse = {
     antallPerioder: number;
 };
 
+export type MigreringValideringRequest = {
+    personident: string;
+};
+
+export type MigreringValideringResponse = {
+    blokkeringer: Array<'DØD' | 'FALSK_IDENTITET' | 'INGEN_GRUNNSTØNAD' | 'FLERE_VEDTAK' | 'IKKE_FØRSTEGANGSVEDTAK' | 'IKKE_LØPENDE' | 'HAR_LØPENDE_HJELPESTØNAD' | 'MANGLENDE_GODKJENT_HJEMMEL' | 'MANGLENDE_GODKJENT_SATS' | 'MANGLENDE_TRYGDETID' | 'MANGLENDE_GODKJENT_DIAGNOSE'>;
+    kanMigreres: boolean;
+};
+
 export type InfotrygdStonaderRequest = {
     personident: string;
     stønadstype: 'GRUNNSTØNAD' | 'HJELPESTØNAD';
@@ -739,35 +748,18 @@ export type IverksettMotOppdragResponses = {
 
 export type IverksettMotOppdragResponse = IverksettMotOppdragResponses[keyof IverksettMotOppdragResponses];
 
-export type LagIverksettVedtaksbrevTaskData = {
-    body?: never;
-    path: {
-        behandlingId: string;
-    };
+export type ValiderMigreringData = {
+    body: MigreringValideringRequest;
+    path?: never;
     query?: never;
-    url: '/api/iverksett/lag-iverksettVedtaksbrevController-task/{behandlingId}';
+    url: '/api/migrering/valider';
 };
 
-export type LagIverksettVedtaksbrevTaskResponses = {
-    200: string;
+export type ValiderMigreringResponses = {
+    200: MigreringValideringResponse;
 };
 
-export type LagIverksettVedtaksbrevTaskResponse = LagIverksettVedtaksbrevTaskResponses[keyof LagIverksettVedtaksbrevTaskResponses];
-
-export type DistribuerVedtaksbrevData = {
-    body?: never;
-    path: {
-        behandlingId: string;
-    };
-    query?: never;
-    url: '/api/iverksett/distribuer-vedtaksbrev/{behandlingId}';
-};
-
-export type DistribuerVedtaksbrevResponses = {
-    200: string;
-};
-
-export type DistribuerVedtaksbrevResponse = DistribuerVedtaksbrevResponses[keyof DistribuerVedtaksbrevResponses];
+export type ValiderMigreringResponse = ValiderMigreringResponses[keyof ValiderMigreringResponses];
 
 export type HentStønaderForPersonData = {
     body: InfotrygdStonaderRequest;
@@ -863,21 +855,6 @@ export type MellomlagreBrevData = {
 export type MellomlagreBrevResponses = {
     200: unknown;
 };
-
-export type LagBrevTaskData = {
-    body?: never;
-    path: {
-        behandlingId: string;
-    };
-    query?: never;
-    url: '/api/brev/lag-task/{behandlingId}';
-};
-
-export type LagBrevTaskResponses = {
-    200: string;
-};
-
-export type LagBrevTaskResponse = LagBrevTaskResponses[keyof LagBrevTaskResponses];
 
 export type SendTilBeslutterData = {
     body?: never;
