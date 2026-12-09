@@ -15,8 +15,8 @@ import java.time.YearMonth
 import java.util.UUID
 
 /**
- * Håndterer en INST2-hendelse for én fagsak. Velger behandlingen med [finnSistOpprettedeÅpneBehandling] og
- * [harLøpendeYtelse], og oppretter vurder konsekvens-oppgaven med en UUID fra tasken.
+ * Håndterer en INST2-hendelse for én fagsak. Velger behandlingen med [Inst2HendelseRegler.finnSistOpprettedeÅpneBehandling] og
+ * [Inst2HendelseRegler.harLøpendeYtelse], og oppretter vurder konsekvens-oppgaven med en UUID fra tasken.
  */
 @Service
 class HåndterInst2HendelseTask(
@@ -37,7 +37,9 @@ class HåndterInst2HendelseTask(
         val fagsakId = håndterInst2HendelseTaskData.fagsakId
 
         val sistOpprettedeÅpneBehandling =
-            finnSistOpprettedeÅpneBehandling(behandlingerPåFagsaken = behandlingService.hentBehandlingerFraFagsak(fagsakId = fagsakId))
+            Inst2HendelseRegler.finnSistOpprettedeÅpneBehandling(
+                behandlingerPåFagsaken = behandlingService.hentBehandlingerFraFagsak(fagsakId = fagsakId),
+            )
         if (sistOpprettedeÅpneBehandling != null) {
             opprettVurderKonsekvensOppgave(behandling = sistOpprettedeÅpneBehandling, kontekst = kontekst)
             return
@@ -53,7 +55,7 @@ class HåndterInst2HendelseTask(
         }
 
         val utbetalingsandelerFraSisteIverksatteBehandling = utbetalingsoppdragService.hentUtbetalingsandeler(sisteIverksatteBehandling.id)
-        if (!harLøpendeYtelse(
+        if (!Inst2HendelseRegler.harLøpendeYtelse(
                 utbetalingsandelerFraSisteIverksatteBehandling = utbetalingsandelerFraSisteIverksatteBehandling,
                 publiseringsmåned = håndterInst2HendelseTaskData.publiseringsmåned,
             )
