@@ -10,7 +10,7 @@ import kotlin.text.Charsets.UTF_8
  * trace-ID-en ikke er en W3C trace-ID. Da står meldingen uten lenke i stedet for med en lenke som
  * ikke finner noe.
  */
-class TeamLogsLenke(
+class TeamLogsLenkebygger(
     private val appnavn: String,
     private val gcpProsjekt: String,
 ) {

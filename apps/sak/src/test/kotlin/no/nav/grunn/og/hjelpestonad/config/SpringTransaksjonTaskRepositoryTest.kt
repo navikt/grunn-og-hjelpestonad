@@ -197,13 +197,13 @@ class SpringTransaksjonTaskRepositoryTest : SpringContextTest() {
     @Test
     fun `exception som kastes videre lenker til team logs for trace-ID-en motoren har satt`() {
         val traceId = "c3a78dd65cf52cfa23da3153b151debc"
-        val teamLogsLenke = TeamLogsLenke(appnavn = "grunn-og-hjelpestonad", gcpProsjekt = "grunn-og-hjelp-dev-bda6")
+        val teamLogsLenkebygger = TeamLogsLenkebygger(appnavn = "grunn-og-hjelpestonad", gcpProsjekt = "grunn-og-hjelp-dev-bda6")
         val taskRepositoryMedTeamLogsLenke =
             SpringTransaksjonTaskRepository(
                 delegate = taskRepository,
                 dataSource = dataSource,
                 transactionTemplate = TransactionTemplate(transactionManager),
-                teamLogsLenke = teamLogsLenke,
+                teamLogsLenkebygger = teamLogsLenkebygger,
             )
 
         val taskStegFeiletException =
@@ -214,7 +214,7 @@ class SpringTransaksjonTaskRepositoryTest : SpringContextTest() {
             }
 
         assertThat(taskStegFeiletException.message).isEqualTo(
-            "Task-steg feilet: IllegalStateException. Se team logs:\n${teamLogsLenke.forTraceId(traceId)}",
+            "Task-steg feilet: IllegalStateException. Se team logs:\n${teamLogsLenkebygger.forTraceId(traceId)}",
         )
     }
 

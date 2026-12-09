@@ -33,7 +33,7 @@ class ProsesseringConfig {
             delegate = PostgresTaskRepository(dataSource = dataSource, skjema = properties.skjema),
             dataSource = dataSource,
             transactionTemplate = TransactionTemplate(transactionManager),
-            teamLogsLenke = TeamLogsLenke(appnavn = appnavn, gcpProsjekt = gcpProsjekt),
+            teamLogsLenkebygger = TeamLogsLenkebygger(appnavn = appnavn, gcpProsjekt = gcpProsjekt),
         )
 }
 
@@ -54,7 +54,7 @@ class SpringTransaksjonTaskRepository(
     private val delegate: TaskRepository,
     private val dataSource: DataSource,
     private val transactionTemplate: TransactionTemplate,
-    private val teamLogsLenke: TeamLogsLenke,
+    private val teamLogsLenkebygger: TeamLogsLenkebygger,
 ) : TaskRepository by delegate {
     override fun <T> iEgenTransaksjon(block: (Transaksjon) -> T): T =
         try {
@@ -71,7 +71,7 @@ class SpringTransaksjonTaskRepository(
             secureLogger.warn("Task-steg feilet", e)
             throw TaskStegFeiletException.skjermetKopiAv(
                 opprinneligException = e,
-                lenkeTilTeamLogs = teamLogsLenke.forTraceId(Sporing.gjeldendeTraceId()),
+                lenkeTilTeamLogs = teamLogsLenkebygger.forTraceId(Sporing.gjeldendeTraceId()),
             )
         }
 
