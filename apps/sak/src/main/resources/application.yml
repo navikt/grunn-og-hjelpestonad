@@ -61,7 +61,6 @@ spring:
         consumer:
             enable-auto-commit: false
         listener:
-            # Offset committes etter hver melding, når listeneren har committet databasetransaksjonen.
             ack-mode: record
 
 # Management og health endepunkter
