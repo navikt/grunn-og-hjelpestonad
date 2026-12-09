@@ -44,7 +44,7 @@ class DistribuerVedtaksbrevTask(
                 DistribuerJournalpostRequest(
                     journalpostId = journalpostId,
                     bestillendeFagsystem = Fagsystem.GRUNN_OG_HJELP,
-                    dokumentProdApp = "GRUNN_OG_HJELP",
+                    dokumentProdApp = Fagsystem.GRUNN_OG_HJELP.name,
                     distribusjonstype = Distribusjonstype.VEDTAK,
                 )
             dokdistClient.distribuerDokument(request)

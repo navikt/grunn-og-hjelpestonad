@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component
 object GrunnstønadVedtaksbrevMetadata : Dokumentmetadata {
     override val journalpostType: JournalpostType = JournalpostType.UTGAAENDE
     override val fagsakSystem: Fagsystem = Fagsystem.GRUNN_OG_HJELP
-    override val tema: String = "GRU"
+    override val tema: String = Fagsystem.GRUNN_OG_HJELP.tema
     override val behandlingstema: Behandlingstema = Behandlingstema.Grunnstønad
     override val kanal: String? = null
     override val dokumenttype: Dokumenttype = Dokumenttype.VEDTAKSBREV_GRUNNSTØNAD
