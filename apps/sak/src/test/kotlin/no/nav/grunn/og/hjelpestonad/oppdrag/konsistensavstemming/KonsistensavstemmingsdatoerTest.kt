@@ -5,8 +5,19 @@ import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 
 class KonsistensavstemmingsdatoerTest {
+    @Test
+    fun `avstemmingsdatoer må være definert mer enn 60 dager frem i tid`() {
+        val påminnelsesgrense = LocalDate.now(ZoneId.of("Europe/Oslo")).plusDays(60)
+        val sisteAvstemmingsdato = konsistensavstemmingsdatoer.last()
+
+        assertThat(sisteAvstemmingsdato)
+            .withFailMessage("Legg inn og deploy nye konsistensavstemmingsdatoer før siste kjøring $sisteAvstemmingsdato fullføres")
+            .isAfter(påminnelsesgrense)
+    }
+
     @Test
     fun `nye og endrede datoer velges fra gjeldende liste uten å kreve den fullførte datoen i listen`() {
         val fullførtDato = LocalDate.of(2027, 11, 23)
