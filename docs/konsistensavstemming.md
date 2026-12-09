@@ -208,6 +208,23 @@ Statuskontrollene hopper over steg som er registrert som fullført. De garantere
 sending hvis prosessen krasjer etter at mottakeren har mottatt data, men før lokal fullføring er
 lagret. Taskmotorens `Reaper` kan også gjenopprette tasker etter krasj uavhengig av `maxAntallFeil`.
 
+### Startmeldingen kan sendes dobbelt ved krasj
+
+Start-tasken låser avstemmingsraden, sender startmeldingen til `familie-oppdrag-backend` og markerer
+deretter avstemmingen som `STARTET`. Låsen hindrer samtidige sendinger for samme avstemming.
+Hvis mottakeren har sendt startmeldingen videre og vår prosess krasjer før databasetransaksjonen
+committes, står lokal status fortsatt som `OPPRETTET`. Et nytt forsøk kan da sende startmeldingen
+igjen med samme `transaksjonId`. Timeout kan også gi et usikkert leveringsutfall.
+
+En egen start-task sikrer at planen allerede er lagret før sendingen begynner, men gir ingen garanti
+mot dobbel sending. `maxAntallFeil = 1` hindrer heller ikke nye forsøk gjennom manuell omkjøring
+eller `Reaper` etter krasj. Ved usikkert leveringsutfall må startmeldingens status undersøkes hos
+mottakeren før manuell omkjøring.
+
+Vi beholder denne begrensningen. Vi innfører ikke ny deduplisering eller leveringsmekanisme i denne
+endringen. En garanti mot dobbel startmelding krever at mottakeren håndterer gjentatte forespørsler
+med samme `transaksjonId`, også ved krasj mellom MQ-sending og lagring av leveringsstatus.
+
 ## Følg flyten med debuggeren
 
 I [KonsistensavstemmingTest](../apps/sak/src/test/kotlin/no/nav/grunn/og/hjelpestonad/oppdrag/konsistensavstemming/KonsistensavstemmingTest.kt)
