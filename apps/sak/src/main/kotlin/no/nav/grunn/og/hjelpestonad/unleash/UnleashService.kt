@@ -2,7 +2,6 @@ package no.nav.grunn.og.hjelpestonad.unleash
 
 import io.getunleash.Unleash
 import org.slf4j.LoggerFactory
-import org.springframework.context.annotation.Profile
 import org.springframework.stereotype.Service
 
 @Service
@@ -20,4 +19,6 @@ class UnleashService(
             enabled
         }
     }
+
+    fun erAktivert(featureToggle: FeatureToggle): Boolean = unleash.isEnabled(featureToggle.toggleName)
 }
