@@ -62,6 +62,7 @@ spring:
             enable-auto-commit: false
         listener:
             ack-mode: record
+            auth-exception-retry-interval: 1m
 
 # Management og health endepunkter
 management:
