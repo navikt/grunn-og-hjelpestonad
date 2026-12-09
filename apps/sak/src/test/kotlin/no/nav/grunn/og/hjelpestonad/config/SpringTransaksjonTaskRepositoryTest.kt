@@ -214,7 +214,7 @@ class SpringTransaksjonTaskRepositoryTest : SpringContextTest() {
             }
 
         assertThat(taskStegFeiletException.message).isEqualTo(
-            "Task-steg feilet: IllegalStateException. Se team logs:\n${teamLogsLenkebygger.forTraceId(traceId)}",
+            "Task-steg feilet: IllegalStateException. Se team logs:\n${teamLogsLenkebygger.lagLenkeMedTraceId(traceId)}",
         )
     }
 

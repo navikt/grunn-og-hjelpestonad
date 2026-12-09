@@ -14,7 +14,7 @@ class TeamLogsLenkebygger(
     private val appnavn: String,
     private val gcpProsjekt: String,
 ) {
-    fun forTraceId(traceId: String?): String? {
+    fun lagLenkeMedTraceId(traceId: String?): String? {
         if (appnavn.isBlank() || gcpProsjekt.isBlank() || traceId == null || !GYLDIG_TRACE_ID.matches(traceId)) {
             return null
         }

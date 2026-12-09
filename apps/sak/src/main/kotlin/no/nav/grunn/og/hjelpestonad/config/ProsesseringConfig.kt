@@ -71,7 +71,7 @@ class SpringTransaksjonTaskRepository(
             secureLogger.warn("Task-steg feilet", e)
             throw TaskStegFeiletException.skjermetKopiAv(
                 opprinneligException = e,
-                lenkeTilTeamLogs = teamLogsLenkebygger.forTraceId(Sporing.gjeldendeTraceId()),
+                lenkeTilTeamLogs = teamLogsLenkebygger.lagLenkeMedTraceId(Sporing.gjeldendeTraceId()),
             )
         }
 
