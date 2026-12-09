@@ -1261,15 +1261,6 @@ export const zHentBehandlingPath = z.object({
  */
 export const zHentBehandlingResponse = zBehandlingResponse;
 
-export const zHentPerioderMedOppfylteInngangsvilkårPath = z.object({
-    behandlingId: z.uuid()
-});
-
-/**
- * OK
- */
-export const zHentPerioderMedOppfylteInngangsvilkårResponse = z.array(zPeriodeMedOppfylteInngangsvilkårResponse);
-
 export const zHentMedlemskapFaktagrunnlagPath = z.object({
     behandlingId: z.uuid()
 });

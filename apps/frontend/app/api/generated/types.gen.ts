@@ -1413,28 +1413,6 @@ export type HentBehandlingResponses = {
 
 export type HentBehandlingResponse = HentBehandlingResponses[keyof HentBehandlingResponses];
 
-export type HentPerioderMedOppfylteInngangsvilkårData = {
-    body?: never;
-    path: {
-        behandlingId: string;
-    };
-    query?: never;
-    url: '/api/behandling/{behandlingId}/inngangsvilkar/perioder';
-};
-
-export type HentPerioderMedOppfylteInngangsvilkårErrors = {
-    400: VilkårValideringFeilResponse;
-    422: InngangsvilkårBlokkertResponse;
-};
-
-export type HentPerioderMedOppfylteInngangsvilkårError = HentPerioderMedOppfylteInngangsvilkårErrors[keyof HentPerioderMedOppfylteInngangsvilkårErrors];
-
-export type HentPerioderMedOppfylteInngangsvilkårResponses = {
-    200: Array<PeriodeMedOppfylteInngangsvilkårResponse>;
-};
-
-export type HentPerioderMedOppfylteInngangsvilkårResponse = HentPerioderMedOppfylteInngangsvilkårResponses[keyof HentPerioderMedOppfylteInngangsvilkårResponses];
-
 export type HentMedlemskapFaktagrunnlagData = {
     body?: never;
     path: {
