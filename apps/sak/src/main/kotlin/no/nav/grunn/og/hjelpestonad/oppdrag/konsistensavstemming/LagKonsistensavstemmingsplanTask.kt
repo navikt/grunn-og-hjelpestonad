@@ -19,6 +19,7 @@ class LagKonsistensavstemmingsplanTask(
         val konsistensavstemmingPlanTaskData = kontekst.payload
         val tidligsteOppstart = konsistensavstemmingPlanTaskData.avstemmingstidspunkt.atZone(ZoneId.of("Europe/Oslo")).toInstant()
         check(!Instant.now(clock).isBefore(tidligsteOppstart)) { "Konsistensavstemming kan ikke starte før avtalt avstemmingstidspunkt" }
+        if (konsistensavstemmingService.erAvstemmingsplanOpprettet(konsistensavstemmingPlanTaskData.transaksjonId)) return
         val konsistensavstemmingsplan =
             konsistensavstemmingService.opprettAvstemmingsplan(
                 transaksjonId = konsistensavstemmingPlanTaskData.transaksjonId,

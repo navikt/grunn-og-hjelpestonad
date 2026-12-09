@@ -59,9 +59,6 @@ data class Utbetalingsandel(
 interface OppdragResultatRepository :
     RepositoryInterface<OppdragResultat, UUID>,
     InsertUpdateRepository<OppdragResultat> {
-    @Query("SELECT LOCALTIMESTAMP")
-    fun hentAvstemmingstidspunktIDatabasen(): LocalDateTime
-
     /** Velger siste oppdrag før andelene filtreres, slik at et fullt opphør ikke gir treff på et eldre oppdrag. */
     @Query(
         """

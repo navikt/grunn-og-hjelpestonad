@@ -1,8 +1,11 @@
 package no.nav.grunn.og.hjelpestonad.oppdrag
 
+import efterlatte.prosessering.TaskKontekst
+import efterlatte.prosessering.TaskProdusent
 import efterlatte.prosessering.TaskRepository
 import efterlatte.prosessering.spring.TaskService
 import io.mockk.mockk
+import io.mockk.verify
 import no.nav.familie.felles.utbetalingsgenerator.domain.Utbetalingsoppdrag
 import no.nav.grunn.og.hjelpestonad.SpringContextTest
 import no.nav.grunn.og.hjelpestonad.behandling.Behandling
@@ -17,8 +20,11 @@ import no.nav.grunn.og.hjelpestonad.fagsak.domain.FagsakPerson
 import no.nav.grunn.og.hjelpestonad.fagsak.domain.Personident
 import no.nav.grunn.og.hjelpestonad.fagsak.domain.StønadType
 import no.nav.grunn.og.hjelpestonad.infrastruktur.exception.Feil
+import no.nav.grunn.og.hjelpestonad.oppdrag.konsistensavstemming.KonsistensavstemmingPlanTaskData
 import no.nav.grunn.og.hjelpestonad.oppdrag.konsistensavstemming.KonsistensavstemmingService
+import no.nav.grunn.og.hjelpestonad.oppdrag.konsistensavstemming.KonsistensavstemmingStatus
 import no.nav.grunn.og.hjelpestonad.oppdrag.konsistensavstemming.KonsistensavstemmingStatusRepository
+import no.nav.grunn.og.hjelpestonad.oppdrag.konsistensavstemming.LagKonsistensavstemmingsplanTask
 import no.nav.grunn.og.hjelpestonad.oppdrag.konsistensavstemming.SendKonsistensavstemmingBatchTask
 import no.nav.grunn.og.hjelpestonad.oppdrag.konsistensavstemming.StartKonsistensavstemmingTask
 import no.nav.grunn.og.hjelpestonad.tilkjentytelse.AndelTilkjentYtelse
@@ -31,12 +37,10 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.http.HttpStatus
 import org.springframework.jdbc.core.JdbcTemplate
-import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.YearMonth
-import java.time.ZoneId
 import java.util.UUID
 
 internal class OppdragResultatRepositoryTest : SpringContextTest() {
@@ -73,6 +77,36 @@ internal class OppdragResultatRepositoryTest : SpringContextTest() {
     @Autowired
     private lateinit var konsistensavstemmingStatusRepository: KonsistensavstemmingStatusRepository
 
+    private fun hentNåværendeDatabasetidspunkt(): LocalDateTime = jdbcTemplate.queryForObject("SELECT LOCALTIMESTAMP", LocalDateTime::class.java)!!
+
+    @Test
+    fun `omkjøring av opprettet plan beholder status og oppretter ikke en ny starttask`() {
+        val fagsak = opprettFagsak()
+        val behandling = opprettBehandling(fagsak)
+        lagreTilkjentYtelse(behandling, andelTilkjentYtelse(behandling, 1000, "2025-01-01", "2025-06-30"))
+        iverksettOgKvitter(behandling)
+        val avstemmingstidspunkt = LocalDateTime.of(2025, 3, 1, 22, 0)
+        jdbcTemplate.update("UPDATE oppdrag_resultat SET opprettet_tid = ? WHERE behandling_id = ?", avstemmingstidspunkt, behandling.id)
+        val konsistensavstemmingService = KonsistensavstemmingService(oppdragResultatRepository, fagsakService, taskService, konsistensavstemmingStatusRepository)
+        val lagKonsistensavstemmingsplanTask = LagKonsistensavstemmingsplanTask(konsistensavstemmingService)
+        val konsistensavstemmingPlanTaskData = KonsistensavstemmingPlanTaskData(UUID.randomUUID(), avstemmingstidspunkt)
+        val taskProdusent = mockk<TaskProdusent>(relaxed = true)
+
+        taskRepository.iEgenTransaksjon { transaksjon ->
+            lagKonsistensavstemmingsplanTask.utfor(TaskKontekst(mockk(), konsistensavstemmingPlanTaskData, transaksjon, taskProdusent))
+        }
+        taskRepository.iEgenTransaksjon {
+            konsistensavstemmingStatusRepository.oppdaterAvstemming(konsistensavstemmingPlanTaskData.transaksjonId, KonsistensavstemmingStatus.STARTET)
+        }
+        taskRepository.iEgenTransaksjon { transaksjon ->
+            lagKonsistensavstemmingsplanTask.utfor(TaskKontekst(mockk(), konsistensavstemmingPlanTaskData, transaksjon, taskProdusent))
+            assertThat(konsistensavstemmingStatusRepository.hentOgLåsAvstemming(konsistensavstemmingPlanTaskData.transaksjonId)).isEqualTo(KonsistensavstemmingStatus.STARTET)
+        }
+
+        verify(exactly = 1) { taskProdusent.opprett(any(), StartKonsistensavstemmingTask.TYPE, any(), any(), any()) }
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM konsistensavstemming_batch WHERE transaksjon_id = ?", Int::class.java, konsistensavstemmingPlanTaskData.transaksjonId)).isEqualTo(1)
+    }
+
     @Test
     fun `avstemmingsgrunnlaget bruker siste andeler med opprinnelig kilde og avkortet periode`() {
         val fagsak = opprettFagsak()
@@ -94,24 +128,23 @@ internal class OppdragResultatRepositoryTest : SpringContextTest() {
                 fagsakService,
                 mockk<TaskService>(),
                 konsistensavstemmingStatusRepository,
-                Clock.fixed(Instant.parse("2025-03-01T21:00:00Z"), ZoneId.of("Europe/Oslo")),
             )
 
-        val konsistensavstemmingsplan = konsistensavstemmingService.opprettAvstemmingsplan(UUID.randomUUID())
+        val konsistensavstemmingsplan = konsistensavstemmingService.opprettAvstemmingsplan(UUID.randomUUID(), LocalDateTime.of(2025, 3, 1, 22, 0))
         val startTaskId = taskService.opprettIEgenTransaksjon(StartKonsistensavstemmingTask.TYPE, konsistensavstemmingsplan, Instant.now().plusSeconds(3600)).verdi
         val batch = konsistensavstemmingsplan.lagBatch(batchnummer = 1)!!
-        val konsistensavstemmingTaskData = konsistensavstemmingService.lagAvstemmingsgrunnlagForBatch(batch)
+        val konsistensavstemmingSendingData = konsistensavstemmingService.lagAvstemmingsgrunnlagForBatch(batch)
 
         val avstemmingsperiode =
-            konsistensavstemmingTaskData.konsistensavstemmingRequest.utbetalingsoppdrag
+            konsistensavstemmingSendingData.konsistensavstemmingRequest.utbetalingsoppdrag
                 .single()
                 .utbetalingsperiode
                 .single()
         assertThat(avstemmingsperiode.behandlingId).isEqualTo(revurdering.eksternId)
         assertThat(avstemmingsperiode.vedtakdatoTom).isEqualTo(LocalDate.parse("2025-03-31"))
         assertThat(avstemmingsperiode.opphør).isNull()
-        assertThat(konsistensavstemmingTaskData.konsistensavstemmingRequest.avstemmingstidspunkt).isEqualTo(LocalDate.parse("2025-03-01").atTime(22, 0))
-        assertThat(SendKonsistensavstemmingBatchTask.TYPE.deserialiser(SendKonsistensavstemmingBatchTask.TYPE.serialiser(konsistensavstemmingTaskData))).isEqualTo(konsistensavstemmingTaskData)
+        assertThat(konsistensavstemmingSendingData.konsistensavstemmingRequest.avstemmingstidspunkt).isEqualTo(LocalDate.parse("2025-03-01").atTime(22, 0))
+        assertThat(SendKonsistensavstemmingBatchTask.TYPE.deserialiser(SendKonsistensavstemmingBatchTask.TYPE.serialiser(konsistensavstemmingSendingData))).isEqualTo(konsistensavstemmingSendingData)
 
         val nyttOpphør = opprettBehandling(fagsak)
         lagreTilkjentYtelse(nyttOpphør)
@@ -122,7 +155,7 @@ internal class OppdragResultatRepositoryTest : SpringContextTest() {
 
         val lagretKonsistensavstemmingsplan = StartKonsistensavstemmingTask.TYPE.deserialiser(taskRepository.finn(startTaskId)!!.payload!!)
         assertThat(lagretKonsistensavstemmingsplan.behandlingIderPerBatch).containsExactlyEntriesOf(mapOf(1 to listOf(uendretBehandling.id)))
-        assertThat(konsistensavstemmingService.lagAvstemmingsgrunnlagForBatch(lagretKonsistensavstemmingsplan.lagBatch(batchnummer = 1)!!)).isEqualTo(konsistensavstemmingTaskData)
+        assertThat(konsistensavstemmingService.lagAvstemmingsgrunnlagForBatch(lagretKonsistensavstemmingsplan.lagBatch(batchnummer = 1)!!)).isEqualTo(konsistensavstemmingSendingData)
     }
 
     @Test
@@ -149,7 +182,6 @@ internal class OppdragResultatRepositoryTest : SpringContextTest() {
                 fagsakService,
                 mockk<TaskService>(),
                 konsistensavstemmingStatusRepository,
-                Clock.fixed(Instant.parse("2025-03-03T12:00:00Z"), ZoneId.of("Europe/Oslo")),
             )
 
         val konsistensavstemmingsplan =
@@ -157,12 +189,12 @@ internal class OppdragResultatRepositoryTest : SpringContextTest() {
                 transaksjonId = UUID.randomUUID(),
                 avstemmingstidspunkt = avstemmingstidspunkt,
             )
-        val konsistensavstemmingTaskData = konsistensavstemmingService.lagAvstemmingsgrunnlagForBatch(konsistensavstemmingsplan.lagBatch(batchnummer = 1)!!)
+        val konsistensavstemmingSendingData = konsistensavstemmingService.lagAvstemmingsgrunnlagForBatch(konsistensavstemmingsplan.lagBatch(batchnummer = 1)!!)
 
         assertThat(konsistensavstemmingsplan.behandlingIderPerBatch).containsExactlyEntriesOf(mapOf(1 to listOf(innvilgetBehandling.id)))
-        assertThat(konsistensavstemmingTaskData.konsistensavstemmingRequest.avstemmingstidspunkt).isEqualTo(avstemmingstidspunkt)
+        assertThat(konsistensavstemmingSendingData.konsistensavstemmingRequest.avstemmingstidspunkt).isEqualTo(avstemmingstidspunkt)
         assertThat(
-            konsistensavstemmingTaskData.konsistensavstemmingRequest.utbetalingsoppdrag
+            konsistensavstemmingSendingData.konsistensavstemmingRequest.utbetalingsoppdrag
                 .single()
                 .utbetalingsperiode
                 .single()
@@ -180,7 +212,7 @@ internal class OppdragResultatRepositoryTest : SpringContextTest() {
         assertThatThrownBy {
             konsistensavstemmingService.opprettAvstemmingsplan(
                 transaksjonId = UUID.randomUUID(),
-                avstemmingstidspunkt = oppdragResultatRepository.hentAvstemmingstidspunktIDatabasen(),
+                avstemmingstidspunkt = hentNåværendeDatabasetidspunkt(),
             )
         }.isInstanceOf(IllegalStateException::class.java)
             .hasMessageContaining("siste oppdrag på alle fagsaker er avklart")
@@ -198,7 +230,7 @@ internal class OppdragResultatRepositoryTest : SpringContextTest() {
         val annenBehandling = opprettBehandling(annenFagsak)
         val annetOppdragResultat = oppdragResultatRepository.insert(oppdragResultat(annenBehandling, oppdrag(annenBehandling), setOf(andel(annenBehandling))))
 
-        val oppdragOpprettetTilOgMed = oppdragResultatRepository.hentAvstemmingstidspunktIDatabasen()
+        val oppdragOpprettetTilOgMed = hentNåværendeDatabasetidspunkt()
         assertThat(oppdragResultatRepository.finnSisteOppdragTilAvstemming(oppdragOpprettetTilOgMed, LocalDate.of(2025, 3, 1)).map { it.behandlingId })
             .containsExactly(annetOppdragResultat.behandlingId)
         oppdragResultatRepository.oppdaterStatus(annenBehandling.id, OppdragStatus.KVITTERT_OK, kvitteringsmelding = null)
@@ -232,7 +264,7 @@ internal class OppdragResultatRepositoryTest : SpringContextTest() {
 
         val oppdragReferanser =
             oppdragResultatRepository.finnSisteOppdragTilAvstemming(
-                oppdragOpprettetTilOgMed = oppdragResultatRepository.hentAvstemmingstidspunktIDatabasen(),
+                oppdragOpprettetTilOgMed = hentNåværendeDatabasetidspunkt(),
                 avstemmingsdato = avstemmingsdato,
             )
 

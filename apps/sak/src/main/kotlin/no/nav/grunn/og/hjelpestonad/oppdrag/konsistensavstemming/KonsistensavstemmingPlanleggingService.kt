@@ -16,22 +16,23 @@ class KonsistensavstemmingPlanleggingService(
     private val konsistensavstemmingPlanleggingRepository: KonsistensavstemmingPlanleggingRepository,
     private val konsistensavstemmingService: KonsistensavstemmingService,
     private val clock: Clock = Clock.system(ZoneId.of("Europe/Oslo")),
+    private val avstemmingsdatoer: List<LocalDate> = konsistensavstemmingsdatoer,
 ) {
     @Transactional
     fun aktiver() {
-        if (konsistensavstemmingPlanleggingRepository.hentOgLåsSisteAktiverteDato() != null) return
+        if (konsistensavstemmingPlanleggingRepository.hentOgLåsSistePlanlagteAvstemmingsdato() != null) return
         val aktiveringstidspunkt = Instant.now(clock)
         val førsteAvstemmingsdato =
-            konsistensavstemmingsdatoer.firstOrNull { konsistensavstemmingTriggerTid(it).isAfter(aktiveringstidspunkt) }
+            avstemmingsdatoer.firstOrNull { konsistensavstemmingTriggerTid(it).isAfter(aktiveringstidspunkt) }
                 ?: throw Feil("Ingen kommende konsistensavstemmingsdatoer er definert i koden", HttpStatus.CONFLICT)
         opprettTaskForDato(førsteAvstemmingsdato)
     }
 
     @Transactional
     fun opprettNesteKjøring(fullførtAvstemmingsdato: LocalDate) {
-        val sisteAktiverteDato = konsistensavstemmingPlanleggingRepository.hentOgLåsSisteAktiverteDato()
-        if (sisteAktiverteDato != null && sisteAktiverteDato.isAfter(fullførtAvstemmingsdato)) return
-        val nesteAvstemmingsdato = finnNesteKonsistensavstemmingsdato(fullførtAvstemmingsdato) ?: return
+        val sistePlanlagteAvstemmingsdato = konsistensavstemmingPlanleggingRepository.hentOgLåsSistePlanlagteAvstemmingsdato()
+        if (sistePlanlagteAvstemmingsdato != null && sistePlanlagteAvstemmingsdato.isAfter(fullførtAvstemmingsdato)) return
+        val nesteAvstemmingsdato = finnNesteKonsistensavstemmingsdato(fullførtAvstemmingsdato, avstemmingsdatoer) ?: return
         opprettTaskForDato(nesteAvstemmingsdato)
     }
 

@@ -9,7 +9,7 @@ class KonsistensavstemmingPlanleggingRepository(
     private val jdbcTemplate: JdbcTemplate,
 ) {
     /** Transaksjonslåsen serialiserer aktivering og videreføring av kjeden, også før første task finnes. */
-    fun hentOgLåsSisteAktiverteDato(): LocalDate? {
+    fun hentOgLåsSistePlanlagteAvstemmingsdato(): LocalDate? {
         jdbcTemplate.query("SELECT pg_advisory_xact_lock(281027, 1)") { _, _ -> Unit }
         return jdbcTemplate
             .query(

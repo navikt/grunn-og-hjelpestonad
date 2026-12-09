@@ -27,14 +27,14 @@ class StartKonsistensavstemmingTask(
             transaksjonId = konsistensavstemmingsplan.transaksjonId,
         )
         konsistensavstemmingStatusService.markerStartet(konsistensavstemmingsplan.transaksjonId)
-        konsistensavstemmingsplan.behandlingIderPerBatch.forEach { behandlingIderForBatch ->
+        konsistensavstemmingsplan.behandlingIderPerBatch.forEach { batchMedBehandlingIder ->
             kontekst.opprettNesteTask(
                 TYPE.nesteKonsistensavstemmingTask(),
                 KonsistensavstemmingBatchData(
                     transaksjonId = konsistensavstemmingsplan.transaksjonId,
                     avstemmingstidspunkt = konsistensavstemmingsplan.avstemmingstidspunkt,
-                    batchnummer = behandlingIderForBatch.key,
-                    behandlingIder = behandlingIderForBatch.value,
+                    batchnummer = batchMedBehandlingIder.key,
+                    behandlingIder = batchMedBehandlingIder.value,
                 ),
             )
         }

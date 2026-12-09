@@ -25,6 +25,13 @@ class KonsistensavstemmingStatusRepository(
         }
     }
 
+    fun erAvstemmingOpprettet(transaksjonId: UUID): Boolean =
+        jdbcTemplate.queryForObject(
+            "SELECT EXISTS (SELECT 1 FROM konsistensavstemming WHERE transaksjon_id = :transaksjonId)",
+            mapOf("transaksjonId" to transaksjonId),
+            Boolean::class.java,
+        ) == true
+
     fun hentOgLåsAvstemming(transaksjonId: UUID): KonsistensavstemmingStatus =
         jdbcTemplate
             .query(

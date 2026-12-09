@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.jdbc.core.JdbcTemplate
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
@@ -37,10 +38,69 @@ class KonsistensavstemmingStatusTest : SpringContextTest() {
 
     @Autowired private lateinit var jdbcTemplate: JdbcTemplate
 
+    @Autowired private lateinit var konsistensavstemmingPlanleggingRepository: KonsistensavstemmingPlanleggingRepository
+
+    @Autowired private lateinit var konsistensavstemmingService: KonsistensavstemmingService
+
     private val oppdragClient =
         mockk<OppdragClient>().also {
             every { it.konsistensavstem(any(), any(), any(), any()) } just runs
         }
+
+    @Test
+    fun `avslutning fullfører avstemmingen og oppretter neste kjøring én gang`() {
+        val konsistensavstemmingsplan = konsistensavstemmingsplan(antallBatcher = 1)
+        opprettOgStart(konsistensavstemmingsplan)
+        sendBatch(konsistensavstemmingsplan.lagBatch(batchnummer = 1)!!)
+        val avsluttKonsistensavstemmingTask = avsluttTaskMedReellPlanlegging()
+
+        repeat(2) {
+            taskRepository.iEgenTransaksjon { transaksjon ->
+                avsluttKonsistensavstemmingTask.utfor(kontekst(transaksjon, konsistensavstemmingsplan.tilAvsluttData()))
+            }
+        }
+
+        taskRepository.iEgenTransaksjon {
+            assertThat(konsistensavstemmingStatusRepository.hentOgLåsAvstemming(konsistensavstemmingsplan.transaksjonId)).isEqualTo(KonsistensavstemmingStatus.FULLFØRT)
+            assertThat(konsistensavstemmingPlanleggingRepository.hentOgLåsSistePlanlagteAvstemmingsdato()).isEqualTo(LocalDate.of(2027, 1, 7))
+        }
+        assertThat(antallTasker(LagKonsistensavstemmingsplanTask.TYPE.navn)).isEqualTo(1)
+        verify(exactly = 1) { oppdragClient.konsistensavstem(any(), false, true, konsistensavstemmingsplan.transaksjonId) }
+    }
+
+    @Test
+    fun `avslutningsstatus og neste kjøring rulles tilbake samlet ved feil før commit`() {
+        val konsistensavstemmingsplan = konsistensavstemmingsplan(antallBatcher = 1)
+        opprettOgStart(konsistensavstemmingsplan)
+        sendBatch(konsistensavstemmingsplan.lagBatch(batchnummer = 1)!!)
+        val avsluttKonsistensavstemmingTask = avsluttTaskMedReellPlanlegging()
+
+        assertThatThrownBy {
+            taskRepository.iEgenTransaksjon { transaksjon ->
+                avsluttKonsistensavstemmingTask.utfor(kontekst(transaksjon, konsistensavstemmingsplan.tilAvsluttData()))
+                assertThat(antallTasker(LagKonsistensavstemmingsplanTask.TYPE.navn)).isEqualTo(1)
+                error("Feil før commit")
+            }
+        }.isInstanceOf(TaskStegFeiletException::class.java)
+
+        taskRepository.iEgenTransaksjon {
+            assertThat(konsistensavstemmingStatusRepository.hentOgLåsAvstemming(konsistensavstemmingsplan.transaksjonId)).isEqualTo(KonsistensavstemmingStatus.STARTET)
+        }
+        assertThat(antallTasker(LagKonsistensavstemmingsplanTask.TYPE.navn)).isZero()
+        verify(exactly = 1) { oppdragClient.konsistensavstem(any(), false, true, konsistensavstemmingsplan.transaksjonId) }
+    }
+
+    private fun avsluttTaskMedReellPlanlegging() =
+        AvsluttKonsistensavstemmingTask(
+            oppdragClient = oppdragClient,
+            konsistensavstemmingStatusService = konsistensavstemmingStatusService,
+            konsistensavstemmingPlanleggingService =
+                KonsistensavstemmingPlanleggingService(
+                    konsistensavstemmingPlanleggingRepository = konsistensavstemmingPlanleggingRepository,
+                    konsistensavstemmingService = konsistensavstemmingService,
+                    avstemmingsdatoer = listOf(LocalDate.of(2027, 1, 7)),
+                ),
+        )
 
     @Test
     fun `selvstendige batcher kan fullføres i ulik rekkefølge og bare siste oppretter avslutning`() {
@@ -96,7 +156,7 @@ class KonsistensavstemmingStatusTest : SpringContextTest() {
 
         assertThatThrownBy {
             taskRepository.iEgenTransaksjon { transaksjon ->
-                SendKonsistensavstemmingBatchTask(oppdragClient, konsistensavstemmingStatusService).utfor(kontekst(transaksjon, taskData(batch)))
+                SendKonsistensavstemmingBatchTask(oppdragClient, konsistensavstemmingStatusService).utfor(kontekst(transaksjon, sendingData(batch)))
                 error("Feil før commit")
             }
         }.isInstanceOf(TaskStegFeiletException::class.java)
@@ -127,7 +187,7 @@ class KonsistensavstemmingStatusTest : SpringContextTest() {
         val batch = konsistensavstemmingsplan.lagBatch(batchnummer = 1)!!
         opprettOgStart(konsistensavstemmingsplan)
         val konsistensavstemmingService = mockk<KonsistensavstemmingService>()
-        every { konsistensavstemmingService.lagAvstemmingsgrunnlagForBatch(batch) } returns taskData(batch)
+        every { konsistensavstemmingService.lagAvstemmingsgrunnlagForBatch(batch) } returns sendingData(batch)
         val forberedTask = ForberedKonsistensavstemmingBatchTask(konsistensavstemmingService, konsistensavstemmingStatusService)
         repeat(2) {
             assertThatThrownBy {
@@ -190,7 +250,7 @@ class KonsistensavstemmingStatusTest : SpringContextTest() {
             if (batchstatus == KonsistensavstemmingBatchStatus.OPPRETTET) konsistensavstemmingStatusService.markerBatchKlargjort(batch)
         }
         taskRepository.iEgenTransaksjon { transaksjon ->
-            SendKonsistensavstemmingBatchTask(oppdragClient, konsistensavstemmingStatusService).utfor(kontekst(transaksjon, taskData(batch)))
+            SendKonsistensavstemmingBatchTask(oppdragClient, konsistensavstemmingStatusService).utfor(kontekst(transaksjon, sendingData(batch)))
         }
     }
 
@@ -199,8 +259,8 @@ class KonsistensavstemmingStatusTest : SpringContextTest() {
             AvsluttKonsistensavstemmingTask(oppdragClient, konsistensavstemmingStatusService, mockk(relaxed = true)).utfor(kontekst(transaksjon, avsluttData))
         }
 
-    private fun taskData(batch: KonsistensavstemmingBatchData) =
-        KonsistensavstemmingTaskData(
+    private fun sendingData(batch: KonsistensavstemmingBatchData) =
+        KonsistensavstemmingSendingData(
             KonsistensavstemmingRequest("IT28", emptyList(), batch.avstemmingstidspunkt),
             batch,
         )

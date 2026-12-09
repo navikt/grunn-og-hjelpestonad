@@ -16,12 +16,12 @@ fun lagKonsistensavstemmingsoppdrag(
     check(sisteOppdragResultat.status in OppdragStatus.FERDIG) {
         "Uavklart oppdragsstatus for behandling=${sisteOppdragResultat.behandlingId}"
     }
-    val løpendeUtbetalingsandeler = sisteOppdragResultat.andeler.filter { (it.tom == null || !it.tom.isBefore(avstemmingsdato)) && it.beløp != 0 }
-    if (løpendeUtbetalingsandeler.isEmpty()) return null
+    val utbetalingsandelerTilAvstemming = sisteOppdragResultat.andeler.filter { (it.tom == null || !it.tom.isBefore(avstemmingsdato)) && it.beløp != 0 }
+    if (utbetalingsandelerTilAvstemming.isEmpty()) return null
 
     val kontrollerteKildeOppdragPerBehandlingId =
         hentOgKontrollerKildeOppdrag(
-            løpendeUtbetalingsandeler = løpendeUtbetalingsandeler,
+            utbetalingsandelerTilAvstemming = utbetalingsandelerTilAvstemming,
             kildeOppdragPerBehandlingId = kildeOppdragPerBehandlingId,
             fagsakId = sisteOppdragResultat.fagsakId,
         )
@@ -29,7 +29,7 @@ fun lagKonsistensavstemmingsoppdrag(
     return sisteOppdragResultat.utbetalingsoppdrag.copy(
         aktoer = aktivPersonident,
         utbetalingsperiode =
-            løpendeUtbetalingsandeler.sortedBy { it.periodeId }.map { utbetalingsandel ->
+            utbetalingsandelerTilAvstemming.sortedBy { it.periodeId }.map { utbetalingsandel ->
                 val kildeOppdragResultat = kontrollerteKildeOppdragPerBehandlingId.getValue(utbetalingsandel.kildeBehandlingId)
                 val kildeperiode =
                     kildeOppdragResultat.utbetalingsoppdrag.utbetalingsperiode.single { it.periodeId == utbetalingsandel.periodeId }
@@ -45,11 +45,11 @@ fun lagKonsistensavstemmingsoppdrag(
 }
 
 private fun hentOgKontrollerKildeOppdrag(
-    løpendeUtbetalingsandeler: List<Utbetalingsandel>,
+    utbetalingsandelerTilAvstemming: List<Utbetalingsandel>,
     kildeOppdragPerBehandlingId: Map<UUID, OppdragResultat>,
     fagsakId: UUID,
 ): Map<UUID, OppdragResultat> =
-    løpendeUtbetalingsandeler.map { it.kildeBehandlingId }.distinct().associateWith { kildeBehandlingId ->
+    utbetalingsandelerTilAvstemming.map { it.kildeBehandlingId }.distinct().associateWith { kildeBehandlingId ->
         val kildeOppdragResultat =
             checkNotNull(kildeOppdragPerBehandlingId[kildeBehandlingId]) {
                 "Mangler kildeoppdrag for behandling=$kildeBehandlingId"

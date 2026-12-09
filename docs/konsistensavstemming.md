@@ -4,7 +4,7 @@ Konsistensavstemmingen i grunn-og-hjelpestønad følger samme meldingsflyt som B
 datameldinger og avsluttmelding. Implementasjonen har likevel en egen planleggingsfase og en annen
 måte å koordinere batchene på.
 
-Dette dokumentet beskriver koden per 8. desember 2026. Det dokumenterer forskjeller og konsekvenser,
+Dette dokumentet beskriver koden per 9. desember 2026. Det dokumenterer forskjeller og konsekvenser,
 ikke en ny arkitekturbeslutning. [ADR-0019](adr/ADR-0019-grensesnittavstemming-som-i-ba.md) gjelder
 grensesnittavstemming og begrunner ikke i seg selv valgene i konsistensavstemmingen.
 
@@ -23,7 +23,13 @@ Aktiveringen oppretter bare første kommende plan-task med triggertid klokken 22
 Etter fullført avstemming leser avslutnings-tasken datolisten på nytt og oppretter én ny plan-task
 for den første datoen som er større enn den fullførte avstemmingsdatoen.
 Nye og endrede fremtidige datoer fanges dermed opp uten ny aktivering. En task som allerede er
-opprettet, beholder sin triggertid.
+opprettet, beholder avstemmingstidspunktet i payloaden og sin triggertid, også hvis datoen fjernes
+eller endres i listen.
+
+Ferdigkjørte datoer kan fjernes fra datolisten. Behold datoer som fortsatt skal planlegges, og legg
+inn og deploy nye datoer før siste kjøring fullføres. Ved overgang fra 2027 til 2028 kan listen
+erstattes med 2028-datoene når siste 2027-kjøring er opprettet og ingen andre 2027-datoer gjenstår
+å planlegge. Siste 2027-kjøring oppretter da første 2028-kjøring når den fullføres.
 
 Siste planlagte dato leses fra plan-taskenes payload i `prosessering_task`. En transaksjonslås
 serialiserer aktivering og videreføring av kjeden, også før første task finnes. Gjentatte og samtidige kall
@@ -32,6 +38,24 @@ for at kontrollen av tidligere aktivering skal fungere. Taskene beholdes ved oms
 ventende kontrolltask. Listen må utvides før siste kjøring fullføres, ellers stopper kjeden.
 Ved første aktivering utelates passerte kjøretidspunkter. Hvis ingen kommende datoer finnes,
 svarer endepunktet med `409 Conflict`. Aktivering av en kjede som allerede er startet, gjør ingenting.
+Hvis kjeden har avsluttet fordi den gikk tom for datoer, starter den ikke igjen ved deploy av nye
+datoer eller et nytt aktiveringskall. Taskhistorikken viser fortsatt at kjeden tidligere er aktivert.
+
+### Påminnelse om nye datoer
+
+I `KonsistensavstemmingsdatoerTest.kt` feiler testen
+`avstemmingsdatoer må være definert mer enn 60 dager frem i tid` når siste dato er 60 dager unna
+eller nærmere. Testen bruker dagens dato i `Europe/Oslo`. Med dagens liste begynner den å feile
+24. september 2027, før siste kjøring 23. november 2027.
+
+Påminnelsen kommer når testene kjøres, for eksempel i vanlige bygg. Det er ingen tidsstyrt workflow
+for testen. En oppdatert liste som gir grønn test, må også deployes før siste kjøring fullføres.
+
+### Manuell kjøring
+
+Aktiveringsendepunktet starter den planlagte kjeden. API-et har ikke et eget endepunkt for en ekstra
+avstemming som skal starte nå eller for en valgfri dato. En eksisterende task kan kjøres om manuelt
+gjennom prosesseringen.
 
 Plan-taskens payload inneholder avtalt avstemmingstidspunkt. Før uttrekk og lagring kontrollerer tasken
 at dette tidspunktet er nådd. Manuell omkjøring endrer `trigger_tid` til nå, men endrer ikke payloaden
@@ -175,6 +199,10 @@ Statusmodellen og avslutningsmekanismen er derfor egne valg, ikke nødvendige f�
 Start-, sende- og avslutnings-taskene har `maxAntallFeil = 1`. Ved et usikkert leveringsutfall må
 utfallet undersøkes før manuell omkjøring. Sende-tasken beholder det ferdige grunnlaget i payloaden,
 slik at en omkjøring ikke bygger det på nytt.
+
+Plan-tasken hopper over uttrekk og taskopprettelse hvis statusraden for avstemmingen allerede finnes.
+Planen, statusradene og start-tasken lagres i samme transaksjon. Omkjøring av plan-tasken oppretter
+derfor ikke en ny plan eller start-task og nullstiller ikke fremdriften.
 
 Statuskontrollene hopper over steg som er registrert som fullført. De garanterer ikke mot dobbel
 sending hvis prosessen krasjer etter at mottakeren har mottatt data, men før lokal fullføring er

@@ -14,6 +14,7 @@ import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
 import java.time.Clock
 import java.time.Instant
+import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.util.concurrent.CountDownLatch
@@ -21,6 +22,8 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 class KonsistensavstemmingAktiveringTest : SpringContextTest() {
+    private val avstemmingsdatoer = listOf(LocalDate.of(2027, 1, 7), LocalDate.of(2027, 2, 2))
+
     @Autowired private lateinit var konsistensavstemmingPlanleggingRepository: KonsistensavstemmingPlanleggingRepository
 
     @Autowired private lateinit var konsistensavstemmingService: KonsistensavstemmingService
@@ -35,7 +38,7 @@ class KonsistensavstemmingAktiveringTest : SpringContextTest() {
     fun `aktivering oppretter bare første task uten duplikater ved gjentatt aktivering`() {
         repeat(2) { aktiverDatoene() }
 
-        assertThat(hentTriggerTider()).containsExactly(konsistensavstemmingTriggerTid(konsistensavstemmingsdatoer.first()))
+        assertThat(hentTriggerTider()).containsExactly(konsistensavstemmingTriggerTid(avstemmingsdatoer.first()))
     }
 
     @Test
@@ -56,7 +59,7 @@ class KonsistensavstemmingAktiveringTest : SpringContextTest() {
     }
 
     @Test
-    fun `samtidige aktiveringer oppretter bare én task per dato`() {
+    fun `samtidige aktiveringer oppretter bare én task for første dato`() {
         val startAktivering = CountDownLatch(1)
         Executors.newFixedThreadPool(2).use { executor ->
             val aktiveringer =
@@ -97,7 +100,7 @@ class KonsistensavstemmingAktiveringTest : SpringContextTest() {
         aktiverDatoene()
         assertThatThrownBy {
             TransactionTemplate(transactionManager).executeWithoutResult {
-                planleggingService().opprettNesteKjøring(konsistensavstemmingsdatoer.first())
+                planleggingService().opprettNesteKjøring(avstemmingsdatoer.first())
                 assertThat(hentTriggerTider()).hasSize(2)
                 error("Feil før commit")
             }
@@ -106,11 +109,11 @@ class KonsistensavstemmingAktiveringTest : SpringContextTest() {
 
         repeat(2) {
             TransactionTemplate(transactionManager).executeWithoutResult {
-                planleggingService().opprettNesteKjøring(konsistensavstemmingsdatoer.first())
+                planleggingService().opprettNesteKjøring(avstemmingsdatoer.first())
             }
         }
 
-        assertThat(hentTriggerTider()).containsExactlyElementsOf(konsistensavstemmingsdatoer.take(2).map(::konsistensavstemmingTriggerTid))
+        assertThat(hentTriggerTider()).containsExactlyElementsOf(avstemmingsdatoer.map(::konsistensavstemmingTriggerTid))
     }
 
     private fun aktiverDatoene() {
@@ -124,6 +127,7 @@ class KonsistensavstemmingAktiveringTest : SpringContextTest() {
             konsistensavstemmingPlanleggingRepository = konsistensavstemmingPlanleggingRepository,
             konsistensavstemmingService = konsistensavstemmingService,
             clock = Clock.fixed(Instant.parse("2027-01-01T12:00:00Z"), ZoneId.of("Europe/Oslo")),
+            avstemmingsdatoer = avstemmingsdatoer,
         )
 
     private fun hentTriggerTider(): List<Instant> =

@@ -6,7 +6,7 @@ import java.util.UUID
 data class KonsistensavstemmingBatchData(
     val transaksjonId: UUID,
     val avstemmingstidspunkt: LocalDateTime,
-    val batchnummer: Int = 1,
+    val batchnummer: Int,
     val behandlingIder: List<UUID>,
 ) {
     internal fun tilAvsluttData() = KonsistensavstemmingAvsluttData(transaksjonId, avstemmingstidspunkt)

@@ -7,6 +7,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.time.Clock
 import java.time.Instant
@@ -18,6 +19,11 @@ class LagKonsistensavstemmingsplanTaskTest {
     private val konsistensavstemmingService = mockk<KonsistensavstemmingService>()
     private val taskProdusent = mockk<TaskProdusent>(relaxed = true)
     private val konsistensavstemmingPlanTaskData = KonsistensavstemmingPlanTaskData(UUID.randomUUID(), LocalDateTime.of(2027, 1, 7, 22, 0))
+
+    @BeforeEach
+    fun settOpp() {
+        every { konsistensavstemmingService.erAvstemmingsplanOpprettet(any()) } returns false
+    }
 
     @Test
     fun `manuell kjøring før avtalt tidspunkt avvises før uttrekk lagring eller nye tasker`() {

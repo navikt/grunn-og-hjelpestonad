@@ -10,7 +10,6 @@ import no.nav.grunn.og.hjelpestonad.oppdrag.OppdragResultatRepository
 import no.nav.grunn.og.hjelpestonad.oppdrag.OppdragStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
-import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -23,7 +22,6 @@ class KonsistensavstemmingService(
     private val fagsakService: FagsakService,
     private val taskService: TaskService,
     private val konsistensavstemmingStatusRepository: KonsistensavstemmingStatusRepository,
-    private val clock: Clock = Clock.system(ZoneId.of("Europe/Oslo")),
 ) {
     @Transactional
     fun opprettTask(
@@ -39,7 +37,7 @@ class KonsistensavstemmingService(
     @Transactional
     fun opprettAvstemmingsplan(
         transaksjonId: UUID,
-        avstemmingstidspunkt: LocalDateTime = LocalDateTime.now(clock),
+        avstemmingstidspunkt: LocalDateTime,
     ): Konsistensavstemmingsplan {
         check(!oppdragResultatRepository.harUavklarteOppdragTilAvstemming(avstemmingstidspunkt, OppdragStatus.FERDIG)) {
             "Konsistensavstemming krever at siste oppdrag på alle fagsaker er avklart"
@@ -59,7 +57,10 @@ class KonsistensavstemmingService(
     }
 
     @Transactional(readOnly = true)
-    fun lagAvstemmingsgrunnlagForBatch(konsistensavstemmingBatchData: KonsistensavstemmingBatchData): KonsistensavstemmingTaskData {
+    fun erAvstemmingsplanOpprettet(transaksjonId: UUID): Boolean = konsistensavstemmingStatusRepository.erAvstemmingOpprettet(transaksjonId)
+
+    @Transactional(readOnly = true)
+    fun lagAvstemmingsgrunnlagForBatch(konsistensavstemmingBatchData: KonsistensavstemmingBatchData): KonsistensavstemmingSendingData {
         val avstemmingsdato = konsistensavstemmingBatchData.avstemmingstidspunkt.toLocalDate()
         val sisteOppdragPerFagsak = hentOgKontrollerOppdragTilBatch(konsistensavstemmingBatchData.behandlingIder)
         val kildeBehandlingIder =
@@ -75,7 +76,7 @@ class KonsistensavstemmingService(
                 kildeOppdragPerBehandlingId = kildeOppdragPerBehandlingId,
                 avstemmingsdato = avstemmingsdato,
             )
-        return KonsistensavstemmingTaskData(
+        return KonsistensavstemmingSendingData(
             KonsistensavstemmingRequest(GrunnOgHjelpFagsystem.IT28.kode, utbetalingsoppdrag, konsistensavstemmingBatchData.avstemmingstidspunkt),
             konsistensavstemmingBatchData,
         )

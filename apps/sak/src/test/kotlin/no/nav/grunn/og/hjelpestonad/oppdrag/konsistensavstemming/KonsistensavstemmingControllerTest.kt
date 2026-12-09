@@ -55,7 +55,7 @@ class KonsistensavstemmingControllerTest {
     }
 
     @Test
-    fun `delegert bruker med prosesseringsrollen kan aktivere hele datolisten`() {
+    fun `delegert bruker med prosesseringsrollen kan aktivere avstemmingskjeden`() {
         every { konsistensavstemmingPlanleggingService.aktiver() } just runs
 
         mockMvc.post(AKTIVERINGSSTI) { with(brukertoken()) }.andExpect { status { isNoContent() } }

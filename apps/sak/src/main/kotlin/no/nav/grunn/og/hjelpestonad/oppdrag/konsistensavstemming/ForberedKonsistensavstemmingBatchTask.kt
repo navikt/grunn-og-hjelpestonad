@@ -15,12 +15,12 @@ class ForberedKonsistensavstemmingBatchTask(
     override fun utfor(kontekst: TaskKontekst<KonsistensavstemmingBatchData>) {
         val batchstatus = konsistensavstemmingStatusService.hentOgLåsBatchstatusForKlargjøring(kontekst.payload)
         if (batchstatus != KonsistensavstemmingBatchStatus.OPPRETTET) return
-        val konsistensavstemmingTaskData = konsistensavstemmingService.lagAvstemmingsgrunnlagForBatch(kontekst.payload)
-        check(konsistensavstemmingTaskData.konsistensavstemmingRequest.utbetalingsoppdrag.isNotEmpty()) {
+        val konsistensavstemmingSendingData = konsistensavstemmingService.lagAvstemmingsgrunnlagForBatch(kontekst.payload)
+        check(konsistensavstemmingSendingData.konsistensavstemmingRequest.utbetalingsoppdrag.isNotEmpty()) {
             "Konsistensavstemmingsbatch kan ikke være uten data"
         }
         konsistensavstemmingStatusService.markerBatchKlargjort(kontekst.payload)
-        kontekst.opprettNesteTask(TYPE.nesteKonsistensavstemmingTask(), konsistensavstemmingTaskData)
+        kontekst.opprettNesteTask(TYPE.nesteKonsistensavstemmingTask(), konsistensavstemmingSendingData)
     }
 
     companion object {

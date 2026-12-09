@@ -13,37 +13,36 @@ import kotlin.time.Duration
 class SendKonsistensavstemmingBatchTask(
     private val oppdragClient: OppdragClient,
     private val konsistensavstemmingStatusService: KonsistensavstemmingStatusService,
-) : TaskStep<KonsistensavstemmingTaskData> {
+) : TaskStep<KonsistensavstemmingSendingData> {
     override val type = TYPE
 
     // Undersøk usikker leveringsstatus før manuell omkjøring. Reaper kan fortsatt gjenopprette etter krasj, se ADR-0019.
     override val retry = RetryPolicy(maxAntallFeil = 1, backoff = { Duration.ZERO })
 
-    override fun utfor(kontekst: TaskKontekst<KonsistensavstemmingTaskData>) {
-        val konsistensavstemmingTaskData = kontekst.payload
-        val batch = konsistensavstemmingTaskData.batch
-        val batchstatus = konsistensavstemmingStatusService.hentOgLåsBatchstatusForSending(batch)
+    override fun utfor(kontekst: TaskKontekst<KonsistensavstemmingSendingData>) {
+        val konsistensavstemmingSendingData = kontekst.payload
+        val konsistensavstemmingBatchData = konsistensavstemmingSendingData.batch
+        val batchstatus = konsistensavstemmingStatusService.hentOgLåsBatchstatusForSending(konsistensavstemmingBatchData)
         if (batchstatus == KonsistensavstemmingBatchStatus.FULLFØRT) return
         oppdragClient.konsistensavstem(
-            konsistensavstemmingTaskData.konsistensavstemmingRequest,
+            konsistensavstemmingSendingData.konsistensavstemmingRequest,
             sendStartmelding = false,
             sendAvsluttmelding = false,
-            transaksjonId = batch.transaksjonId,
+            transaksjonId = konsistensavstemmingBatchData.transaksjonId,
         )
-        val erAlleBatcherFullført = konsistensavstemmingStatusService.fullførBatch(batch)
-        if (erAlleBatcherFullført) { // Vurder hvor den kan legges
-            kontekst.opprettNesteTask(TYPE.nesteKonsistensavstemmingTask(), batch.tilAvsluttData())
+        val erAlleBatcherFullført = konsistensavstemmingStatusService.fullførBatch(konsistensavstemmingBatchData)
+        if (erAlleBatcherFullført) {
+            kontekst.opprettNesteTask(TYPE.nesteKonsistensavstemmingTask(), konsistensavstemmingBatchData.tilAvsluttData())
         }
         logger.info(
-            "Sendt konsistensavstemming id={} batchnummer={} antallOppdrag={}",
-            batch.transaksjonId,
-            konsistensavstemmingTaskData.batch.batchnummer,
-            konsistensavstemmingTaskData.konsistensavstemmingRequest.utbetalingsoppdrag.size,
+            "Sendt konsistensavstemming id=${konsistensavstemmingBatchData.transaksjonId} " +
+                "batchnummer=${konsistensavstemmingBatchData.batchnummer} " +
+                "antallOppdrag=${konsistensavstemmingSendingData.konsistensavstemmingRequest.utbetalingsoppdrag.size}",
         )
     }
 
     companion object {
-        val TYPE = lagTaskType<KonsistensavstemmingTaskData>("konsistensavstemming")
+        val TYPE = lagTaskType<KonsistensavstemmingSendingData>("konsistensavstemming")
         private val logger = LoggerFactory.getLogger(SendKonsistensavstemmingBatchTask::class.java)
     }
 }
