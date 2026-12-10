@@ -17,8 +17,7 @@ import no.nav.grunn.og.hjelpestonad.oppdrag.GrunnOgHjelpYtelsestype
 import no.nav.grunn.og.hjelpestonad.oppdrag.Utbetalingsandel
 import no.nav.grunn.og.hjelpestonad.oppdrag.UtbetalingsoppdragService
 import no.nav.grunn.og.hjelpestonad.oppgave.OppgaveService
-import org.assertj.core.api.Assertions.assertThat
-import org.assertj.core.api.Assertions.assertThatThrownBy
+import no.nav.grunn.og.hjelpestonad.task.idempotensUuid
 import org.junit.jupiter.api.Test
 import java.time.Instant
 import java.time.LocalDate
@@ -46,11 +45,15 @@ class HåndterInst2HendelseTaskTest {
         val iverksattBehandling = iverksattBehandling(opprettetTid = LocalDateTime.of(2025, 1, 1, 10, 0))
         val åpenBehandling = behandling(status = BehandlingStatus.UTREDES, opprettetTid = LocalDateTime.of(2026, 1, 1, 10, 0))
         every { behandlingService.hentBehandlingerFraFagsak(fagsakId = fagsakId) } returns listOf(iverksattBehandling, åpenBehandling)
+        val taskKontekst = kontekst(taskId = 7L)
 
-        håndterInst2HendelseTask.utfor(kontekst(taskId = 7L))
+        håndterInst2HendelseTask.utfor(taskKontekst)
 
         verify(exactly = 1) {
-            oppgaveService.opprettVurderKonsekvensForYtelseOppgave(behandlingId = åpenBehandling.id, idempotensUuid = any())
+            oppgaveService.opprettVurderKonsekvensForYtelseOppgave(
+                behandlingId = åpenBehandling.id,
+                idempotensUuid = taskKontekst.idempotensUuid(),
+            )
         }
         verify(exactly = 0) { behandlingService.finnSisteIverksatteBehandling(fagsakId = any()) }
         verify(exactly = 0) { utbetalingsoppdragService.hentUtbetalingsandeler(behandlingId = any()) }
@@ -62,11 +65,15 @@ class HåndterInst2HendelseTaskTest {
         every { behandlingService.hentBehandlingerFraFagsak(fagsakId = fagsakId) } returns listOf(iverksattBehandling)
         every { behandlingService.finnSisteIverksatteBehandling(fagsakId = fagsakId) } returns iverksattBehandling
         every { utbetalingsoppdragService.hentUtbetalingsandeler(behandlingId = iverksattBehandling.id) } returns listOf(andel(tom = null))
+        val taskKontekst = kontekst(taskId = 7L)
 
-        håndterInst2HendelseTask.utfor(kontekst(taskId = 7L))
+        håndterInst2HendelseTask.utfor(taskKontekst)
 
         verify(exactly = 1) {
-            oppgaveService.opprettVurderKonsekvensForYtelseOppgave(behandlingId = iverksattBehandling.id, idempotensUuid = any())
+            oppgaveService.opprettVurderKonsekvensForYtelseOppgave(
+                behandlingId = iverksattBehandling.id,
+                idempotensUuid = taskKontekst.idempotensUuid(),
+            )
         }
     }
 
@@ -93,88 +100,6 @@ class HåndterInst2HendelseTaskTest {
 
         verify(exactly = 0) { utbetalingsoppdragService.hentUtbetalingsandeler(behandlingId = any()) }
         verify(exactly = 0) { oppgaveService.opprettVurderKonsekvensForYtelseOppgave(behandlingId = any(), idempotensUuid = any()) }
-    }
-
-    @Test
-    fun `idempotensUuid er avledet av task-typen og task-id 7`() {
-        val åpenBehandling = stubÅpenBehandlingPåFagsaken()
-
-        håndterInst2HendelseTask.utfor(kontekst(taskId = 7L))
-
-        verify(exactly = 1) {
-            oppgaveService.opprettVurderKonsekvensForYtelseOppgave(
-                behandlingId = åpenBehandling.id,
-                idempotensUuid = UUID.nameUUIDFromBytes("grunn-og-hjelpestonad:HåndterInst2HendelseTask:7".toByteArray()),
-            )
-        }
-    }
-
-    @Test
-    fun `samme task-id gir samme uuid ved nytt forsøk`() {
-        val åpenBehandling = stubÅpenBehandlingPåFagsaken()
-
-        håndterInst2HendelseTask.utfor(kontekst(taskId = 7L))
-        håndterInst2HendelseTask.utfor(kontekst(taskId = 7L))
-
-        val idempotensUuidsFraOppgaveService = mutableListOf<UUID>()
-        verify(exactly = 2) {
-            oppgaveService.opprettVurderKonsekvensForYtelseOppgave(
-                behandlingId = åpenBehandling.id,
-                idempotensUuid = capture(idempotensUuidsFraOppgaveService),
-            )
-        }
-        val idempotensUuidFørsteForsøk = idempotensUuidsFraOppgaveService[0]
-        val idempotensUuidAndreForsøk = idempotensUuidsFraOppgaveService[1]
-        assertThat(idempotensUuidAndreForsøk).isEqualTo(idempotensUuidFørsteForsøk)
-    }
-
-    @Test
-    fun `samme task-id gir samme uuid ved nytt forsøk etter at oppgaveService kastet feil`() {
-        val åpenBehandling = stubÅpenBehandlingPåFagsaken()
-        var antallKallTilOppgaveService = 0
-        every { oppgaveService.opprettVurderKonsekvensForYtelseOppgave(behandlingId = any(), idempotensUuid = any()) } answers {
-            antallKallTilOppgaveService++
-            if (antallKallTilOppgaveService == 1) throw IllegalStateException("Simulert feil fra oppgave-API")
-        }
-
-        assertThatThrownBy { håndterInst2HendelseTask.utfor(kontekst(taskId = 7L)) }.isInstanceOf(IllegalStateException::class.java)
-        håndterInst2HendelseTask.utfor(kontekst(taskId = 7L))
-
-        val idempotensUuidsFraOppgaveService = mutableListOf<UUID>()
-        verify(exactly = 2) {
-            oppgaveService.opprettVurderKonsekvensForYtelseOppgave(
-                behandlingId = åpenBehandling.id,
-                idempotensUuid = capture(idempotensUuidsFraOppgaveService),
-            )
-        }
-        val idempotensUuidFørsteForsøk = idempotensUuidsFraOppgaveService[0]
-        val idempotensUuidAndreForsøk = idempotensUuidsFraOppgaveService[1]
-        assertThat(idempotensUuidAndreForsøk).isEqualTo(idempotensUuidFørsteForsøk)
-    }
-
-    @Test
-    fun `ulik task-id gir ulik uuid`() {
-        val åpenBehandling = stubÅpenBehandlingPåFagsaken()
-
-        håndterInst2HendelseTask.utfor(kontekst(taskId = 7L))
-        håndterInst2HendelseTask.utfor(kontekst(taskId = 8L))
-
-        val idempotensUuidsFraOppgaveService = mutableListOf<UUID>()
-        verify(exactly = 2) {
-            oppgaveService.opprettVurderKonsekvensForYtelseOppgave(
-                behandlingId = åpenBehandling.id,
-                idempotensUuid = capture(idempotensUuidsFraOppgaveService),
-            )
-        }
-        val idempotensUuidTaskId7 = idempotensUuidsFraOppgaveService[0]
-        val idempotensUuidTaskId8 = idempotensUuidsFraOppgaveService[1]
-        assertThat(idempotensUuidTaskId8).isNotEqualTo(idempotensUuidTaskId7)
-    }
-
-    private fun stubÅpenBehandlingPåFagsaken(): Behandling {
-        val åpenBehandling = behandling()
-        every { behandlingService.hentBehandlingerFraFagsak(fagsakId = fagsakId) } returns listOf(åpenBehandling)
-        return åpenBehandling
     }
 
     private fun kontekst(taskId: Long): TaskKontekst<HåndterInst2HendelseTaskData> {
