@@ -15,11 +15,10 @@ spring:
         consumer:
             enable-auto-commit: false
             auto-offset-reset: earliest
-            allow-auto-create-topics: false
             key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
-            value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+            value-deserializer: io.confluent.kafka.serializers.KafkaAvroDeserializer
             properties:
-                "[spring.deserializer.value.delegate.class]": io.confluent.kafka.serializers.KafkaAvroDeserializer
+                "[allow.auto.create.topics]": false
                 "[specific.avro.reader]": true
                 "[schema.registry.url]": ${KAFKA_SCHEMA_REGISTRY}
                 "[basic.auth.credentials.source]": USER_INFO
