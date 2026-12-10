@@ -1,0 +1,45 @@
+spring:
+    application:
+        name: grunn-og-hjelp-mottak
+    kafka:
+        bootstrap-servers: ${KAFKA_BROKERS}
+        security:
+            protocol: SSL
+        ssl:
+            key-store-type: PKCS12
+            key-store-location: file:${KAFKA_KEYSTORE_PATH}
+            key-store-password: ${KAFKA_CREDSTORE_PASSWORD}
+            trust-store-type: PKCS12
+            trust-store-location: file:${KAFKA_TRUSTSTORE_PATH}
+            trust-store-password: ${KAFKA_CREDSTORE_PASSWORD}
+        consumer:
+            enable-auto-commit: false
+            auto-offset-reset: earliest
+            allow-auto-create-topics: false
+            key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+            value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+            properties:
+                "[spring.deserializer.value.delegate.class]": io.confluent.kafka.serializers.KafkaAvroDeserializer
+                "[specific.avro.reader]": true
+                "[schema.registry.url]": ${KAFKA_SCHEMA_REGISTRY}
+                "[basic.auth.credentials.source]": USER_INFO
+                "[basic.auth.user.info]": ${KAFKA_SCHEMA_REGISTRY_USER}:${KAFKA_SCHEMA_REGISTRY_PASSWORD}
+        listener:
+            ack-mode: record
+            auth-exception-retry-interval: 1m
+
+journalhendelser:
+    topic: teamdokumenthandtering.aapen-dok-journalfoering
+    consumer-group: ${spring.application.name}-journalhendelser
+    enabled: false
+
+management:
+    endpoint:
+        health:
+            probes:
+                enabled: true
+    endpoints:
+        web:
+            exposure:
+                include: health,prometheus
+            base-path: /internal
