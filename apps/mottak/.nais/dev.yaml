@@ -1,0 +1,32 @@
+apiVersion: nais.io/v1alpha1
+kind: Application
+metadata:
+    name: grunn-og-hjelp-mottak
+    namespace: grunn-og-hjelp
+    labels:
+        team: grunn-og-hjelp
+spec:
+    image: {{ image }}
+    port: 8080
+    replicas:
+        min: 2
+        max: 2
+    resources:
+        requests:
+            cpu: 50m
+            memory: 1152Mi
+        limits:
+            memory: 1152Mi
+    kafka:
+        pool: nav-dev
+    accessPolicy:
+        outbound:
+            external:
+                - host: kafka-schema-registry.nais-q.adeo.no
+    liveness:
+        path: /internal/health/liveness
+    readiness:
+        path: /internal/health/readiness
+    prometheus:
+        enabled: true
+        path: /internal/prometheus

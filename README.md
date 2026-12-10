@@ -44,7 +44,7 @@ fnr-guard status
 ## Installer verktøy med mise
 
 [mise](https://mise.jdx.dev) installerer Java, Maven, Node og pnpm i versjonene som står i
-[`mise.toml`](mise.toml), og kjører oppgaver for alle tre appene fra rota.
+[`mise.toml`](mise.toml), og kjører oppgaver for alle appene fra rota.
 
 1. Installer mise:
 
@@ -68,7 +68,7 @@ fnr-guard status
 
    ```sh
    mise tasks          # viser alle oppgavene
-   mise run verify     # bygger og tester alle tre appene
+   mise run verify     # bygger og tester alle appene
    ```
 
 `mise run` bruker alltid versjonene fra `mise.toml`. Kjører du `mvn`, `node` eller `pnpm`
@@ -86,7 +86,7 @@ SDK for prosjektet.
 
 | Kommando | Hva den gjør |
 |----------|--------------|
-| `mise run verify` | Bygger og tester alle appene i rekkefølgen infotrygd, sak, frontend |
+| `mise run verify` | Bygger og tester alle appene. Mottak kan bygges parallelt med de andre. |
 | `mise run sak:dev` | Starter mock-miljøet og kjører sak lokalt på http://localhost:8082, som `ApplicationLocalMock` i IntelliJ |
 | `mise run sak:mock` | Starter PostgreSQL, mock-oauth2-server og WireMock |
 | `mise run sak:mock:stopp` | Stopper mock-miljøet og beholder dataene |
@@ -96,6 +96,7 @@ SDK for prosjektet.
 | `mise run infotrygd:dev` | Kjører infotrygd lokalt på http://localhost:8083 med profilen `test` og en tom database |
 | `mise run infotrygd:verify` | `mvn clean verify` for infotrygd |
 | `mise run infotrygd:format` | Formaterer Kotlin-koden i infotrygd med ktlint |
+| `mise run mottak:verify` | `mvn clean verify` for mottak, med innebygd Kafka i testen |
 | `mise run frontend:env` | Lager `.env` for frontend mot lokal mock-oauth2-server |
 | `mise run frontend:dev` | Installerer avhengigheter og starter frontend på http://localhost:8080 |
 | `mise run frontend:verify` | Genererer API-klienten, og kjører så lint, typesjekk, tester og bygg for frontend |
@@ -157,6 +158,8 @@ Workflowene er sti-filtrerte, så en endring i én app trigger kun den appens pi
 | `frontend-deploy-dev.yaml` | Push til `main` som endrer `apps/frontend/**` |
 | `infotrygd-build.yaml` | PR som endrer `apps/infotrygd/**` |
 | `infotrygd-deploy-dev.yaml` | Push til `main` som endrer `apps/infotrygd/**` |
+| `mottak-build.yaml` | PR som endrer `apps/mottak/**` |
+| `mottak-deploy-dev.yaml` | Push til `main` som endrer `apps/mottak/**` eller deployworkflowen. Kan også kjøres manuelt. |
 | `codeql.yml` | Push/PR mot `main` og ukentlig |
 
 Docker-images bygges med `nais/docker-build-push` og skilles med `image_suffix`:

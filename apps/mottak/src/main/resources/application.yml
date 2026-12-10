@@ -1,0 +1,40 @@
+spring:
+    application:
+        name: grunn-og-hjelp-mottak
+    kafka:
+        bootstrap-servers: ${KAFKA_BROKERS}
+        security:
+            protocol: SSL
+        ssl:
+            key-store-type: PKCS12
+            key-store-location: file:${KAFKA_KEYSTORE_PATH}
+            key-store-password: ${KAFKA_CREDSTORE_PASSWORD}
+            trust-store-type: PKCS12
+            trust-store-location: file:${KAFKA_TRUSTSTORE_PATH}
+            trust-store-password: ${KAFKA_CREDSTORE_PASSWORD}
+        consumer:
+            enable-auto-commit: false
+            auto-offset-reset: earliest
+            key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+            value-deserializer: io.confluent.kafka.serializers.KafkaAvroDeserializer
+            properties:
+                "[allow.auto.create.topics]": false
+                "[specific.avro.reader]": true
+                "[schema.registry.url]": ${KAFKA_SCHEMA_REGISTRY}
+                "[basic.auth.credentials.source]": USER_INFO
+                "[basic.auth.user.info]": ${KAFKA_SCHEMA_REGISTRY_USER}:${KAFKA_SCHEMA_REGISTRY_PASSWORD}
+        listener:
+            auto-startup: false
+            ack-mode: record
+            auth-exception-retry-interval: 1m
+
+management:
+    endpoint:
+        health:
+            probes:
+                enabled: true
+    endpoints:
+        web:
+            exposure:
+                include: health,prometheus
+            base-path: /internal
