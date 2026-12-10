@@ -76,8 +76,7 @@ enum class Fagsystem(
     val navn: String,
     val tema: String,
 ) {
-    // TODO Hva skal her?
-    EY("Gjenlevende", "EYO"),
+    GRUNN_OG_HJELP("Grunn og hjelpestønad", "GRU"),
 }
 
 class Dokument(

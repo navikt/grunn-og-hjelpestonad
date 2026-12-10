@@ -21,6 +21,7 @@ import no.nav.grunn.og.hjelpestonad.fagsak.domain.Fagsak
 import no.nav.grunn.og.hjelpestonad.fagsak.domain.StønadType
 import no.nav.grunn.og.hjelpestonad.iverksett.brev.domene.AvsenderMottakerIdType
 import no.nav.grunn.og.hjelpestonad.iverksett.brev.domene.Dokumenttype
+import no.nav.grunn.og.hjelpestonad.iverksett.brev.domene.Fagsystem
 import no.nav.grunn.og.hjelpestonad.iverksett.brev.domene.JournalpostType
 import no.nav.grunn.og.hjelpestonad.pdl.Navn
 import no.nav.grunn.og.hjelpestonad.pdl.PdlService
@@ -73,7 +74,12 @@ class JournalføringServiceTest {
         assertThat(result[0].journalpostType).isEqualTo(JournalpostType.UTGAAENDE)
         assertThat(result[0].bruker?.id).isEqualTo(personident)
         assertThat(result[0].bruker?.idType).isEqualTo(BrukerIdType.FNR)
-        assertThat(result[0].tittel).contains("barnetilsyn")
+        assertThat(result[0].tittel).isEqualTo("Vedtak om grunnstønad")
+        assertThat(result[0].tema).isEqualTo("GRU")
+        assertThat(result[0].behandlingstema).isEqualTo("ab0132")
+        assertThat(result[0].dokumenter.single().brevkode).isEqualTo("GRU_BREV_GRUNNSTONAD_VEDTAK")
+        assertThat(result[0].dokumenter.single().tittel).isEqualTo("Vedtak om grunnstønad")
+        assertThat(result[0].sak?.fagsaksystem).isEqualTo(Fagsystem.GRUNN_OG_HJELP)
         assertThat(result[0].avsenderMottaker?.id).isEqualTo(personident)
         assertThat(result[0].avsenderMottaker?.idType).isEqualTo(AvsenderMottakerIdType.FNR)
         assertThat(result[0].avsenderMottaker?.navn).isEqualTo("Ola Nordmann")
@@ -106,6 +112,14 @@ class JournalføringServiceTest {
         val result = journalføringService.lagJournalføringRequester(behandlingId)
 
         assertThat(result).hasSize(2)
+        result.forEach { journalpostRequest ->
+            assertThat(journalpostRequest.tittel).isEqualTo("Vedtak om hjelpestønad")
+            assertThat(journalpostRequest.tema).isEqualTo("GRU")
+            assertThat(journalpostRequest.behandlingstema).isEqualTo("ab0138")
+            assertThat(journalpostRequest.dokumenter.single().brevkode).isEqualTo("GRU_BREV_HJELPESTONAD_VEDTAK")
+            assertThat(journalpostRequest.dokumenter.single().tittel).isEqualTo("Vedtak om hjelpestønad")
+            assertThat(journalpostRequest.sak?.fagsaksystem).isEqualTo(Fagsystem.GRUNN_OG_HJELP)
+        }
         assertThat(result[0].eksternReferanseId).isEqualTo("$behandlingId-vedtaksbrev-mottaker-0")
         assertThat(result[1].eksternReferanseId).isEqualTo("$behandlingId-vedtaksbrev-mottaker-1")
         assertThat(result[0].avsenderMottaker?.navn).isEqualTo("Ola Nordmann")
@@ -237,17 +251,17 @@ class JournalføringServiceTest {
     @Test
     fun `vedtaksbrevForStønadType skal returnere korrekt dokumenttype`() {
         assertThat(journalføringService.vedtaksbrevForStønadType(StønadType.GRUNNSTØNAD))
-            .isEqualTo(Dokumenttype.VEDTAKSBREV_BARNETILSYN)
+            .isEqualTo(Dokumenttype.VEDTAKSBREV_GRUNNSTØNAD)
         assertThat(journalføringService.vedtaksbrevForStønadType(StønadType.HJELPESTØNAD))
-            .isEqualTo(Dokumenttype.VEDTAKSBREV_SKOLEPENGER)
+            .isEqualTo(Dokumenttype.VEDTAKSBREV_HJELPESTØNAD)
     }
 
     @Test
     fun `lagStønadtypeTekst skal returnere korrekt tekst`() {
         assertThat(journalføringService.lagStønadtypeTekst(StønadType.GRUNNSTØNAD))
-            .isEqualTo("stønad til barnetilsyn")
+            .isEqualTo("grunnstønad")
         assertThat(journalføringService.lagStønadtypeTekst(StønadType.HJELPESTØNAD))
-            .isEqualTo("stønad til skolepenger")
+            .isEqualTo("hjelpestønad")
     }
 
     private fun lagBehandling(
