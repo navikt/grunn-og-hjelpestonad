@@ -12,9 +12,8 @@ class JournalhendelseKafkaListener {
 
     @KafkaListener(
         id = "journalhendelser",
-        topics = ["\${journalhendelser.topic}"],
-        groupId = "\${journalhendelser.consumer-group}",
-        autoStartup = "\${journalhendelser.enabled}",
+        topics = ["teamdokumenthandtering.aapen-dok-journalfoering"],
+        groupId = "grunn-og-hjelp-mottak-journalhendelser",
     )
     fun lytt(journalhendelse: ConsumerRecord<String, JournalfoeringHendelseRecord>) {
         if (journalhendelse.value()?.temaNytt?.toString() == "GRU") {

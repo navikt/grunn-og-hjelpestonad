@@ -11,7 +11,6 @@ import org.awaitility.Awaitility.await
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.system.CapturedOutput
 import org.springframework.boot.test.system.OutputCaptureExtension
@@ -20,20 +19,21 @@ import org.springframework.kafka.test.context.EmbeddedKafka
 import java.time.Duration
 import java.util.concurrent.TimeUnit
 
+private const val JOURNALHENDELSE_TOPIC = "teamdokumenthandtering.aapen-dok-journalfoering"
+
 @SpringBootTest(
     properties = [
-        "journalhendelser.enabled=true",
+        "spring.kafka.listener.auto-startup=true",
         "spring.kafka.security.protocol=PLAINTEXT",
         "spring.kafka.consumer.properties[schema.registry.url]=mock://journalhendelser-test",
     ],
 )
-@EmbeddedKafka(partitions = 1, topics = ["\${journalhendelser.topic}"])
+@EmbeddedKafka(partitions = 1, topics = [JOURNALHENDELSE_TOPIC])
 @ExtendWith(OutputCaptureExtension::class)
 class JournalhendelseKafkaListenerTest
     @Autowired
     constructor(
         private val kafka: EmbeddedKafkaBroker,
-        @Value("\${journalhendelser.topic}") private val journalhendelseTopic: String,
     ) {
         @Test
         fun `logger bare journalføringshendelser for GRU`(capturedOutput: CapturedOutput) {
@@ -67,15 +67,15 @@ class JournalhendelseKafkaListenerTest
 
             val gruMeldingsmetadata =
                 KafkaProducer<String, JournalfoeringHendelseRecord>(produsentkonfigurasjon).use { produsent ->
-                    produsent.send(ProducerRecord(journalhendelseTopic, "456", journalhendelseForAnnetTema)).get(10, TimeUnit.SECONDS)
-                    produsent.send(ProducerRecord(journalhendelseTopic, "123", journalhendelseForGru)).get(10, TimeUnit.SECONDS)
+                    produsent.send(ProducerRecord(JOURNALHENDELSE_TOPIC, "456", journalhendelseForAnnetTema)).get(10, TimeUnit.SECONDS)
+                    produsent.send(ProducerRecord(JOURNALHENDELSE_TOPIC, "123", journalhendelseForGru)).get(10, TimeUnit.SECONDS)
                 }
 
             await().atMost(Duration.ofSeconds(10)).untilAsserted {
                 assertThat(capturedOutput.out)
                     .containsOnlyOnce("Mottok journalføringshendelse")
                     .contains(
-                        "Mottok journalføringshendelse for GRU: topic=$journalhendelseTopic, " +
+                        "Mottok journalføringshendelse for GRU: topic=$JOURNALHENDELSE_TOPIC, " +
                             "partisjon=${gruMeldingsmetadata.partition()}, offset=${gruMeldingsmetadata.offset()}",
                     )
             }

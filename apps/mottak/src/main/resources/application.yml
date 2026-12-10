@@ -25,13 +25,9 @@ spring:
                 "[basic.auth.credentials.source]": USER_INFO
                 "[basic.auth.user.info]": ${KAFKA_SCHEMA_REGISTRY_USER}:${KAFKA_SCHEMA_REGISTRY_PASSWORD}
         listener:
+            auto-startup: false
             ack-mode: record
             auth-exception-retry-interval: 1m
-
-journalhendelser:
-    topic: teamdokumenthandtering.aapen-dok-journalfoering
-    consumer-group: ${spring.application.name}-journalhendelser
-    enabled: false
 
 management:
     endpoint:
