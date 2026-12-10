@@ -23,7 +23,6 @@ private const val JOURNALHENDELSE_TOPIC = "teamdokumenthandtering.aapen-dok-jour
 
 @SpringBootTest(
     properties = [
-        "spring.kafka.listener.auto-startup=true",
         "spring.kafka.security.protocol=PLAINTEXT",
         "spring.kafka.consumer.properties[schema.registry.url]=mock://journalhendelser-test",
     ],
