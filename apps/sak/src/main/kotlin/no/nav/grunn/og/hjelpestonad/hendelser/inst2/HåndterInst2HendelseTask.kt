@@ -29,7 +29,7 @@ class HåndterInst2HendelseTask(
     private val secureLogger = LoggerFactory.getLogger("secureLogger")
 
     /**
-     * Åpen behandling går foran løpende ytelse, se ADR-0022. Har fagsaken en åpen behandling, hentes verken siste
+     * Åpen behandling går foran løpende ytelse, se ADR-0023. Har fagsaken en åpen behandling, hentes verken siste
      * iverksatte behandling eller andelene.
      */
     override fun utfor(kontekst: TaskKontekst<HåndterInst2HendelseTaskData>) {

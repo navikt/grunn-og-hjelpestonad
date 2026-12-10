@@ -1,4 +1,4 @@
-# ADR-0022: Hendelser om institusjonsopphold gir oppgave om å vurdere konsekvens for ytelse
+# ADR-0023: Hendelser om institusjonsopphold gir oppgave om å vurdere konsekvens for ytelse
 
 **Dato:** 2026-12-03
 **Status:** Foreslått
