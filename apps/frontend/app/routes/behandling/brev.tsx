@@ -42,13 +42,11 @@ export default function Brev() {
   const {
     brevMal,
     fritekstbolker,
-    sender,
     leggTilFritekstbolk,
     flyttBolkOpp,
     flyttBolkNed,
     oppdaterFelt,
     velgBrevmal,
-    sendPdfTilSak,
     mellomlagreBrev,
     slettFritekstbolk,
   } = useBrev(behandlingId);
@@ -149,10 +147,6 @@ export default function Brev() {
 
       <BrevHandlinger
         brevMal={brevMal}
-        fritekstbolker={fritekstbolker}
-        behandlingId={behandlingId}
-        sender={sender}
-        sendPdfTilSak={sendPdfTilSak}
         senderTilBeslutter={senderTilBeslutter}
         handleSendTilBeslutter={handleSendTilBeslutterKlikk}
         erSendtTilBeslutter={erSendtTilBeslutter}

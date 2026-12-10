@@ -207,6 +207,27 @@ export const zOppdragIverksettingResponse = z.object({
     antallPerioder: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
 });
 
+export const zMigreringValideringRequest = z.object({
+    personident: z.string()
+});
+
+export const zMigreringValideringResponse = z.object({
+    blokkeringer: z.array(z.enum([
+        'DØD',
+        'FALSK_IDENTITET',
+        'INGEN_GRUNNSTØNAD',
+        'FLERE_VEDTAK',
+        'IKKE_FØRSTEGANGSVEDTAK',
+        'IKKE_LØPENDE',
+        'HAR_LØPENDE_HJELPESTØNAD',
+        'MANGLENDE_GODKJENT_HJEMMEL',
+        'MANGLENDE_GODKJENT_SATS',
+        'MANGLENDE_TRYGDETID',
+        'MANGLENDE_GODKJENT_DIAGNOSE'
+    ])),
+    kanMigreres: z.boolean()
+});
+
 export const zInfotrygdStonaderRequest = z.object({
     personident: z.string(),
     stønadstype: z.enum(['GRUNNSTØNAD', 'HJELPESTØNAD'])
@@ -844,23 +865,12 @@ export const zIverksettMotOppdragPath = z.object({
  */
 export const zIverksettMotOppdragResponse = zOppdragIverksettingResponse;
 
-export const zLagIverksettVedtaksbrevTaskPath = z.object({
-    behandlingId: z.uuid()
-});
+export const zValiderMigreringBody = zMigreringValideringRequest;
 
 /**
  * OK
  */
-export const zLagIverksettVedtaksbrevTaskResponse = z.string();
-
-export const zDistribuerVedtaksbrevPath = z.object({
-    behandlingId: z.uuid()
-});
-
-/**
- * OK
- */
-export const zDistribuerVedtaksbrevResponse = z.string();
+export const zValiderMigreringResponse = zMigreringValideringResponse;
 
 export const zHentStønaderForPersonBody = zInfotrygdStonaderRequest;
 
@@ -915,15 +925,6 @@ export const zMellomlagreBrevBody = zBrevRequest;
 export const zMellomlagreBrevPath = z.object({
     behandlingId: z.uuid()
 });
-
-export const zLagBrevTaskPath = z.object({
-    behandlingId: z.uuid()
-});
-
-/**
- * OK
- */
-export const zLagBrevTaskResponse = z.string();
 
 export const zSendTilBeslutterPath = z.object({
     behandlingId: z.uuid()
@@ -1259,15 +1260,6 @@ export const zHentBehandlingPath = z.object({
  * OK
  */
 export const zHentBehandlingResponse = zBehandlingResponse;
-
-export const zHentPerioderMedOppfylteInngangsvilkårPath = z.object({
-    behandlingId: z.uuid()
-});
-
-/**
- * OK
- */
-export const zHentPerioderMedOppfylteInngangsvilkårResponse = z.array(zPeriodeMedOppfylteInngangsvilkårResponse);
 
 export const zHentMedlemskapFaktagrunnlagPath = z.object({
     behandlingId: z.uuid()

@@ -195,7 +195,6 @@ class EndepunktRegisterTest {
                 "BeslutterController#sendTilBeslutter",
                 "BeslutterController#besluttVedtak",
                 "BeslutterController#hentTotrinnskontrollStatus",
-                "BrevController#lagBrevTask",
                 "BrevController#mellomlagreBrev",
                 "BrevController#hentMellomlagretBrev",
                 "BrevmottakerController#hentBrevmottakere",
@@ -213,8 +212,7 @@ class EndepunktRegisterTest {
                 "Inst2FaktagrunnlagController#innhentFaktagrunnlagFraInst2",
                 "InfotrygdController#hentStønaderForPerson",
                 "InfotrygdController#hentGjeldendePerioderForPerson",
-                "IverksettVedtaksbrevController#lagIverksettVedtaksbrevTask",
-                "IverksettVedtaksbrevController#distribuerVedtaksbrev",
+                "MigreringController#validerMigrering",
                 "OppdragSimuleringController#simulerMotOppdrag",
                 "OppdragSimuleringController#hentSimulering",
                 "OppdragIverksettingController#iverksettMotOppdrag",
@@ -225,7 +223,6 @@ class EndepunktRegisterTest {
                 "SafController#hentJournalPostForBrukerId",
                 "SafController#hentDokumentSomPdf",
                 "InngangsvilkårStegController#fullførInngangsvilkår",
-                "InngangsvilkårStegController#hentPerioderMedOppfylteInngangsvilkår",
                 "TrygdetidController#hentTrygdetidPerioder",
                 "SatsOgTrygdetidController#fullførSatsOgTrygdetid",
                 "TrygdetidController#lagreTrygdetidPeriode",
@@ -259,7 +256,6 @@ class EndepunktRegisterTest {
                 "FagsakController#hentFagsak",
                 "InfotrygdController#hentStønaderForPerson",
                 "InfotrygdController#hentGjeldendePerioderForPerson",
-                "InngangsvilkårStegController#hentPerioderMedOppfylteInngangsvilkår",
                 "Inst2FaktagrunnlagController#hentInstitusjonsoppholdFaktagrunnlag",
                 "OppdragSimuleringController#hentSimulering",
                 "OppgaveController#hentAnsvarligSaksbehandler",
@@ -280,10 +276,7 @@ class EndepunktRegisterTest {
         private val BESLUTTER_HANDLINGER =
             setOf(
                 "BeslutterController#besluttVedtak",
-                "BrevController#lagBrevTask",
                 "FordelOppgaveController#fordelOppgave",
-                "IverksettVedtaksbrevController#lagIverksettVedtaksbrevTask",
-                "IverksettVedtaksbrevController#distribuerVedtaksbrev",
             )
 
         private val BESLUTTER_SLIPPER_INN = LESETILGANG_SLIPPER_INN + BESLUTTER_HANDLINGER

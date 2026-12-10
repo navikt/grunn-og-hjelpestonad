@@ -155,6 +155,11 @@ efterlatte-prosessering:
     node: ${HOSTNAME:lokal}
     max-antall-feil: 3
 
+migrering:
+    pdl-kontroll:
+        # Slås bare av i dev, der PDL ikke har personene fra Infotrygd. Valideringen feiler hvis den er av i prod.
+        aktivert: true
+
 unleash:
     api:
         url: http://localhost:4242/api
