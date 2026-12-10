@@ -1,7 +1,7 @@
 package no.nav.grunn.og.hjelpestonad.saksbehandler
 
 import SaksbehandlerResponse
-import efterlatte.prosessering.Sporing
+import no.nav.grunn.og.hjelpestonad.logging.gjeldendeTraceId
 import no.nav.grunn.og.hjelpestonad.texas.TexasClient
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
@@ -32,7 +32,7 @@ class EntraProxyClient(
                 .uri("/api/v1/ansatt/{navIdent}", navIdent)
                 .headers { headers ->
                     headers.setBearerAuth(oboToken)
-                    headers.set("X-Correlation-ID", Sporing.gjeldendeTraceId() ?: "grunn-og-hjelpestonad")
+                    headers.set("X-Correlation-ID", gjeldendeTraceId() ?: "grunn-og-hjelpestonad")
                 }.retrieve()
                 .body<SaksbehandlerResponse>()
                 ?.also { response ->
