@@ -52,6 +52,7 @@ open class SpringContextTest {
         jdbcAggregateOperations.deleteAll(Behandling::class.java)
         jdbcTemplate.update("DELETE FROM prosessering_task_hendelse")
         jdbcTemplate.update("DELETE FROM prosessering_task")
+        jdbcTemplate.update("DELETE FROM inst2_hendelse")
         jdbcAggregateOperations.deleteAll(Fagsak::class.java)
         jdbcAggregateOperations.deleteAll(FagsakPerson::class.java)
     }

@@ -138,6 +138,36 @@ class OppgaveService(
         opprettOgLagreOppgave(behandlingId, oppgaveRequest)
     }
 
+    fun opprettVurderKonsekvensForYtelseOppgave(
+        behandlingId: UUID,
+        idempotensUuid: UUID,
+    ) {
+        logger.info("Oppretter vurder konsekvens for ytelse oppgave for behandling=$behandlingId")
+
+        val fagsak = hentFagsakForBehandling(behandlingId)
+        val fagsakPerson = fagsakPersonRepository.findByIdOrNull(fagsak.fagsakPersonId) ?: throw IllegalStateException("Finner ikke fagsakPerson")
+        val personident = fagsakPerson.aktivIdent()
+
+        val oppgaveRequest =
+            LagOppgaveRequest(
+                personident = personident.ident,
+                saksreferanse = fagsak.eksternId.toString(),
+                prioritet = OppgavePrioritet.NORM,
+                tema = Tema.GRU,
+                behandlingstema = fagsak.stønadstype.tilBehandlingstema(),
+                fristFerdigstillelse = OppgaveUtil.lagFristForOppgave().format(DateTimeFormatter.ISO_DATE),
+                aktivDato = LocalDate.now().format(DateTimeFormatter.ISO_DATE),
+                oppgavetype = OppgavetypeGRU.VUR_KONS_YTE,
+                beskrivelse = "Bruker har fått registrert institusjonsopphold",
+                tilordnetRessurs = null,
+                behandlesAvApplikasjon = "grunn-og-hjelpestonad",
+                tildeltEnhetsnr = null,
+                uuid = idempotensUuid,
+            )
+
+        opprettOgLagreOppgave(behandlingId, oppgaveRequest)
+    }
+
     private fun opprettOgLagreOppgave(
         behandlingId: UUID,
         oppgaveRequest: LagOppgaveRequest,

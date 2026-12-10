@@ -11,6 +11,11 @@ migrering:
         # PDL i dev har ikke personene fra Infotrygd i dev.
         aktivert: false
 
+inst2-hendelser:
+    enabled: true
+    # q2 passer med inst2-q2, som vi henter institusjonsopphold fra.
+    topic: team-rocket.institusjon-opphold-hendelser-q2
+
 unleash:
     enabled: true
     api:

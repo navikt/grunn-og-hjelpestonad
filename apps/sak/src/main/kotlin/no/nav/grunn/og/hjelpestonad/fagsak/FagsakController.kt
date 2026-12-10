@@ -35,6 +35,6 @@ class FagsakController(
         @PathVariable("stonadstype") stønadstype: StønadType,
     ): FagsakResponse {
         tilgangService.validerTilgangTilFagsakPerson(fagsakPersonId)
-        return fagsakService.hentFagsak(fagsakPersonId = fagsakPersonId, stønadstype = stønadstype)
+        return fagsakService.hentFagsakEllerKast(fagsakPersonId = fagsakPersonId, stønadstype = stønadstype)
     }
 }
