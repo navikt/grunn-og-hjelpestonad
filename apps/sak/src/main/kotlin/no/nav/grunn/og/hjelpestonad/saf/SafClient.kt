@@ -35,32 +35,20 @@ class SafClient(
 
         logger.info("Utfører SAF-operasjon: hentJournalpostlisteForBruker")
 
-        return try {
-            val response =
-                safGraphqlClient
-                    .post()
-                    .uri("")
-                    .headers { it.addAll(lagSafHeaders(MediaType.APPLICATION_JSON)) }
-                    .body(request)
-                    .retrieve()
-                    .body<SafJournalpostResponse>()
-                    ?: throw SafException("Ingen respons fra SAF for hentJournalpostlisteForBruker")
+        val safJournalpostResponse =
+            safGraphqlClient
+                .post()
+                .uri("")
+                .headers { it.addAll(lagSafHeaders(MediaType.APPLICATION_JSON)) }
+                .body(request)
+                .retrieve()
+                .body<SafJournalpostResponse>()
+                ?: throw SafException("Ingen respons fra SAF for hentJournalpostlisteForBruker")
 
-            håndterSafErrors(response.errors, "hentJournalpostlisteForBruker")
+        håndterSafErrors(safJournalpostResponse.errors, "hentJournalpostlisteForBruker")
 
-            response.data?.dokumentoversiktBruker
-                ?: throw SafException("Mangler dokumentoversikt i svar fra SAF for brukerId")
-        } catch (e: SafException) {
-            throw e
-        } catch (e: ManglerTilgangISafException) {
-            throw e
-        } catch (e: Feil) {
-            throw e
-        } catch (e: Exception) {
-            logger.error("Teknisk feil ved SAF-operasjon: hentJournalpostlisteForBruker")
-            secureLogger.error("Teknisk feil ved SAF-operasjon: hentJournalpostlisteForBruker", e)
-            throw SafException("Teknisk feil ved hentJournalpostlisteForBruker", e)
-        }
+        return safJournalpostResponse.data?.dokumentoversiktBruker
+            ?: throw SafException("Mangler dokumentoversikt i svar fra SAF for brukerId")
     }
 
     fun hentDokument(
