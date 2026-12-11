@@ -14,12 +14,12 @@ class SafService(
     private val fagsakPersonService: FagsakPersonService,
 ) {
     fun hentJournalposterForIdent(ident: String): List<Journalpost>? {
-        val data: SafJournalpostBrukerData =
-            safClient.hentSafJournalpostBrukerData(
+        val journalpostliste: Journalpostliste =
+            safClient.hentJournalpostlisteForBruker(
                 variables = JournalposterForBrukerRequest(Bruker(ident, BrukerIdType.FNR), emptyList(), emptyList(), 200),
             )
 
-        return data.dokumentoversiktBruker.journalposter
+        return journalpostliste.journalposter
     }
 
     fun finnDokumenterForPerson(fagsakPersonId: UUID): List<DokumentinfoResponse> {
