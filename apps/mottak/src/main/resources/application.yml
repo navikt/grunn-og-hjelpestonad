@@ -24,7 +24,7 @@ spring:
                 "[basic.auth.credentials.source]": USER_INFO
                 "[basic.auth.user.info]": ${KAFKA_SCHEMA_REGISTRY_USER}:${KAFKA_SCHEMA_REGISTRY_PASSWORD}
         listener:
-            auto-startup: false
+            auto-startup: true
             ack-mode: record
             auth-exception-retry-interval: 1m
 
