@@ -1,8 +1,8 @@
 package no.nav.grunn.og.hjelpestonad.felles.auditlogger
 
-import efterlatte.prosessering.Sporing
 import jakarta.servlet.http.HttpServletRequest
 import no.nav.grunn.og.hjelpestonad.felles.sikkerhet.SikkerhetContext
+import no.nav.grunn.og.hjelpestonad.logging.gjeldendeTraceId
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Component
@@ -99,5 +99,5 @@ class AuditLogger(
             data.custom3?.let { "cs6Label=${it.key} cs6=${it.value}" },
         ).joinToString(" ")
 
-    private fun hentKorrelasjonsId(): String = Sporing.gjeldendeTraceId() ?: throw IllegalStateException("Mangler trace_id")
+    private fun hentKorrelasjonsId(): String = gjeldendeTraceId() ?: throw IllegalStateException("Mangler trace_id")
 }

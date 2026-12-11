@@ -1,7 +1,7 @@
 package no.nav.grunn.og.hjelpestonad.oppgave
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties
-import efterlatte.prosessering.Sporing
+import no.nav.grunn.og.hjelpestonad.logging.gjeldendeTraceId
 import no.nav.grunn.og.hjelpestonad.texas.TexasClient
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
@@ -173,7 +173,7 @@ class OppgaveClient(
             throw e
         }
 
-    private fun hentKorrelasjonsId(): String = Sporing.gjeldendeTraceId() ?: UUID.randomUUID().toString()
+    private fun hentKorrelasjonsId(): String = gjeldendeTraceId() ?: UUID.randomUUID().toString()
 
     companion object {
         private const val API_BASE_URL = "/api/v1/oppgaver"

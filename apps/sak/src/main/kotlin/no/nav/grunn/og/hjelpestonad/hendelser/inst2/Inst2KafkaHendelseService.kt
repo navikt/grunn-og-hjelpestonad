@@ -63,6 +63,6 @@ class Inst2KafkaHendelseService(
                     publiseringsmåned = publiseringsmåned,
                 ),
             )
-        logger.info("La task for inst2 hendelse i kø: taskId={}", taskId)
+        logger.info("La task for inst2 hendelse i kø: hendelseId={}, taskId={}", inst2KafkaHendelse.hendelseId, taskId)
     }
 }
