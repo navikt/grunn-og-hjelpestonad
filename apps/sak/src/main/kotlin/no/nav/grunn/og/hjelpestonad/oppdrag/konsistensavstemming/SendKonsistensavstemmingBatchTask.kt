@@ -1,0 +1,48 @@
+package no.nav.grunn.og.hjelpestonad.oppdrag.konsistensavstemming
+
+import efterlatte.prosessering.RetryPolicy
+import efterlatte.prosessering.TaskKontekst
+import efterlatte.prosessering.TaskStep
+import no.nav.grunn.og.hjelpestonad.oppdrag.OppdragClient
+import no.nav.grunn.og.hjelpestonad.task.lagTaskType
+import org.slf4j.LoggerFactory
+import org.springframework.stereotype.Service
+import kotlin.time.Duration
+
+@Service
+class SendKonsistensavstemmingBatchTask(
+    private val oppdragClient: OppdragClient,
+    private val konsistensavstemmingStatusService: KonsistensavstemmingStatusService,
+) : TaskStep<KonsistensavstemmingSendingData> {
+    override val type = TYPE
+
+    // Undersøk usikker leveringsstatus før manuell omkjøring. Reaper kan fortsatt gjenopprette etter krasj, se ADR-0019.
+    override val retry = RetryPolicy(maxAntallFeil = 1, backoff = { Duration.ZERO })
+
+    override fun utfor(kontekst: TaskKontekst<KonsistensavstemmingSendingData>) {
+        val konsistensavstemmingSendingData = kontekst.payload
+        val konsistensavstemmingBatchData = konsistensavstemmingSendingData.batch
+        val batchstatus = konsistensavstemmingStatusService.hentOgLåsBatchstatusForSending(konsistensavstemmingBatchData)
+        if (batchstatus == KonsistensavstemmingBatchStatus.FULLFØRT) return
+        oppdragClient.konsistensavstem(
+            konsistensavstemmingSendingData.konsistensavstemmingRequest,
+            sendStartmelding = false,
+            sendAvsluttmelding = false,
+            transaksjonId = konsistensavstemmingBatchData.transaksjonId,
+        )
+        val erAlleBatcherFullført = konsistensavstemmingStatusService.fullførBatch(konsistensavstemmingBatchData)
+        if (erAlleBatcherFullført) {
+            kontekst.opprettNesteTask(TYPE.nesteKonsistensavstemmingTask(), konsistensavstemmingBatchData.tilAvsluttData())
+        }
+        logger.info(
+            "Sendt konsistensavstemming id=${konsistensavstemmingBatchData.transaksjonId} " +
+                "batchnummer=${konsistensavstemmingBatchData.batchnummer} " +
+                "antallOppdrag=${konsistensavstemmingSendingData.konsistensavstemmingRequest.utbetalingsoppdrag.size}",
+        )
+    }
+
+    companion object {
+        val TYPE = lagTaskType<KonsistensavstemmingSendingData>("konsistensavstemming")
+        private val logger = LoggerFactory.getLogger(SendKonsistensavstemmingBatchTask::class.java)
+    }
+}
