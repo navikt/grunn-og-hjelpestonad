@@ -13,7 +13,7 @@ class SafException(
 ) : RuntimeException(message, cause)
 
 class SafJournalpostBrukerData(
-    val dokumentoversiktBruker: Journalpostliste,
+    val dokumentoversiktBruker: Journalpostliste? = null,
 )
 
 data class Journalpostliste(
@@ -31,16 +31,9 @@ data class SafError(
 )
 
 data class SafExtension(
-    val code: SafErrorCode,
-    val classification: String,
+    val code: String? = null,
+    val classification: String? = null,
 )
-
-enum class SafErrorCode {
-    FORBIDDEN,
-    NOT_FOUND,
-    BAD_REQUEST,
-    SERVER_ERROR,
-}
 
 data class JournalposterForBrukerRequest(
     val brukerId: Bruker,

@@ -1,6 +1,7 @@
 package no.nav.grunn.og.hjelpestonad.saf
 
 import no.nav.grunn.og.hjelpestonad.config.SafConfig
+import no.nav.grunn.og.hjelpestonad.infrastruktur.exception.ManglerTilgangISafException
 import no.nav.grunn.og.hjelpestonad.texas.TexasClient
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpHeaders
@@ -20,16 +21,16 @@ class SafClient(
     private val safGraphqlClient = restClientBuilder.clone().baseUrl(safConfig.safUri.toString()).build()
     private val safDocumentClient = restClientBuilder.clone().baseUrl(safConfig.safBaseUri.toString()).build()
 
-    fun hentSafJournalpostBrukerData(
+    fun hentJournalpostlisteForBruker(
         variables: JournalposterForBrukerRequest,
-    ): SafJournalpostBrukerData {
+    ): Journalpostliste {
         val request =
             SafJournalpostRequest(
                 query = SafConfig.hentJournalposterBrukerQuery,
                 variables = variables.tilSafRequestForBruker(),
             )
 
-        logger.info("Utfører SAF-operasjon: hentSafJournalpostBrukerData")
+        logger.info("Utfører SAF-operasjon: hentJournalpostlisteForBruker")
 
         return try {
             val response =
@@ -40,17 +41,20 @@ class SafClient(
                     .body(request)
                     .retrieve()
                     .body(SafJournalpostResponse::class.java)
-                    ?: throw SafException("Ingen respons fra SAF for hentSafJournalpostBrukerData")
+                    ?: throw SafException("Ingen respons fra SAF for hentJournalpostlisteForBruker")
 
-            håndterSafErrrors(response.errors, "hentSafJournalpostBrukerData")
+            håndterSafErrrors(response.errors, "hentJournalpostlisteForBruker")
 
-            response.data ?: throw SafException("Fant ingen person i SAF for brukerId")
+            response.data?.dokumentoversiktBruker
+                ?: throw SafException("Mangler dokumentoversikt i svar fra SAF for brukerId")
         } catch (e: SafException) {
             throw e
+        } catch (e: ManglerTilgangISafException) {
+            throw e
         } catch (e: Exception) {
-            logger.error("Teknisk feil ved SAF-operasjon: hentSafJournalpostBrukerData")
-            secureLogger.error("Teknisk feil ved SAF-operasjon: hentSafJournalpostBrukerData", e)
-            throw SafException("Teknisk feil ved hentSafJournalpostBrukerData", e)
+            logger.error("Teknisk feil ved SAF-operasjon: hentJournalpostlisteForBruker")
+            secureLogger.error("Teknisk feil ved SAF-operasjon: hentJournalpostlisteForBruker", e)
+            throw SafException("Teknisk feil ved hentJournalpostlisteForBruker", e)
         }
     }
 
@@ -82,9 +86,13 @@ class SafClient(
     ) {
         if (!errors.isNullOrEmpty()) {
             val feil =
-                SafException(
-                    "Feil ved $operasjon: ${errors.first().message ?: "Ukjent feil"}",
-                )
+                if (errors.any { it.extensions?.code.equals("forbidden", ignoreCase = true) }) {
+                    ManglerTilgangISafException(melding = "Du har ikke tilgang til dokumenter for denne personen")
+                } else {
+                    SafException(
+                        "Feil ved $operasjon: ${errors.first().message ?: "Ukjent feil"}",
+                    )
+                }
             logger.warn("SAF returnerte {} feil ved {}", errors.size, operasjon)
             secureLogger.warn("SAF returnerte feil ved {}: {}", operasjon, errors, feil)
             throw feil

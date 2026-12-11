@@ -1,12 +1,12 @@
 import { useParams } from "react-router";
-import { Alert, Loader, VStack } from "@navikt/ds-react";
+import { Loader, LocalAlert, VStack } from "@navikt/ds-react";
 import React from "react";
 import { useHentDokumenter } from "~/hooks/useHentDokumenter";
 import { Dokumentliste } from "~/komponenter/dokumentoversikt/Dokumentliste";
 
 export default function Dokumentoversikt() {
   const { fagsakPersonId } = useParams<{ fagsakPersonId: string }>();
-  const { dokumenter, laster } = useHentDokumenter(fagsakPersonId);
+  const { dokumenter, laster, melding } = useHentDokumenter(fagsakPersonId);
 
   if (laster) {
     return (
@@ -20,7 +20,14 @@ export default function Dokumentoversikt() {
   if (!dokumenter || !fagsakPersonId) {
     return (
       <VStack gap="space-4" style={{ padding: "2rem" }}>
-        <Alert variant="error">Kunne ikke hente dokumenter: {"Mangler data"}</Alert>
+        <LocalAlert status="error">
+          <LocalAlert.Header>
+            <LocalAlert.Title>Kunne ikke hente dokumenter</LocalAlert.Title>
+          </LocalAlert.Header>
+          <LocalAlert.Content>
+            {melding ?? "Vi kunne ikke hente dokumenter. Prøv igjen senere."}
+          </LocalAlert.Content>
+        </LocalAlert>
       </VStack>
     );
   }
