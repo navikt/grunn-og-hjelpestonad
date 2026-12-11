@@ -37,7 +37,7 @@ run = "mvn test-compile spring-boot:test-run --settings .m2/maven-settings.xml -
 description = "Bygg, ktlint og tester for sak (krever GITHUB_USERNAME og GITHUB_TOKEN)"
 dir = "{{config_root}}/apps/sak"
 run = "mvn clean verify"
-# De to Maven-byggene deler ~/.m2 og starter hver sine Testcontainers.
+# Sak og infotrygd deler ~/.m2 og starter hver sine Testcontainers.
 # Kjør infotrygd først når begge er med i samme kjøring.
 wait_for = ["infotrygd:verify"]
 
@@ -64,6 +64,13 @@ run = "mvn test-compile spring-boot:test-run -Dspring-boot.run.main-class=no.nav
 description = "Formater Kotlin-koden i infotrygd med ktlint"
 dir = "{{config_root}}/apps/infotrygd"
 run = "mvn antrun:run@ktlint-format"
+
+# ---------- mottak ----------
+
+[tasks."mottak:verify"]
+description = "Bygg mottak, kjør ktlint og test med innebygd Kafka"
+dir = "{{config_root}}/apps/mottak"
+run = "mvn clean verify"
 
 # ---------- frontend ----------
 
@@ -129,5 +136,5 @@ ready_cmd = { run = "curl --silent --fail --output /dev/null http://localhost:80
 # ---------- alle ----------
 
 [tasks.verify]
-description = "Verifiser alle tre appene, for eksempel etter merge fra main"
-depends = ["sak:verify", "infotrygd:verify", "frontend:verify"]
+description = "Verifiser alle appene, for eksempel etter merge fra main"
+depends = ["sak:verify", "infotrygd:verify", "mottak:verify", "frontend:verify"]
