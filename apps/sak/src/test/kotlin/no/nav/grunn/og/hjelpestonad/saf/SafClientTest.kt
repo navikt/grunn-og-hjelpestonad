@@ -9,6 +9,7 @@ import com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration
 import no.nav.grunn.og.hjelpestonad.config.SafConfig
 import no.nav.grunn.og.hjelpestonad.config.testRestClientBuilder
+import no.nav.grunn.og.hjelpestonad.infrastruktur.exception.Feil
 import no.nav.grunn.og.hjelpestonad.infrastruktur.exception.ManglerTilgangISafException
 import no.nav.grunn.og.hjelpestonad.texas.StubTexasClient
 import org.junit.jupiter.api.AfterAll
@@ -20,6 +21,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.springframework.http.HttpStatus
 import java.net.URI
 
 class SafClientTest {
@@ -141,6 +143,72 @@ class SafClientTest {
         assertThrows(SafException::class.java) {
             client.hentJournalpostlisteForBruker(journalposterForBrukerRequest())
         }
+    }
+
+    @Test
+    fun `kaster ManglerTilgangISafException når forbidden finnes blant flere feil`() {
+        stubSafSvar(
+            """{"data":{"dokumentoversiktBruker":null},"errors":[{"message":"Intern feil","extensions":{"code":"server_error"}},{"message":"Tilgang avvist","extensions":{"code":"forbidden"}}]}""",
+        )
+
+        assertThrows(ManglerTilgangISafException::class.java) {
+            client.hentJournalpostlisteForBruker(journalposterForBrukerRequest())
+        }
+    }
+
+    @Test
+    fun `kaster SafException når server_error har høyere prioritet enn not_found`() {
+        stubSafSvar(
+            """{"data":{"dokumentoversiktBruker":null},"errors":[{"message":"Finner ikke","extensions":{"code":"not_found"}},{"message":"Intern feil","extensions":{"code":"server_error"}}]}""",
+        )
+
+        assertThrows(SafException::class.java) {
+            client.hentJournalpostlisteForBruker(journalposterForBrukerRequest())
+        }
+    }
+
+    @Test
+    fun `kaster Feil med 404 når SAF svarer med not_found`() {
+        stubSafSvar(
+            """{"data":{"dokumentoversiktBruker":null},"errors":[{"message":"Finner ikke","extensions":{"code":"not_found"}}]}""",
+        )
+
+        val notFoundFeil =
+            assertThrows(Feil::class.java) {
+                client.hentJournalpostlisteForBruker(journalposterForBrukerRequest())
+            }
+
+        assertEquals(HttpStatus.NOT_FOUND, notFoundFeil.httpStatus)
+        assertEquals("Fant ikke dokumenter i SAF", notFoundFeil.melding)
+    }
+
+    @Test
+    fun `kaster Feil med 400 når SAF svarer med bad_request`() {
+        stubSafSvar(
+            """{"data":{"dokumentoversiktBruker":null},"errors":[{"message":"Ugyldig","extensions":{"code":"bad_request"}}]}""",
+        )
+
+        val badRequestFeil =
+            assertThrows(Feil::class.java) {
+                client.hentJournalpostlisteForBruker(journalposterForBrukerRequest())
+            }
+
+        assertEquals(HttpStatus.BAD_REQUEST, badRequestFeil.httpStatus)
+        assertEquals("Ugyldig forespørsel mot SAF", badRequestFeil.melding)
+    }
+
+    @Test
+    fun `kaster SafException når SAF svarer med ukjent feilkode uten å krasje deserialisering`() {
+        stubSafSvar(
+            """{"data":{"dokumentoversiktBruker":null},"errors":[{"message":"Noe nytt","extensions":{"code":"ukjent_kode"}}]}""",
+        )
+
+        val safFeil =
+            assertThrows(SafException::class.java) {
+                client.hentJournalpostlisteForBruker(journalposterForBrukerRequest())
+            }
+
+        assertEquals("Feil ved hentJournalpostlisteForBruker: Noe nytt", safFeil.message)
     }
 
     @Test

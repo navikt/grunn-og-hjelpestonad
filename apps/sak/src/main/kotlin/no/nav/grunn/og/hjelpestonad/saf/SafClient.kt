@@ -1,13 +1,16 @@
 package no.nav.grunn.og.hjelpestonad.saf
 
 import no.nav.grunn.og.hjelpestonad.config.SafConfig
+import no.nav.grunn.og.hjelpestonad.infrastruktur.exception.Feil
 import no.nav.grunn.og.hjelpestonad.infrastruktur.exception.ManglerTilgangISafException
 import no.nav.grunn.og.hjelpestonad.texas.TexasClient
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpHeaders
+import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.stereotype.Service
 import org.springframework.web.client.RestClient
+import org.springframework.web.client.body
 import java.util.UUID
 
 @Service
@@ -40,16 +43,18 @@ class SafClient(
                     .headers { it.addAll(lagSafHeaders(MediaType.APPLICATION_JSON)) }
                     .body(request)
                     .retrieve()
-                    .body(SafJournalpostResponse::class.java)
+                    .body<SafJournalpostResponse>()
                     ?: throw SafException("Ingen respons fra SAF for hentJournalpostlisteForBruker")
 
-            håndterSafErrrors(response.errors, "hentJournalpostlisteForBruker")
+            håndterSafErrors(response.errors, "hentJournalpostlisteForBruker")
 
             response.data?.dokumentoversiktBruker
                 ?: throw SafException("Mangler dokumentoversikt i svar fra SAF for brukerId")
         } catch (e: SafException) {
             throw e
         } catch (e: ManglerTilgangISafException) {
+            throw e
+        } catch (e: Feil) {
             throw e
         } catch (e: Exception) {
             logger.error("Teknisk feil ved SAF-operasjon: hentJournalpostlisteForBruker")
@@ -80,23 +85,29 @@ class SafClient(
         }
     }
 
-    private fun håndterSafErrrors(
+    private fun håndterSafErrors(
         errors: List<SafError>?,
         operasjon: String,
     ) {
-        if (!errors.isNullOrEmpty()) {
-            val feil =
-                if (errors.any { it.extensions?.code.equals("forbidden", ignoreCase = true) }) {
-                    ManglerTilgangISafException(melding = "Du har ikke tilgang til dokumenter for denne personen")
-                } else {
-                    SafException(
-                        "Feil ved $operasjon: ${errors.first().message ?: "Ukjent feil"}",
-                    )
-                }
-            logger.warn("SAF returnerte {} feil ved {}", errors.size, operasjon)
-            secureLogger.warn("SAF returnerte feil ved {}: {}", operasjon, errors, feil)
-            throw feil
-        }
+        if (errors.isNullOrEmpty()) return
+
+        val safErrorCode =
+            errors
+                .mapNotNull { it.extensions?.code }
+                .maxByOrNull { it.priority }
+                ?: SafErrorCode.SERVER_ERROR
+
+        val feilSomKastes: RuntimeException =
+            when (safErrorCode) {
+                SafErrorCode.FORBIDDEN -> ManglerTilgangISafException(melding = "Du har ikke tilgang til dokumenter for denne personen")
+                SafErrorCode.NOT_FOUND -> Feil(melding = "Fant ikke dokumenter i SAF", httpStatus = HttpStatus.NOT_FOUND)
+                SafErrorCode.BAD_REQUEST -> Feil(melding = "Ugyldig forespørsel mot SAF", httpStatus = HttpStatus.BAD_REQUEST)
+                SafErrorCode.SERVER_ERROR -> SafException("Feil ved $operasjon: ${errors.first().message ?: "Ukjent feil"}")
+            }
+
+        logger.warn("SAF returnerte {} feil ved {}, safErrorCode={}", errors.size, operasjon, safErrorCode)
+        secureLogger.warn("SAF returnerte feil ved {}: {}", operasjon, errors, feilSomKastes)
+        throw feilSomKastes
     }
 
     private fun lagSafHeaders(accept: MediaType): HttpHeaders =
