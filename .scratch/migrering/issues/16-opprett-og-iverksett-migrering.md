@@ -22,6 +22,10 @@ Spec: [spec.md](../spec.md)
 - [ ] Metrikken `migrering_total` telles med `resultat` og `aarsak`. `aarsak` er enum-verdien fra valideringen.
 - [ ] Endepunktet ligger bak feature toggle for migrering.
 
+## Samspill med asynkron migrering
+
+Den asynkrone flyten fra `POST /api/migrering` oppretter en migreringsrad og en task. Den erstatter ikke flyten i denne ticketen. Når den synkrone flyten bygges, må den bruke samme migreringstabell og sperre mot mer enn én startet migrering per person. Avklar før fagsaken opprettes hva som skal skje hvis identen i Infotrygd er historisk.
+
 ## Startbehandling i EF
 
 EF sendte startbehandling for alle førstegangsbehandlinger, også migreringer. `FørstegangsbehandlingService`, `JournalføringService` og `MigreringService` opprettet alle `StartBehandlingTask`. Tasken sendte bare når fagsaken ikke hadde en iverksatt behandling. Det er samme regel som `forrigeBehandlingId == null` i `OpprettBehandlingService`.
