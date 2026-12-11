@@ -36,6 +36,14 @@ run = "mvn test-compile spring-boot:test-run --settings .m2/maven-settings.xml -
 [tasks."sak:verify"]
 description = "Bygg, ktlint og tester for sak (krever GITHUB_USERNAME og GITHUB_TOKEN)"
 dir = "{{config_root}}/apps/sak"
+sources = [
+  "pom.xml",
+  "src/**/*",
+  "docker-compose.yml",
+  "../infotrygd/openapi.json",
+  "../../.editorconfig",
+]
+outputs = { auto = true }
 run = "mvn clean verify"
 # Sak og infotrygd deler ~/.m2 og starter hver sine Testcontainers.
 # Kjør infotrygd først når begge er med i samme kjøring.
@@ -51,6 +59,14 @@ run = "mvn antrun:run@ktlint-format"
 [tasks."infotrygd:verify"]
 description = "Bygg, ktlint og tester for infotrygd (krever GITHUB_USERNAME og GITHUB_TOKEN)"
 dir = "{{config_root}}/apps/infotrygd"
+sources = [
+  "pom.xml",
+  "src/**/*",
+  "openapi.json",
+  ".nais/**/*",
+  "../../.editorconfig",
+]
+outputs = { auto = true }
 run = "mvn clean verify"
 
 [tasks."infotrygd:dev"]
@@ -70,6 +86,12 @@ run = "mvn antrun:run@ktlint-format"
 [tasks."mottak:verify"]
 description = "Bygg mottak, kjør ktlint og test med innebygd Kafka"
 dir = "{{config_root}}/apps/mottak"
+sources = [
+  "pom.xml",
+  "src/**/*",
+  "../../.editorconfig",
+]
+outputs = { auto = true }
 run = "mvn clean verify"
 
 # ---------- frontend ----------
