@@ -1,6 +1,5 @@
 package no.nav.grunn.og.hjelpestonad.logging
 
-import efterlatte.prosessering.Sporing
 import io.opentelemetry.api.trace.Span
 import io.opentelemetry.api.trace.SpanContext
 import io.opentelemetry.api.trace.TraceFlags
@@ -15,8 +14,8 @@ import org.springframework.mock.web.MockHttpServletRequest
 import org.springframework.mock.web.MockHttpServletResponse
 import java.util.UUID
 
-class KorrelasjonsfilterTest {
-    private val korrelasjonsfilter = Korrelasjonsfilter()
+class TraceIdFilterTest {
+    private val traceIdFilter = TraceIdFilter()
     private var opprinneligMdc: Map<String, String>? = null
 
     @BeforeEach
@@ -36,10 +35,10 @@ class KorrelasjonsfilterTest {
     }
 
     @Test
-    fun `oppretter korrelasjons-ID uten aktiv span`() {
+    fun `oppretter trace-ID uten aktiv span`() {
         filtrer {
-            val korrelasjonsId = requireNotNull(Sporing.gjeldendeTraceId())
-            assertThat(UUID.fromString(korrelasjonsId).toString()).isEqualTo(korrelasjonsId)
+            val traceId = requireNotNull(gjeldendeTraceId())
+            assertThat(UUID.fromString(traceId).toString()).isEqualTo(traceId)
             assertThat(MDC.get("callId")).isNull()
         }
 
@@ -55,7 +54,7 @@ class KorrelasjonsfilterTest {
 
         medAktivSpan(traceId) {
             filtrer {
-                assertThat(Sporing.gjeldendeTraceId()).isEqualTo(traceId)
+                assertThat(gjeldendeTraceId()).isEqualTo(traceId)
                 assertThat(Span.current().spanContext.traceId).isEqualTo(traceId)
                 assertThat(MDC.get("callId")).isNull()
                 assertThat(MDC.get("annenKontekst")).isEqualTo("beholdes")
@@ -74,7 +73,7 @@ class KorrelasjonsfilterTest {
 
         medAktivSpan(traceId, traceFlags = TraceFlags.getDefault()) {
             filtrer {
-                assertThat(Sporing.gjeldendeTraceId()).isEqualTo(traceId)
+                assertThat(gjeldendeTraceId()).isEqualTo(traceId)
             }
         }
     }
@@ -87,7 +86,7 @@ class KorrelasjonsfilterTest {
 
         medAktivSpan(traceId) {
             filtrer {
-                assertThat(Sporing.gjeldendeTraceId()).isEqualTo(traceId)
+                assertThat(gjeldendeTraceId()).isEqualTo(traceId)
                 assertThat(MDC.get("callId")).isEqualTo("eksisterende-call-id")
             }
         }
@@ -97,14 +96,14 @@ class KorrelasjonsfilterTest {
     }
 
     @Test
-    fun `ugyldig span gir ny korrelasjons-ID i stedet for gamle MDC-verdier`() {
+    fun `ugyldig span gir ny trace-ID i stedet for gamle MDC-verdier`() {
         MDC.put("trace_id", "eksisterende-trace-id")
         MDC.put("callId", "eksisterende-call-id")
 
         Span.getInvalid().makeCurrent().use {
             filtrer {
-                val korrelasjonsId = requireNotNull(Sporing.gjeldendeTraceId())
-                assertThat(UUID.fromString(korrelasjonsId).toString()).isEqualTo(korrelasjonsId)
+                val traceId = requireNotNull(gjeldendeTraceId())
+                assertThat(UUID.fromString(traceId).toString()).isEqualTo(traceId)
                 assertThat(MDC.get("callId")).isEqualTo("eksisterende-call-id")
             }
         }
@@ -130,17 +129,17 @@ class KorrelasjonsfilterTest {
     }
 
     @Test
-    fun `separate forespørsler får forskjellige korrelasjons-ID-er`() {
-        val korrelasjonsIder = mutableListOf<String>()
+    fun `separate forespørsler får forskjellige trace-ID-er`() {
+        val traceIder = mutableListOf<String>()
         repeat(2) {
-            filtrer { korrelasjonsIder.add(requireNotNull(Sporing.gjeldendeTraceId())) }
+            filtrer { traceIder.add(requireNotNull(gjeldendeTraceId())) }
         }
 
-        assertThat(korrelasjonsIder).hasSize(2).doesNotHaveDuplicates()
+        assertThat(traceIder).hasSize(2).doesNotHaveDuplicates()
     }
 
     private fun filtrer(filterkjede: () -> Unit) {
-        korrelasjonsfilter.doFilter(MockHttpServletRequest(), MockHttpServletResponse()) { _, _ ->
+        traceIdFilter.doFilter(MockHttpServletRequest(), MockHttpServletResponse()) { _, _ ->
             filterkjede()
         }
     }

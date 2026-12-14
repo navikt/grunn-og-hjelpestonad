@@ -1,11 +1,11 @@
 package no.nav.grunn.og.hjelpestonad.config
 
-import efterlatte.prosessering.Sporing
 import efterlatte.prosessering.TaskRepository
 import efterlatte.prosessering.Transaksjon
 import efterlatte.prosessering.postgres.JdbcTransaksjon
 import efterlatte.prosessering.postgres.PostgresTaskRepository
 import efterlatte.prosessering.spring.ProsesseringProperties
+import no.nav.grunn.og.hjelpestonad.logging.gjeldendeTraceId
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
@@ -71,7 +71,7 @@ class SpringTransaksjonTaskRepository(
             secureLogger.warn("Task-steg feilet", e)
             throw TaskStegFeiletException.skjermetKopiAv(
                 opprinneligException = e,
-                lenkeTilTeamLogs = teamLogsLenkebygger.lagLenkeMedTraceId(Sporing.gjeldendeTraceId()),
+                lenkeTilTeamLogs = teamLogsLenkebygger.lagLenkeMedTraceId(gjeldendeTraceId()),
             )
         }
 
