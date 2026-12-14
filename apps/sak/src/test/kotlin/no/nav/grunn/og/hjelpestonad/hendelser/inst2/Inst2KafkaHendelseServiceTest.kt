@@ -11,8 +11,8 @@ import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.dao.DuplicateKeyException
 import org.springframework.jdbc.core.JdbcTemplate
-import java.sql.SQLException
 import java.time.YearMonth
 import java.util.UUID
 
@@ -90,7 +90,7 @@ internal class Inst2KafkaHendelseServiceTest : SpringContextTest() {
         val konfliktendeTask = forventetHåndterInst2HendelseTask(fagsakId = fagsak.id)
         forhåndsopprettIdentiskTask(konfliktendeTask)
 
-        assertThatThrownBy { behandle() }.isInstanceOf(SQLException::class.java)
+        assertThatThrownBy { behandle() }.isInstanceOf(DuplicateKeyException::class.java)
         assertThat(hentFagsakIderIInst2Hendelse()).isEmpty()
 
         fjernIdentiskTask(konfliktendeTask)
