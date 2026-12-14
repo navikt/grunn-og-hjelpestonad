@@ -42,9 +42,9 @@ class UtbetalingsoppdragService(
         saksbehandlerId: String,
     ): UtbetalingsoppdragForBehandling? {
         val behandling = behandlingService.hentBehandlingEllerKast(behandlingId)
-        val beregning = beregnUtbetalingsoppdrag(behandling, saksbehandlerId) ?: return null
-        if (!beregning.oppdrag.harEndringFraForrigeBehandling) return null
-        return UtbetalingsoppdragForBehandling(utbetalingsoppdrag = beregning.oppdrag.utbetalingsoppdrag)
+        val beregnetOppdrag = beregnUtbetalingsoppdrag(behandling, saksbehandlerId) ?: return null
+        if (!beregnetOppdrag.harEndringFraForrigeBehandling) return null
+        return UtbetalingsoppdragForBehandling(utbetalingsoppdrag = beregnetOppdrag.utbetalingsoppdrag)
     }
 
     /**
@@ -76,15 +76,15 @@ class UtbetalingsoppdragService(
             )
         }
 
-        val beregning = beregnUtbetalingsoppdrag(behandling, saksbehandlerId) ?: return null
-        val oppdragResultat = beregning.oppdrag.tilOppdragResultat(behandling)
+        val beregnetOppdrag = beregnUtbetalingsoppdrag(behandling, saksbehandlerId) ?: return null
+        val oppdragResultat = beregnetOppdrag.tilOppdragResultat(behandling)
         oppdragResultatRepository.insert(oppdragResultat)
         logger.info(
             "Lagret oppdrag for behandling={}: status={}, {} perioder, {} andeler",
             behandlingId,
             oppdragResultat.status,
             oppdragResultat.utbetalingsoppdrag.utbetalingsperiode.size,
-            beregning.oppdrag.utbetalingsandeler.size,
+            beregnetOppdrag.utbetalingsandeler.size,
         )
         return LagretUtbetalingsoppdrag(oppdragResultat = oppdragResultat)
     }
@@ -110,7 +110,7 @@ class UtbetalingsoppdragService(
     private fun beregnUtbetalingsoppdrag(
         behandling: Behandling,
         saksbehandlerId: String,
-    ): Beregning? {
+    ): BeregnetOppdrag? {
         val fagsak = fagsakRepository.findByIdOrNull(behandling.fagsakId) ?: error("Fant ikke fagsak for behandling=${behandling.id}")
         val tilkjentYtelse = tilkjentYtelseService.hentTilkjentYtelse(behandling.id)
         val andelerTilkjentYtelse = tilkjentYtelse?.andelerTilkjentYtelse.orEmpty().filter { tilUtbetalingsbeløp(it.beløp) != 0 }
@@ -124,28 +124,20 @@ class UtbetalingsoppdragService(
             throw Feil("Fullfør sats og trygdetid før du simulerer eller iverksetter mot Oppdrag", HttpStatus.BAD_REQUEST)
         }
 
-        val oppdrag =
-            lagUtbetalingsoppdrag(
-                Oppdragsgrunnlag(
-                    behandlingId = behandling.id,
-                    eksternBehandlingId = behandling.eksternId,
-                    eksternFagsakId = fagsak.eksternId,
-                    personIdent = fagsakService.hentAktivIdent(fagsak.id),
-                    saksbehandlerId = saksbehandlerId,
-                    vedtaksdato = LocalDate.now(clock),
-                    andelerTilkjentYtelse = andelerTilkjentYtelse.sortedBy { it.fom },
-                    utbetalingsandelerForrigeBehandling = utbetalingsandelerForrigeBehandling,
-                    sisteAndelIHverKjedeForFagsak = sisteUtbetalingsandelPerKjedeIFagsak,
-                ),
-            )
-        return Beregning(
-            oppdrag = oppdrag,
+        return lagUtbetalingsoppdrag(
+            Oppdragsgrunnlag(
+                behandlingId = behandling.id,
+                eksternBehandlingId = behandling.eksternId,
+                eksternFagsakId = fagsak.eksternId,
+                personIdent = fagsakService.hentAktivIdent(fagsak.id),
+                saksbehandlerId = saksbehandlerId,
+                vedtaksdato = LocalDate.now(clock),
+                andelerTilkjentYtelse = andelerTilkjentYtelse.sortedBy { it.fom },
+                utbetalingsandelerForrigeBehandling = utbetalingsandelerForrigeBehandling,
+                sisteAndelIHverKjedeForFagsak = sisteUtbetalingsandelPerKjedeIFagsak,
+            ),
         )
     }
-
-    private data class Beregning(
-        val oppdrag: BeregnetOppdrag,
-    )
 }
 
 private fun BeregnetOppdrag.tilOppdragResultat(behandling: Behandling) =
