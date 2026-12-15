@@ -13,8 +13,8 @@ De 12 avtalte datoene for 2027 ligger i `Konsistensavstemmingsdatoer.kt`. Datoen
 en ikke-tom, stigende liste uten duplikater. Kjøringene starter klokken 22.00 i `Europe/Oslo`.
 Datoene aktiveres ikke ved deploy.
 
-Kall `POST /api/oppdrag/konsistensavstemming/aktiver` uten request-body for å aktivere
-taskkjeden. Endepunktet krever delegert brukertoken med
+Kall `POST /api/oppdrag/konsistensavstemming/aktiver` én gang manuelt, uten request-body,
+for å aktivere taskkjeden. Endepunktet krever delegert brukertoken med
 prosesseringsrollen. Vellykket aktivering gir `204 No Content`.
 Endepunktet skal senere begrenses til forvaltere. Inntil da gjelder prosesseringsrollen.
 
@@ -30,11 +30,10 @@ inn og deploy nye datoer før siste kjøring fullføres. Ved overgang fra 2027 t
 erstattes med 2028-datoene når siste 2027-kjøring er opprettet og ingen andre 2027-datoer gjenstår
 å planlegge. Siste 2027-kjøring oppretter da første 2028-kjøring når den fullføres.
 
-Siste planlagte dato leses fra plan-taskenes payload i `prosessering_task`. En transaksjonslås
-serialiserer aktivering og videreføring av kjeden, også før første task finnes. Gjentatte og samtidige kall
-oppretter ikke parallelle kjeder. Ingen egen jobbtabell er nødvendig. Taskhistorikken må beholdes
-for at kontrollen av tidligere aktivering skal fungere. Taskene beholdes ved omstart. Det er ingen scheduler eller
-ventende kontrolltask. Listen må utvides før siste kjøring fullføres, ellers stopper kjeden.
+Planleggingen leser siste planlagte dato fra plan-taskenes payload i `prosessering_task`.
+Taskhistorikken må beholdes for at kontrollen av tidligere aktivering skal fungere. Taskene beholdes
+ved omstart. Det er ingen scheduler eller ventende kontrolltask. Listen må utvides før siste
+kjøring fullføres, ellers stopper kjeden.
 Ved første aktivering utelates passerte kjøretidspunkter. Hvis ingen kommende datoer finnes,
 svarer endepunktet med `409 Conflict`. Aktivering av en kjede som allerede er startet, gjør ingenting.
 Hvis kjeden har avsluttet fordi den gikk tom for datoer, starter den ikke igjen ved deploy av nye

@@ -20,7 +20,7 @@ class KonsistensavstemmingPlanleggingService(
 ) {
     @Transactional
     fun aktiver() {
-        if (konsistensavstemmingPlanleggingRepository.hentOgLåsSistePlanlagteAvstemmingsdato() != null) return
+        if (konsistensavstemmingPlanleggingRepository.hentSistePlanlagteAvstemmingsdato() != null) return
         val aktiveringstidspunkt = Instant.now(clock)
         val førsteAvstemmingsdato =
             avstemmingsdatoer.firstOrNull { konsistensavstemmingTriggerTid(it).isAfter(aktiveringstidspunkt) }
@@ -30,7 +30,7 @@ class KonsistensavstemmingPlanleggingService(
 
     @Transactional
     fun opprettNesteKjøring(fullførtAvstemmingsdato: LocalDate) {
-        val sistePlanlagteAvstemmingsdato = konsistensavstemmingPlanleggingRepository.hentOgLåsSistePlanlagteAvstemmingsdato()
+        val sistePlanlagteAvstemmingsdato = konsistensavstemmingPlanleggingRepository.hentSistePlanlagteAvstemmingsdato()
         if (sistePlanlagteAvstemmingsdato != null && sistePlanlagteAvstemmingsdato.isAfter(fullførtAvstemmingsdato)) return
         val nesteAvstemmingsdato = finnNesteKonsistensavstemmingsdato(fullførtAvstemmingsdato, avstemmingsdatoer) ?: return
         opprettTaskForDato(nesteAvstemmingsdato)

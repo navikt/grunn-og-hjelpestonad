@@ -20,7 +20,7 @@ class KonsistensavstemmingPlanleggingServiceTest {
 
     @Test
     fun `aktivering oppretter bare første kommende task før klokken 22`() {
-        every { konsistensavstemmingPlanleggingRepository.hentOgLåsSistePlanlagteAvstemmingsdato() } returns null
+        every { konsistensavstemmingPlanleggingRepository.hentSistePlanlagteAvstemmingsdato() } returns null
         every { lagKonsistensavstemmingsplanTask.opprett(any(), any()) } returns TaskId(1)
 
         planleggingService("2027-01-07T20:59:59Z").aktiver()
@@ -31,7 +31,7 @@ class KonsistensavstemmingPlanleggingServiceTest {
 
     @Test
     fun `aktivering utelater kjøretidspunkter som er passert eller nådd`() {
-        every { konsistensavstemmingPlanleggingRepository.hentOgLåsSistePlanlagteAvstemmingsdato() } returns null
+        every { konsistensavstemmingPlanleggingRepository.hentSistePlanlagteAvstemmingsdato() } returns null
         every { lagKonsistensavstemmingsplanTask.opprett(any(), any()) } returns TaskId(1)
 
         planleggingService("2027-01-07T21:00:00Z").aktiver()
@@ -41,7 +41,7 @@ class KonsistensavstemmingPlanleggingServiceTest {
 
     @Test
     fun `allerede aktivert kjede oppretter ingen ny task`() {
-        every { konsistensavstemmingPlanleggingRepository.hentOgLåsSistePlanlagteAvstemmingsdato() } returns avstemmingsdatoer.first()
+        every { konsistensavstemmingPlanleggingRepository.hentSistePlanlagteAvstemmingsdato() } returns avstemmingsdatoer.first()
 
         planleggingService("2027-01-01T12:00:00Z").aktiver()
 
@@ -50,7 +50,7 @@ class KonsistensavstemmingPlanleggingServiceTest {
 
     @Test
     fun `fullføring velger første dato etter fullført dato fra gjeldende liste`() {
-        every { konsistensavstemmingPlanleggingRepository.hentOgLåsSistePlanlagteAvstemmingsdato() } returns LocalDate.of(2027, 1, 7)
+        every { konsistensavstemmingPlanleggingRepository.hentSistePlanlagteAvstemmingsdato() } returns LocalDate.of(2027, 1, 7)
         every { lagKonsistensavstemmingsplanTask.opprett(any(), any()) } returns TaskId(1)
 
         planleggingService("2027-03-01T12:00:00Z").opprettNesteKjøring(LocalDate.of(2027, 1, 7))
@@ -60,7 +60,7 @@ class KonsistensavstemmingPlanleggingServiceTest {
 
     @Test
     fun `fullføring oppretter ikke enda en task når neste dato allerede er aktivert`() {
-        every { konsistensavstemmingPlanleggingRepository.hentOgLåsSistePlanlagteAvstemmingsdato() } returns LocalDate.of(2027, 2, 2)
+        every { konsistensavstemmingPlanleggingRepository.hentSistePlanlagteAvstemmingsdato() } returns LocalDate.of(2027, 2, 2)
 
         planleggingService("2027-01-07T22:00:00Z").opprettNesteKjøring(LocalDate.of(2027, 1, 7))
 
@@ -69,7 +69,7 @@ class KonsistensavstemmingPlanleggingServiceTest {
 
     @Test
     fun `siste dato avslutter kjeden uten ny task`() {
-        every { konsistensavstemmingPlanleggingRepository.hentOgLåsSistePlanlagteAvstemmingsdato() } returns avstemmingsdatoer.last()
+        every { konsistensavstemmingPlanleggingRepository.hentSistePlanlagteAvstemmingsdato() } returns avstemmingsdatoer.last()
 
         planleggingService("2027-02-02T22:00:00Z").opprettNesteKjøring(avstemmingsdatoer.last())
 
@@ -78,7 +78,7 @@ class KonsistensavstemmingPlanleggingServiceTest {
 
     @Test
     fun `utløpt datoliste avvises uten taskopprettelse`() {
-        every { konsistensavstemmingPlanleggingRepository.hentOgLåsSistePlanlagteAvstemmingsdato() } returns null
+        every { konsistensavstemmingPlanleggingRepository.hentSistePlanlagteAvstemmingsdato() } returns null
 
         assertThatThrownBy { planleggingService("2027-02-02T21:00:00Z").aktiver() }.isInstanceOf(Feil::class.java)
 

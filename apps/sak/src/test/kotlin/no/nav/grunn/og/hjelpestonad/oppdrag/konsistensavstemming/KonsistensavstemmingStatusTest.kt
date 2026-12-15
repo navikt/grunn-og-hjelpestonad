@@ -63,7 +63,7 @@ class KonsistensavstemmingStatusTest : SpringContextTest() {
 
         taskRepository.iEgenTransaksjon {
             assertThat(konsistensavstemmingStatusRepository.hentOgLåsAvstemming(konsistensavstemmingsplan.transaksjonId)).isEqualTo(KonsistensavstemmingStatus.FULLFØRT)
-            assertThat(konsistensavstemmingPlanleggingRepository.hentOgLåsSistePlanlagteAvstemmingsdato()).isEqualTo(LocalDate.of(2027, 1, 7))
+            assertThat(konsistensavstemmingPlanleggingRepository.hentSistePlanlagteAvstemmingsdato()).isEqualTo(LocalDate.of(2027, 1, 7))
         }
         assertThat(antallTasker(LagKonsistensavstemmingsplanTask.TYPE.navn)).isEqualTo(1)
         verify(exactly = 1) { oppdragClient.konsistensavstem(any(), false, true, konsistensavstemmingsplan.transaksjonId) }

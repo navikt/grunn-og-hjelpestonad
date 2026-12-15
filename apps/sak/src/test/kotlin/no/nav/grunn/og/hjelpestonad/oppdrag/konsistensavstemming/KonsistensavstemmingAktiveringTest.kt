@@ -17,9 +17,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneId
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 
 class KonsistensavstemmingAktiveringTest : SpringContextTest() {
     private val avstemmingsdatoer = listOf(LocalDate.of(2027, 1, 7), LocalDate.of(2027, 2, 2))
@@ -56,24 +53,6 @@ class KonsistensavstemmingAktiveringTest : SpringContextTest() {
         assertThat(hentTriggerTider()).isEmpty()
 
         aktiverDatoene()
-
-        assertThat(hentTriggerTider()).hasSize(1)
-    }
-
-    @Test
-    fun `samtidige aktiveringer oppretter bare én task for første dato`() {
-        val startAktivering = CountDownLatch(1)
-        Executors.newFixedThreadPool(2).use { executor ->
-            val aktiveringer =
-                (1..2).map {
-                    executor.submit {
-                        check(startAktivering.await(10, TimeUnit.SECONDS))
-                        aktiverDatoene()
-                    }
-                }
-            startAktivering.countDown()
-            aktiveringer.forEach { it.get(10, TimeUnit.SECONDS) }
-        }
 
         assertThat(hentTriggerTider()).hasSize(1)
     }
