@@ -12,6 +12,9 @@ on:
 jobs:
   build:
     name: Bygg og push Docker-image
+    concurrency:
+      group: sak-dev-build
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     permissions:
       contents: "read"
@@ -45,6 +48,9 @@ jobs:
   deploy:
     name: Deploy til dev
     needs: build
+    concurrency:
+      group: sak-dev-deploy
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     permissions:
       contents: "read"
