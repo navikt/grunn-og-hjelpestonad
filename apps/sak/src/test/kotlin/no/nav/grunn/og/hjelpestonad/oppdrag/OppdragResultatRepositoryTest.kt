@@ -20,13 +20,12 @@ import no.nav.grunn.og.hjelpestonad.fagsak.domain.FagsakPerson
 import no.nav.grunn.og.hjelpestonad.fagsak.domain.Personident
 import no.nav.grunn.og.hjelpestonad.fagsak.domain.StønadType
 import no.nav.grunn.og.hjelpestonad.infrastruktur.exception.Feil
-import no.nav.grunn.og.hjelpestonad.oppdrag.konsistensavstemming.KonsistensavstemmingBatchData
+import no.nav.grunn.og.hjelpestonad.oppdrag.konsistensavstemming.ForberedKonsistensavstemmingBatchTaskData
 import no.nav.grunn.og.hjelpestonad.oppdrag.konsistensavstemming.KonsistensavstemmingService
 import no.nav.grunn.og.hjelpestonad.oppdrag.konsistensavstemming.KonsistensavstemmingStatus
 import no.nav.grunn.og.hjelpestonad.oppdrag.konsistensavstemming.KonsistensavstemmingStatusRepository
 import no.nav.grunn.og.hjelpestonad.oppdrag.konsistensavstemming.LagKonsistensavstemmingsplanTask
 import no.nav.grunn.og.hjelpestonad.oppdrag.konsistensavstemming.LagKonsistensavstemmingsplanTaskData
-import no.nav.grunn.og.hjelpestonad.oppdrag.konsistensavstemming.SendKonsistensavstemmingBatchTask
 import no.nav.grunn.og.hjelpestonad.oppdrag.konsistensavstemming.StartKonsistensavstemmingTask
 import no.nav.grunn.og.hjelpestonad.oppdrag.konsistensavstemming.StartKonsistensavstemmingTaskData
 import no.nav.grunn.og.hjelpestonad.tilkjentytelse.AndelTilkjentYtelse
@@ -134,19 +133,18 @@ internal class OppdragResultatRepositoryTest : SpringContextTest() {
         val transaksjonId = UUID.randomUUID()
         konsistensavstemmingService.opprettAvstemmingsplan(transaksjonId, LocalDateTime.of(2025, 3, 1, 22, 0))
         val startTaskId = taskService.opprettIEgenTransaksjon(StartKonsistensavstemmingTask.TYPE, StartKonsistensavstemmingTaskData(transaksjonId), Instant.now().plusSeconds(3600)).verdi
-        val batch = KonsistensavstemmingBatchData(transaksjonId, batchnummer = 1)
-        val konsistensavstemmingSendingData = konsistensavstemmingService.lagAvstemmingsgrunnlagForBatch(batch)
+        val batch = ForberedKonsistensavstemmingBatchTaskData(transaksjonId, batchnummer = 1)
+        val konsistensavstemmingRequest = konsistensavstemmingService.lagAvstemmingsgrunnlagForBatch(batch)
 
         val avstemmingsperiode =
-            konsistensavstemmingSendingData.konsistensavstemmingRequest.utbetalingsoppdrag
+            konsistensavstemmingRequest.utbetalingsoppdrag
                 .single()
                 .utbetalingsperiode
                 .single()
         assertThat(avstemmingsperiode.behandlingId).isEqualTo(revurdering.eksternId)
         assertThat(avstemmingsperiode.vedtakdatoTom).isEqualTo(LocalDate.parse("2025-03-31"))
         assertThat(avstemmingsperiode.opphør).isNull()
-        assertThat(konsistensavstemmingSendingData.konsistensavstemmingRequest.avstemmingstidspunkt).isEqualTo(LocalDate.parse("2025-03-01").atTime(22, 0))
-        assertThat(SendKonsistensavstemmingBatchTask.TYPE.deserialiser(SendKonsistensavstemmingBatchTask.TYPE.serialiser(konsistensavstemmingSendingData))).isEqualTo(konsistensavstemmingSendingData)
+        assertThat(konsistensavstemmingRequest.avstemmingstidspunkt).isEqualTo(LocalDate.parse("2025-03-01").atTime(22, 0))
 
         val nyttOpphør = opprettBehandling(fagsak)
         lagreTilkjentYtelse(nyttOpphør)
@@ -158,7 +156,7 @@ internal class OppdragResultatRepositoryTest : SpringContextTest() {
         assertThat(taskRepository.finn(startTaskId)!!.payload).isEqualTo("""{"transaksjonId":"$transaksjonId"}""")
         assertThat(konsistensavstemmingStatusRepository.hentBatchnumre(transaksjonId)).containsExactly(1)
         assertThat(konsistensavstemmingStatusRepository.hentBehandlingIder(batch)).containsExactly(uendretBehandling.id)
-        assertThat(konsistensavstemmingService.lagAvstemmingsgrunnlagForBatch(batch)).isEqualTo(konsistensavstemmingSendingData)
+        assertThat(konsistensavstemmingService.lagAvstemmingsgrunnlagForBatch(batch)).isEqualTo(konsistensavstemmingRequest)
     }
 
     @Test
@@ -188,13 +186,13 @@ internal class OppdragResultatRepositoryTest : SpringContextTest() {
 
         val transaksjonId = UUID.randomUUID()
         konsistensavstemmingService.opprettAvstemmingsplan(transaksjonId, avstemmingstidspunkt)
-        val batch = KonsistensavstemmingBatchData(transaksjonId, batchnummer = 1)
-        val konsistensavstemmingSendingData = konsistensavstemmingService.lagAvstemmingsgrunnlagForBatch(batch)
+        val batch = ForberedKonsistensavstemmingBatchTaskData(transaksjonId, batchnummer = 1)
+        val konsistensavstemmingRequest = konsistensavstemmingService.lagAvstemmingsgrunnlagForBatch(batch)
 
         assertThat(konsistensavstemmingStatusRepository.hentBehandlingIder(batch)).containsExactly(innvilgetBehandling.id)
-        assertThat(konsistensavstemmingSendingData.konsistensavstemmingRequest.avstemmingstidspunkt).isEqualTo(avstemmingstidspunkt)
+        assertThat(konsistensavstemmingRequest.avstemmingstidspunkt).isEqualTo(avstemmingstidspunkt)
         assertThat(
-            konsistensavstemmingSendingData.konsistensavstemmingRequest.utbetalingsoppdrag
+            konsistensavstemmingRequest.utbetalingsoppdrag
                 .single()
                 .utbetalingsperiode
                 .single()

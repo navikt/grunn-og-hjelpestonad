@@ -12,6 +12,7 @@ CREATE TABLE konsistensavstemming_batch (
     batchnummer INT NOT NULL CHECK (batchnummer > 0),
     status TEXT NOT NULL DEFAULT 'OPPRETTET' CHECK (status IN ('OPPRETTET', 'KLARGJORT', 'FULLFØRT')),
     behandling_ider UUID[] NOT NULL,
+    avstemmingsgrunnlag JSONB,
     opprettet_tid TIMESTAMP NOT NULL DEFAULT LOCALTIMESTAMP,
     endret_tid TIMESTAMP NOT NULL DEFAULT LOCALTIMESTAMP,
     PRIMARY KEY (transaksjon_id, batchnummer)

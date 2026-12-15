@@ -3,6 +3,7 @@ package no.nav.grunn.og.hjelpestonad.oppdrag.konsistensavstemming
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate
 import org.springframework.jdbc.support.SqlArrayValue
 import org.springframework.stereotype.Repository
+import tools.jackson.databind.ObjectMapper
 import java.time.LocalDateTime
 import java.util.UUID
 
@@ -13,6 +14,7 @@ enum class KonsistensavstemmingBatchStatus { OPPRETTET, KLARGJORT, FULLFØRT }
 @Repository
 class KonsistensavstemmingStatusRepository(
     private val jdbcTemplate: NamedParameterJdbcTemplate,
+    private val objectMapper: ObjectMapper,
 ) {
     fun opprett(konsistensavstemmingsplan: Konsistensavstemmingsplan) {
         jdbcTemplate.update(
@@ -55,7 +57,7 @@ class KonsistensavstemmingStatusRepository(
             mapOf("transaksjonId" to transaksjonId),
         ) { rad, _ -> rad.getInt("batchnummer") }
 
-    fun hentBehandlingIder(batch: KonsistensavstemmingBatchData): List<UUID> =
+    fun hentBehandlingIder(batch: ForberedKonsistensavstemmingBatchTaskData): List<UUID> =
         jdbcTemplate
             .query(
                 """
@@ -87,7 +89,7 @@ class KonsistensavstemmingStatusRepository(
             ) { rad, _ -> KonsistensavstemmingStatus.valueOf(rad.getString("status")) }
             .single()
 
-    fun hentOgLåsBatch(batch: KonsistensavstemmingBatchData): KonsistensavstemmingBatchStatus =
+    fun hentOgLåsBatch(batch: ForberedKonsistensavstemmingBatchTaskData): KonsistensavstemmingBatchStatus =
         jdbcTemplate
             .query(
                 "SELECT status FROM konsistensavstemming_batch WHERE transaksjon_id = :transaksjonId AND batchnummer = :batchnummer FOR UPDATE",
@@ -107,14 +109,49 @@ class KonsistensavstemmingStatusRepository(
         ) { "Mangler konsistensavstemming id=$transaksjonId" }
     }
 
-    fun oppdaterBatch(
-        batch: KonsistensavstemmingBatchData,
-        status: KonsistensavstemmingBatchStatus,
+    fun hentAvstemmingsgrunnlag(batch: ForberedKonsistensavstemmingBatchTaskData): KonsistensavstemmingRequest =
+        checkNotNull(
+            jdbcTemplate
+                .query(
+                    """
+                    SELECT avstemmingsgrunnlag FROM konsistensavstemming_batch
+                    WHERE transaksjon_id = :transaksjonId AND batchnummer = :batchnummer
+                    """,
+                    mapOf("transaksjonId" to batch.transaksjonId, "batchnummer" to batch.batchnummer),
+                ) { rad, _ -> rad.getString("avstemmingsgrunnlag") }
+                .singleOrNull(),
+        ) { "Mangler avstemmingsgrunnlag id=${batch.transaksjonId} batchnummer=${batch.batchnummer}" }
+            .let { objectMapper.readValue(it, KonsistensavstemmingRequest::class.java) }
+
+    fun klargjørBatch(
+        batch: ForberedKonsistensavstemmingBatchTaskData,
+        konsistensavstemmingRequest: KonsistensavstemmingRequest,
     ) {
         check(
             jdbcTemplate.update(
-                "UPDATE konsistensavstemming_batch SET status = :status, endret_tid = LOCALTIMESTAMP WHERE transaksjon_id = :transaksjonId AND batchnummer = :batchnummer",
-                mapOf("transaksjonId" to batch.transaksjonId, "batchnummer" to batch.batchnummer, "status" to status.name),
+                """
+                UPDATE konsistensavstemming_batch
+                SET status = 'KLARGJORT', avstemmingsgrunnlag = CAST(:avstemmingsgrunnlag AS JSONB), endret_tid = LOCALTIMESTAMP
+                WHERE transaksjon_id = :transaksjonId AND batchnummer = :batchnummer
+                """,
+                mapOf(
+                    "transaksjonId" to batch.transaksjonId,
+                    "batchnummer" to batch.batchnummer,
+                    "avstemmingsgrunnlag" to objectMapper.writeValueAsString(konsistensavstemmingRequest),
+                ),
+            ) == 1,
+        ) { "Mangler konsistensavstemmingsbatch id=${batch.transaksjonId} batchnummer=${batch.batchnummer}" }
+    }
+
+    fun fullførBatch(batch: ForberedKonsistensavstemmingBatchTaskData) {
+        check(
+            jdbcTemplate.update(
+                """
+                UPDATE konsistensavstemming_batch
+                SET status = 'FULLFØRT', avstemmingsgrunnlag = NULL, endret_tid = LOCALTIMESTAMP
+                WHERE transaksjon_id = :transaksjonId AND batchnummer = :batchnummer
+                """,
+                mapOf("transaksjonId" to batch.transaksjonId, "batchnummer" to batch.batchnummer),
             ) == 1,
         ) { "Mangler konsistensavstemmingsbatch id=${batch.transaksjonId} batchnummer=${batch.batchnummer}" }
     }

@@ -128,10 +128,12 @@ LagKonsistensavstemmingsplanTask.opprett(transaksjonId, triggerTid)
    en tom forespørsel med `sendStartmelding = true`, markerer kjøringen som `STARTET` og oppretter en
    forberedelses-task per batch med `transaksjonId` og `batchnummer`.
 3. **Forbered batchen.** Servicen henter oppdragene for behandlings-ID-ene som er lagret for batchen
-   og bygger avstemmingsgrunnlaget. Den finner ikke siste behandling på nytt. En batch med data markeres
-   som `KLARGJORT`. Sende-tasken får det ferdige grunnlaget og nøkkelen til batchen.
-4. **Send batchen.** Sende-tasken bruker grunnlaget i payloaden og markerer batchen som `FULLFØRT`
-   etter vellykket svar. Batchen som fullfører sist, oppretter avslutnings-tasken.
+    og bygger avstemmingsgrunnlaget. Den finner ikke siste behandling på nytt. Forberedelses-tasken
+    lagrer grunnlaget på batchraden, markerer den som `KLARGJORT` og oppretter sende-tasken i samme
+    transaksjon. Payloaden til sende-tasken inneholder `transaksjonId` og `batchnummer`.
+4. **Send batchen.** Sende-tasken leser grunnlaget fra batchraden. Etter vellykket svar markerer den
+    batchen som `FULLFØRT` og fjerner det lagrede grunnlaget. Batchen som fullfører sist, oppretter
+    avslutnings-tasken.
 5. **Avslutt.** Avslutnings-tasken bruker `transaksjonId` til å kontrollere at alle batcher er fullført
      og hente avstemmingstidspunktet. Den sender en tom forespørsel med `sendAvsluttmelding = true`,
      markerer kjøringen som `FULLFØRT` og oppretter neste kjøring fra gjeldende datoliste.
@@ -199,8 +201,8 @@ Statusmodellen og avslutningsmekanismen er derfor egne valg, ikke nødvendige f�
 ## Feil og omkjøring
 
 Start-, sende- og avslutnings-taskene har `maxAntallFeil = 1`. Ved et usikkert leveringsutfall må
-utfallet undersøkes før manuell omkjøring. Sende-tasken beholder det ferdige grunnlaget i payloaden,
-slik at en omkjøring ikke bygger det på nytt.
+utfallet undersøkes før manuell omkjøring. Grunnlaget beholdes på batchraden til batchen er fullført,
+slik at en omkjøring bruker samme forespørsel.
 
 Plan-tasken hopper over uttrekk og taskopprettelse hvis statusraden for avstemmingen allerede finnes.
 Planen, statusradene og start-tasken lagres i samme transaksjon. Omkjøring av plan-tasken oppretter

@@ -43,10 +43,10 @@ class KonsistensavstemmingService(
     fun erAvstemmingsplanOpprettet(transaksjonId: UUID): Boolean = konsistensavstemmingStatusRepository.erAvstemmingOpprettet(transaksjonId)
 
     @Transactional(readOnly = true)
-    fun lagAvstemmingsgrunnlagForBatch(konsistensavstemmingBatchData: KonsistensavstemmingBatchData): SendKonsistensavstemmingBatchTaskData {
-        val avstemmingstidspunkt = konsistensavstemmingStatusRepository.hentAvstemmingstidspunkt(konsistensavstemmingBatchData.transaksjonId)
+    fun lagAvstemmingsgrunnlagForBatch(forberedKonsistensavstemmingBatchTaskData: ForberedKonsistensavstemmingBatchTaskData): KonsistensavstemmingRequest {
+        val avstemmingstidspunkt = konsistensavstemmingStatusRepository.hentAvstemmingstidspunkt(forberedKonsistensavstemmingBatchTaskData.transaksjonId)
         val avstemmingsdato = avstemmingstidspunkt.toLocalDate()
-        val behandlingIder = konsistensavstemmingStatusRepository.hentBehandlingIder(konsistensavstemmingBatchData)
+        val behandlingIder = konsistensavstemmingStatusRepository.hentBehandlingIder(forberedKonsistensavstemmingBatchTaskData)
         val sisteOppdragPerFagsak = hentOgKontrollerOppdragTilBatch(behandlingIder)
         val kildeBehandlingIder =
             sisteOppdragPerFagsak
@@ -61,10 +61,7 @@ class KonsistensavstemmingService(
                 kildeOppdragPerBehandlingId = kildeOppdragPerBehandlingId,
                 avstemmingsdato = avstemmingsdato,
             )
-        return SendKonsistensavstemmingBatchTaskData(
-            KonsistensavstemmingRequest(GrunnOgHjelpFagsystem.IT28.kode, utbetalingsoppdrag, avstemmingstidspunkt),
-            konsistensavstemmingBatchData,
-        )
+        return KonsistensavstemmingRequest(GrunnOgHjelpFagsystem.IT28.kode, utbetalingsoppdrag, avstemmingstidspunkt)
     }
 
     private fun hentOgKontrollerOppdragTilBatch(behandlingIder: List<UUID>): List<OppdragResultat> {

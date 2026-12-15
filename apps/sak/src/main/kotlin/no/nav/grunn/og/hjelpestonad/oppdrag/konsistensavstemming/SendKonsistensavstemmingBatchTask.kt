@@ -20,12 +20,12 @@ class SendKonsistensavstemmingBatchTask(
     override val retry = RetryPolicy(maxAntallFeil = 1, backoff = { Duration.ZERO })
 
     override fun utfor(kontekst: TaskKontekst<SendKonsistensavstemmingBatchTaskData>) {
-        val konsistensavstemmingSendingData = kontekst.payload
-        val konsistensavstemmingBatchData = konsistensavstemmingSendingData.batch
+        val konsistensavstemmingBatchData = kontekst.payload.batch
         val batchstatus = konsistensavstemmingStatusService.hentOgLåsBatchstatusForSending(konsistensavstemmingBatchData)
         if (batchstatus == KonsistensavstemmingBatchStatus.FULLFØRT) return
+        val konsistensavstemmingRequest = konsistensavstemmingStatusService.hentAvstemmingsgrunnlag(konsistensavstemmingBatchData)
         oppdragClient.konsistensavstem(
-            konsistensavstemmingSendingData.konsistensavstemmingRequest,
+            konsistensavstemmingRequest,
             sendStartmelding = false,
             sendAvsluttmelding = false,
             transaksjonId = konsistensavstemmingBatchData.transaksjonId,
@@ -37,7 +37,7 @@ class SendKonsistensavstemmingBatchTask(
         logger.info(
             "Sendt konsistensavstemming id=${konsistensavstemmingBatchData.transaksjonId} " +
                 "batchnummer=${konsistensavstemmingBatchData.batchnummer} " +
-                "antallOppdrag=${konsistensavstemmingSendingData.konsistensavstemmingRequest.utbetalingsoppdrag.size}",
+                "antallOppdrag=${konsistensavstemmingRequest.utbetalingsoppdrag.size}",
         )
     }
 
@@ -46,3 +46,7 @@ class SendKonsistensavstemmingBatchTask(
         private val logger = LoggerFactory.getLogger(SendKonsistensavstemmingBatchTask::class.java)
     }
 }
+
+data class SendKonsistensavstemmingBatchTaskData(
+    val batch: ForberedKonsistensavstemmingBatchTaskData,
+)
