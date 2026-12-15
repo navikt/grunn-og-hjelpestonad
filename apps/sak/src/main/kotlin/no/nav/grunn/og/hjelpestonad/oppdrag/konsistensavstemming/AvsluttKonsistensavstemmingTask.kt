@@ -3,10 +3,13 @@ package no.nav.grunn.og.hjelpestonad.oppdrag.konsistensavstemming
 import efterlatte.prosessering.RetryPolicy
 import efterlatte.prosessering.TaskKontekst
 import efterlatte.prosessering.TaskStep
+import no.nav.grunn.og.hjelpestonad.oppdrag.GrunnOgHjelpFagsystem
 import no.nav.grunn.og.hjelpestonad.oppdrag.OppdragClient
 import no.nav.grunn.og.hjelpestonad.task.lagTaskType
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
+import java.time.LocalDateTime
+import java.util.UUID
 import kotlin.time.Duration
 
 @Service
@@ -24,7 +27,7 @@ class AvsluttKonsistensavstemmingTask(
         if (avstemmingsstatus == KonsistensavstemmingStatus.FULLFØRT) return
         konsistensavstemmingStatusService.kontrollerAtAlleBatcherErFullført(konsistensavstemmingAvsluttData.transaksjonId)
         oppdragClient.konsistensavstem(
-            konsistensavstemmingAvsluttData.tomForespørsel(),
+            konsistensavstemmingAvsluttData.tilTomForespørsel(),
             sendStartmelding = false,
             sendAvsluttmelding = true,
             transaksjonId = konsistensavstemmingAvsluttData.transaksjonId,
@@ -38,4 +41,11 @@ class AvsluttKonsistensavstemmingTask(
         val TYPE = lagTaskType<KonsistensavstemmingAvsluttData>("avsluttKonsistensavstemming")
         private val logger = LoggerFactory.getLogger(AvsluttKonsistensavstemmingTask::class.java)
     }
+}
+
+data class KonsistensavstemmingAvsluttData(
+    val transaksjonId: UUID,
+    val avstemmingstidspunkt: LocalDateTime,
+) {
+    internal fun tilTomForespørsel() = KonsistensavstemmingRequest(GrunnOgHjelpFagsystem.IT28.kode, emptyList(), avstemmingstidspunkt)
 }

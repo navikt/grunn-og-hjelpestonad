@@ -45,7 +45,6 @@ class LagKonsistensavstemmingsplanTask(
             triggerTid,
         )
 
-
     companion object {
         val TYPE = lagTaskType<LagKonsistensavstemmingsplanTaskData>("forberedKonsistensavstemming")
     }
