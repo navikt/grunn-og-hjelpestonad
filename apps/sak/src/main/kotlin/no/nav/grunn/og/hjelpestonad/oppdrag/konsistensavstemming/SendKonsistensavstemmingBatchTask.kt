@@ -32,7 +32,7 @@ class SendKonsistensavstemmingBatchTask(
         )
         val erAlleBatcherFullført = konsistensavstemmingStatusService.fullførBatch(konsistensavstemmingBatchData)
         if (erAlleBatcherFullført) {
-            kontekst.opprettNesteTask(TYPE.nesteKonsistensavstemmingTask(), konsistensavstemmingBatchData.tilAvsluttData())
+            kontekst.opprettNesteTask(TYPE.nesteKonsistensavstemmingTask(), KonsistensavstemmingAvsluttData(konsistensavstemmingBatchData.transaksjonId))
         }
         logger.info(
             "Sendt konsistensavstemming id=${konsistensavstemmingBatchData.transaksjonId} " +

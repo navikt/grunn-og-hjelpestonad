@@ -22,7 +22,7 @@ class KonsistensavstemmingService(
     fun opprettAvstemmingsplan(
         transaksjonId: UUID,
         avstemmingstidspunkt: LocalDateTime,
-    ): Konsistensavstemmingsplan {
+    ) {
         check(!oppdragResultatRepository.harUavklarteOppdragTilAvstemming(avstemmingstidspunkt, OppdragStatus.FERDIG)) {
             "Konsistensavstemming krever at siste oppdrag på alle fagsaker er avklart"
         }
@@ -37,7 +37,6 @@ class KonsistensavstemmingService(
                 .toMap()
         val konsistensavstemmingsplan = Konsistensavstemmingsplan(transaksjonId, avstemmingstidspunkt, behandlingIderPerBatch)
         konsistensavstemmingStatusRepository.opprett(konsistensavstemmingsplan)
-        return konsistensavstemmingsplan
     }
 
     @Transactional(readOnly = true)
@@ -45,8 +44,10 @@ class KonsistensavstemmingService(
 
     @Transactional(readOnly = true)
     fun lagAvstemmingsgrunnlagForBatch(konsistensavstemmingBatchData: KonsistensavstemmingBatchData): SendKonsistensavstemmingBatchTaskData {
-        val avstemmingsdato = konsistensavstemmingBatchData.avstemmingstidspunkt.toLocalDate()
-        val sisteOppdragPerFagsak = hentOgKontrollerOppdragTilBatch(konsistensavstemmingBatchData.behandlingIder)
+        val avstemmingstidspunkt = konsistensavstemmingStatusRepository.hentAvstemmingstidspunkt(konsistensavstemmingBatchData.transaksjonId)
+        val avstemmingsdato = avstemmingstidspunkt.toLocalDate()
+        val behandlingIder = konsistensavstemmingStatusRepository.hentBehandlingIder(konsistensavstemmingBatchData)
+        val sisteOppdragPerFagsak = hentOgKontrollerOppdragTilBatch(behandlingIder)
         val kildeBehandlingIder =
             sisteOppdragPerFagsak
                 .flatMap { it.andeler }
@@ -61,7 +62,7 @@ class KonsistensavstemmingService(
                 avstemmingsdato = avstemmingsdato,
             )
         return SendKonsistensavstemmingBatchTaskData(
-            KonsistensavstemmingRequest(GrunnOgHjelpFagsystem.IT28.kode, utbetalingsoppdrag, konsistensavstemmingBatchData.avstemmingstidspunkt),
+            KonsistensavstemmingRequest(GrunnOgHjelpFagsystem.IT28.kode, utbetalingsoppdrag, avstemmingstidspunkt),
             konsistensavstemmingBatchData,
         )
     }

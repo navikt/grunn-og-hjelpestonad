@@ -12,6 +12,10 @@ class KonsistensavstemmingStatusService(
 ) {
     fun hentOgLåsAvstemmingsstatus(transaksjonId: UUID): KonsistensavstemmingStatus = konsistensavstemmingStatusRepository.hentOgLåsAvstemming(transaksjonId)
 
+    fun hentAvstemmingstidspunkt(transaksjonId: UUID) = konsistensavstemmingStatusRepository.hentAvstemmingstidspunkt(transaksjonId)
+
+    fun hentBatchnumre(transaksjonId: UUID) = konsistensavstemmingStatusRepository.hentBatchnumre(transaksjonId)
+
     fun markerStartet(transaksjonId: UUID) = konsistensavstemmingStatusRepository.oppdaterAvstemming(transaksjonId, KonsistensavstemmingStatus.STARTET)
 
     fun hentOgLåsBatchstatusForKlargjøring(batch: KonsistensavstemmingBatchData): KonsistensavstemmingBatchStatus {

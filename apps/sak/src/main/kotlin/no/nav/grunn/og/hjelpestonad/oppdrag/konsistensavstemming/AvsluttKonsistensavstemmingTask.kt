@@ -8,7 +8,6 @@ import no.nav.grunn.og.hjelpestonad.oppdrag.OppdragClient
 import no.nav.grunn.og.hjelpestonad.task.lagTaskType
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
-import java.time.LocalDateTime
 import java.util.UUID
 import kotlin.time.Duration
 
@@ -26,14 +25,15 @@ class AvsluttKonsistensavstemmingTask(
         val avstemmingsstatus = konsistensavstemmingStatusService.hentOgLåsAvstemmingsstatus(konsistensavstemmingAvsluttData.transaksjonId)
         if (avstemmingsstatus == KonsistensavstemmingStatus.FULLFØRT) return
         konsistensavstemmingStatusService.kontrollerAtAlleBatcherErFullført(konsistensavstemmingAvsluttData.transaksjonId)
+        val avstemmingstidspunkt = konsistensavstemmingStatusService.hentAvstemmingstidspunkt(konsistensavstemmingAvsluttData.transaksjonId)
         oppdragClient.konsistensavstem(
-            konsistensavstemmingAvsluttData.tilTomForespørsel(),
+            KonsistensavstemmingRequest(GrunnOgHjelpFagsystem.IT28.kode, emptyList(), avstemmingstidspunkt),
             sendStartmelding = false,
             sendAvsluttmelding = true,
             transaksjonId = konsistensavstemmingAvsluttData.transaksjonId,
         )
         konsistensavstemmingStatusService.markerAvstemmingFullført(konsistensavstemmingAvsluttData.transaksjonId)
-        konsistensavstemmingPlanleggingService.opprettNesteKjøring(konsistensavstemmingAvsluttData.avstemmingstidspunkt.toLocalDate())
+        konsistensavstemmingPlanleggingService.opprettNesteKjøring(avstemmingstidspunkt.toLocalDate())
         logger.info("Fullført konsistensavstemming id=${konsistensavstemmingAvsluttData.transaksjonId}")
     }
 
@@ -45,7 +45,4 @@ class AvsluttKonsistensavstemmingTask(
 
 data class KonsistensavstemmingAvsluttData(
     val transaksjonId: UUID,
-    val avstemmingstidspunkt: LocalDateTime,
-) {
-    internal fun tilTomForespørsel() = KonsistensavstemmingRequest(GrunnOgHjelpFagsystem.IT28.kode, emptyList(), avstemmingstidspunkt)
-}
+)

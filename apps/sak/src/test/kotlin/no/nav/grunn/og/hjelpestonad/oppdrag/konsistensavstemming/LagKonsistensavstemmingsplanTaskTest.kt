@@ -4,7 +4,9 @@ import efterlatte.prosessering.TaskKontekst
 import efterlatte.prosessering.TaskProdusent
 import io.mockk.Called
 import io.mockk.every
+import io.mockk.just
 import io.mockk.mockk
+import io.mockk.runs
 import io.mockk.verify
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.BeforeEach
@@ -40,21 +42,16 @@ class LagKonsistensavstemmingsplanTaskTest {
 
     @Test
     fun `kjøring på og etter avtalt tidspunkt bruker avtalt dato også ved forsinkelse`() {
-        val konsistensavstemmingsplan =
-            Konsistensavstemmingsplan(
-                lagKonsistensavstemmingsplanTaskData.transaksjonId,
-                lagKonsistensavstemmingsplanTaskData.avstemmingstidspunkt,
-                mapOf(1 to listOf(UUID.randomUUID())),
-            )
         every {
             konsistensavstemmingService.opprettAvstemmingsplan(lagKonsistensavstemmingsplanTaskData.transaksjonId, lagKonsistensavstemmingsplanTaskData.avstemmingstidspunkt)
-        } returns konsistensavstemmingsplan
+        } just runs
 
         kjørPlanTask("2027-01-07T21:00:00Z")
         kjørPlanTask("2027-01-09T12:00:00Z")
 
         verify(exactly = 2) {
-            taskProdusent.opprett(any(), StartKonsistensavstemmingTask.TYPE, konsistensavstemmingsplan, any(), any())
+            konsistensavstemmingService.opprettAvstemmingsplan(lagKonsistensavstemmingsplanTaskData.transaksjonId, lagKonsistensavstemmingsplanTaskData.avstemmingstidspunkt)
+            taskProdusent.opprett(any(), StartKonsistensavstemmingTask.TYPE, StartKonsistensavstemmingTaskData(lagKonsistensavstemmingsplanTaskData.transaksjonId), any(), any())
         }
     }
 

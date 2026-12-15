@@ -4,8 +4,7 @@ Konsistensavstemmingen i grunn-og-hjelpestønad følger samme meldingsflyt som B
 datameldinger og avsluttmelding. Implementasjonen har likevel en egen planleggingsfase og en annen
 måte å koordinere batchene på.
 
-Dette dokumentet beskriver koden per 9. desember 2026. Det dokumenterer forskjeller og konsekvenser,
-ikke en ny arkitekturbeslutning. [ADR-0019](adr/ADR-0019-grensesnittavstemming-som-i-ba.md) gjelder
+Dokumentet beskriver forskjellene mellom de to løsningene. [ADR-0019](adr/ADR-0019-grensesnittavstemming-som-i-ba.md) gjelder
 grensesnittavstemming og begrunner ikke i seg selv valgene i konsistensavstemmingen.
 
 ## Datoer og aktivering
@@ -121,19 +120,22 @@ LagKonsistensavstemmingsplanTask.opprett(transaksjonId, triggerTid)
    ulik null og sluttdato på eller etter avstemmingsdatoen, eller uten sluttdato. Fremtidige andeler tas med.
    Filtreringen skjer etter at siste oppdrag er valgt, slik at et opphør ikke gir treff på et eldre oppdrag.
    Servicen stopper hvis utvalget er tomt. Behandlings-ID-ene fordeles i
-   batcher på maksimalt 500. Statusrader opprettes for kjøringen og hver batch, og planen lagres
-   som payload til start-tasken. Oppdrag opprettet etter avtalt tidspunkt påvirker ikke utvalget,
+   batcher på maksimalt 500. Plan-tasken lagrer tidspunktet i `konsistensavstemming` og de valgte
+   behandlings-ID-ene i `konsistensavstemming_batch`. Start-tasken får bare `transaksjonId`.
+   Oppdrag opprettet etter avtalt tidspunkt påvirker ikke utvalget,
    selv om de er opprettet før den forsinkede tasken kjøres.
-2. **Send startmeldingen.** Start-tasken sender en tom forespørsel med `sendStartmelding = true`,
-   markerer kjøringen som `STARTET` og oppretter en forberedelses-task per batch.
-3. **Forbered batchen.** Servicen henter oppdragene for de valgte behandlings-ID-ene og bygger
-   avstemmingsgrunnlaget. Den finner ikke siste behandling på nytt. En batch med data markeres
-   som `KLARGJORT`, og det ferdige grunnlaget lagres som payload til sende-tasken.
+2. **Send startmeldingen.** Start-tasken henter tidspunktet og batchnumrene fra databasen. Den sender
+   en tom forespørsel med `sendStartmelding = true`, markerer kjøringen som `STARTET` og oppretter en
+   forberedelses-task per batch med `transaksjonId` og `batchnummer`.
+3. **Forbered batchen.** Servicen henter oppdragene for behandlings-ID-ene som er lagret for batchen
+   og bygger avstemmingsgrunnlaget. Den finner ikke siste behandling på nytt. En batch med data markeres
+   som `KLARGJORT`. Sende-tasken får det ferdige grunnlaget og nøkkelen til batchen.
 4. **Send batchen.** Sende-tasken bruker grunnlaget i payloaden og markerer batchen som `FULLFØRT`
    etter vellykket svar. Batchen som fullfører sist, oppretter avslutnings-tasken.
-5. **Avslutt.** Avslutnings-tasken kontrollerer at alle batcher er fullført, sender en tom forespørsel
-    med `sendAvsluttmelding = true` og markerer kjøringen som `FULLFØRT`. Deretter oppretter den
-    neste kjøring fra gjeldende datoliste. Taskopprettelse og lokal fullføring
+5. **Avslutt.** Avslutnings-tasken bruker `transaksjonId` til å kontrollere at alle batcher er fullført
+     og hente avstemmingstidspunktet. Den sender en tom forespørsel med `sendAvsluttmelding = true`,
+     markerer kjøringen som `FULLFØRT` og oppretter neste kjøring fra gjeldende datoliste.
+     Taskopprettelse og lokal fullføring
     skjer i samme transaksjon.
 
 En plan uten batcher avvises før status lagres og start-tasken opprettes. En batch uten
