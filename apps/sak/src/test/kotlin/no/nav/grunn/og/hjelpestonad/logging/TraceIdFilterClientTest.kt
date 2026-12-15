@@ -19,7 +19,7 @@ import org.springframework.test.web.client.response.MockRestResponseCreators.wit
 import org.springframework.web.client.RestClient
 import java.net.URI
 
-class KorrelasjonsfilterClientTest {
+class TraceIdFilterClientTest {
     private val traceId = "0123456789abcdef0123456789abcdef"
 
     @Test
@@ -84,7 +84,7 @@ class KorrelasjonsfilterClientTest {
     private fun medSporingskontekst(filterkjede: () -> Unit) {
         val spanContext = SpanContext.create(traceId, "0123456789abcdef", TraceFlags.getSampled(), TraceState.getDefault())
         Span.wrap(spanContext).makeCurrent().use {
-            Korrelasjonsfilter().doFilter(MockHttpServletRequest(), MockHttpServletResponse()) { _, _ ->
+            TraceIdFilter().doFilter(MockHttpServletRequest(), MockHttpServletResponse()) { _, _ ->
                 filterkjede()
             }
         }

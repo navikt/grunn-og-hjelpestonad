@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   hentMellomlagretBrev as hentMellomlagretBrevKall,
-  lagBrevTask,
   mellomlagreBrev as mellomlagreBrevKall,
 } from "~/api/generated/sdk.gen";
 import type { BrevResponse } from "~/api/generated/types.gen";
@@ -12,7 +11,6 @@ import { feilmeldingFra } from "~/komponenter/behandling/vilkår/felles/feilmeld
 export const useBrev = (behandlingId?: string) => {
   const [brevMal, settBrevmal] = useState<Brevmal | null>(null);
   const [fritekstbolker, settFritekstbolker] = useState<Tekstbolk[]>([]);
-  const [sender, settSender] = useState(false);
 
   const leggTilFritekstbolk = () => {
     settFritekstbolker((prev) => [...prev, { underoverskrift: "", innhold: "" }]);
@@ -54,25 +52,6 @@ export const useBrev = (behandlingId?: string) => {
     } else {
       const valgtBrevmal = brevmaler.find((b) => b.tittel === brevmal) ?? null;
       settBrevmal(valgtBrevmal);
-    }
-  };
-
-  const sendPdfTilSak = async (
-    behandlingId: string,
-    _brevmal: Brevmal,
-    _fritekstbolker: Tekstbolk[]
-  ): Promise<{ data?: unknown; feilmelding?: string }> => {
-    settSender(true);
-    try {
-      const { data } = await lagBrevTask({
-        path: { behandlingId },
-        throwOnError: true,
-      });
-      return { data };
-    } catch (feil: unknown) {
-      return { feilmelding: feilmeldingFra(feil, "Kunne ikke sende brev til sak.") };
-    } finally {
-      settSender(false);
     }
   };
 
@@ -150,13 +129,11 @@ export const useBrev = (behandlingId?: string) => {
   return {
     brevMal,
     fritekstbolker,
-    sender,
     leggTilFritekstbolk,
     flyttBolkOpp,
     flyttBolkNed,
     oppdaterFelt,
     velgBrevmal,
-    sendPdfTilSak,
     mellomlagreBrev,
     slettFritekstbolk,
   };

@@ -20,7 +20,7 @@ class FagsakPersonService(
 
     fun opprettFagsakPerson(gjeldendePersonident: String): FagsakPerson = fagsakPersonRepository.insert(FagsakPerson(identer = setOf(Personident(gjeldendePersonident))))
 
-    fun finnPerson(personidenter: Set<String>): FagsakPerson? = fagsakPersonRepository.findByIdent(personidenter)
+    fun finnPerson(personident: String): FagsakPerson? = fagsakPersonRepository.findByIdent(setOf(personident))
 
     fun finnPersonMedId(fagsakPersonId: UUID): FagsakPerson? = fagsakPersonRepository.findById(fagsakPersonId).orElse(null)
 

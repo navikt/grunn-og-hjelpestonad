@@ -99,6 +99,14 @@ class UtbetalingsoppdragService(
         )
     }
 
+    /** Utbetalingsandelene som er lagret for behandlingen. Tom liste når behandlingen ikke har lagret oppdrag. */
+    fun hentUtbetalingsandeler(behandlingId: UUID): List<Utbetalingsandel> =
+        oppdragResultatRepository
+            .findByIdOrNull(behandlingId)
+            ?.andeler
+            ?.toList()
+            .orEmpty()
+
     private fun beregnUtbetalingsoppdrag(
         behandling: Behandling,
         saksbehandlerId: String,

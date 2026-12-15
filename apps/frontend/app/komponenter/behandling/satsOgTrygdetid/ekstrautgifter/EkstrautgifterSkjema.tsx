@@ -10,7 +10,7 @@ import {
   Textarea,
   VStack,
 } from "@navikt/ds-react";
-import { satsTekst, Vurdering, type DiagnosekodeResponse } from "~/types/vilkår";
+import { satsTekst, type DiagnosekodeResponse } from "~/types/vilkår";
 import {
   UNDER_SATS_1,
   type EkstrautgifterSkjema as EkstrautgifterSkjemaState,
@@ -24,6 +24,9 @@ const TIL_OG_MED_ID = `${ID_PREFIKS}-tilOgMed`;
 const LISTE_ID = `${ID_PREFIKS}-liste`;
 const SATS_ID = `${ID_PREFIKS}-sats`;
 const BEGRUNNELSE_ID = `${ID_PREFIKS}-begrunnelse`;
+
+const PERIODE_BESKRIVELSE =
+  "Du må fylle inn fra og med-datoen hvis vilkåret er oppfylt. La til og med stå tom hvis perioden er løpende. Hvis vilkåret ikke er oppfylt og vurderingen gjelder hele behandlingsperioden, kan du la begge feltene stå tomme.";
 
 interface EkstrautgifterSkjemaProps {
   skjema: EkstrautgifterSkjemaState;
@@ -46,11 +49,6 @@ export const EkstrautgifterSkjema: React.FC<EkstrautgifterSkjemaProps> = ({
       feiloppsummeringRef.current?.focus();
     }
   }, [fokusTeller]);
-
-  const periodeBeskrivelse =
-    skjema.vurdering === Vurdering.JA
-      ? "Fra og med-datoen er påkrevd. La til og med stå tom hvis perioden er løpende."
-      : "La feltene stå tomme hvis vurderingen gjelder hele behandlingsperioden.";
 
   // Vurdering og sats deler id. Bare én melding vises for dem, og vurdering vinner.
   const feilIRekkefølge = [
@@ -75,7 +73,7 @@ export const EkstrautgifterSkjema: React.FC<EkstrautgifterSkjemaProps> = ({
     >
       <VStack gap="space-24">
         <DatePicker {...skjema.datepickerProps}>
-          <Fieldset legend="Periode" description={periodeBeskrivelse} errorPropagation={false}>
+          <Fieldset legend="Periode" description={PERIODE_BESKRIVELSE} errorPropagation={false}>
             <HStack gap="space-16" wrap>
               <DatePicker.Input
                 {...skjema.fromInputProps}

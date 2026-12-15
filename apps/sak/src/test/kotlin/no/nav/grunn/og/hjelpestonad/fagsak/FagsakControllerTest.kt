@@ -96,7 +96,7 @@ class FagsakControllerTest {
 
     @Test
     fun `hent fagsak sjekker tilgang til fagsakPersonId og oppretter ingenting`() {
-        every { fagsakService.hentFagsak(fagsakPersonId, stønadstype) } returns fagsak
+        every { fagsakService.hentFagsakEllerKast(fagsakPersonId, stønadstype) } returns fagsak
 
         mockMvc
             .get("/api/fagsak/fagsak-person/$fagsakPersonId/GRUNNSTØNAD")
@@ -111,7 +111,7 @@ class FagsakControllerTest {
 
     @Test
     fun `hent fagsak gir 404 når fagsaken ikke finnes`() {
-        every { fagsakService.hentFagsak(fagsakPersonId, stønadstype) } throws
+        every { fagsakService.hentFagsakEllerKast(fagsakPersonId, stønadstype) } throws
             Feil(melding = "Fant ikke fagsak", httpStatus = HttpStatus.NOT_FOUND)
 
         mockMvc

@@ -1,7 +1,7 @@
 package no.nav.grunn.og.hjelpestonad.oppgave
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties
-import efterlatte.prosessering.Sporing
+import no.nav.grunn.og.hjelpestonad.logging.gjeldendeTraceId
 import no.nav.grunn.og.hjelpestonad.texas.TexasClient
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
@@ -173,7 +173,7 @@ class OppgaveClient(
             throw e
         }
 
-    private fun hentKorrelasjonsId(): String = Sporing.gjeldendeTraceId() ?: UUID.randomUUID().toString()
+    private fun hentKorrelasjonsId(): String = gjeldendeTraceId() ?: UUID.randomUUID().toString()
 
     companion object {
         private const val API_BASE_URL = "/api/v1/oppgaver"
@@ -198,7 +198,11 @@ data class LagOppgaveRequest(
     val beskrivelse: String,
     val tilordnetRessurs: String? = null,
     val behandlesAvApplikasjon: String,
-    val tildeltEnhetsnr: String,
+    // Null betyr at Oppgave fordeler oppgaven etter arbeidsfordelingen i Norg2. Oppgave spør da arbeidsfordeling-facade,
+    // som tar hensyn til geografi, skjerming og adressebeskyttelse. Sett enheten bare når den er kjent fra saksbehandler.
+    // https://github.com/navikt/oppgave/blob/master/src/main/java/no/nav/oppgave/oppgave/json/OpprettOppgaveRequest.java
+    // https://github.com/navikt/arbeidsfordeling-facade/blob/master/README.md
+    val tildeltEnhetsnr: String? = null,
     // Idempotensnøkkel for duplikatkontroll i Oppgave v1, ikke oppgave-ID eller sporings-ID
     val uuid: UUID,
 )

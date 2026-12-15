@@ -1,5 +1,7 @@
 package no.nav.grunn.og.hjelpestonad.saf
 
+import com.fasterxml.jackson.annotation.JsonCreator
+import com.fasterxml.jackson.annotation.JsonProperty
 import java.time.LocalDateTime
 import java.util.UUID
 
@@ -13,7 +15,7 @@ class SafException(
 ) : RuntimeException(message, cause)
 
 class SafJournalpostBrukerData(
-    val dokumentoversiktBruker: Journalpostliste,
+    val dokumentoversiktBruker: Journalpostliste? = null,
 )
 
 data class Journalpostliste(
@@ -31,15 +33,31 @@ data class SafError(
 )
 
 data class SafExtension(
-    val code: SafErrorCode,
-    val classification: String,
+    val code: SafErrorCode? = null,
+    val classification: String? = null,
 )
 
-enum class SafErrorCode {
-    FORBIDDEN,
-    NOT_FOUND,
-    BAD_REQUEST,
-    SERVER_ERROR,
+enum class SafErrorCode(
+    val priority: Int,
+) {
+    @JsonProperty("forbidden")
+    FORBIDDEN(priority = 4),
+
+    @JsonProperty("server_error")
+    SERVER_ERROR(priority = 3),
+
+    @JsonProperty("bad_request")
+    BAD_REQUEST(priority = 2),
+
+    @JsonProperty("not_found")
+    NOT_FOUND(priority = 1),
+    ;
+
+    companion object {
+        @JvmStatic
+        @JsonCreator
+        fun fraKode(kode: String?): SafErrorCode? = entries.firstOrNull { it.name.equals(kode, ignoreCase = true) }
+    }
 }
 
 data class JournalposterForBrukerRequest(

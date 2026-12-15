@@ -19,6 +19,10 @@ class ManglerTilgangIPdlException(
     melding: String,
 ) : ManglerTilgang(melding)
 
+class ManglerTilgangISafException(
+    melding: String,
+) : ManglerTilgang(melding)
+
 class IkkeAnsvarligSaksbehandlerFeil(
     melding: String,
 ) : ManglerTilgang(melding)

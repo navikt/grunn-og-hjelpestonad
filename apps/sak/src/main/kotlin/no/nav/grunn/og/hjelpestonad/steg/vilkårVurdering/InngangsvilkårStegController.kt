@@ -11,7 +11,6 @@ import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.security.access.prepost.PreAuthorize
 import org.springframework.web.bind.annotation.ExceptionHandler
-import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestMapping
@@ -61,15 +60,6 @@ class InngangsvilkårStegController(
             oppdragSimuleringService.simulerEtterNyTilkjentYtelse(behandlingId)
         }
         return ResponseEntity.ok(inngangsvilkårResultat.tilResponse())
-    }
-
-    @GetMapping("/perioder")
-    @PreAuthorize("hasRole('SAKSBEHANDLER') or hasRole('BESLUTTER') or hasRole('LESETILGANG')")
-    fun hentPerioderMedOppfylteInngangsvilkår(
-        @PathVariable behandlingId: UUID,
-    ): ResponseEntity<List<PeriodeMedOppfylteInngangsvilkårResponse>> {
-        tilgangService.validerTilgangTilBehandling(behandlingId)
-        return ResponseEntity.ok(inngangsvilkårStegService.hentPerioder(behandlingId).map { it.tilResponse() })
     }
 
     /**

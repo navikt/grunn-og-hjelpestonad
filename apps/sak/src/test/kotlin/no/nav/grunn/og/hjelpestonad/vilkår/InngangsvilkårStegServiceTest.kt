@@ -245,24 +245,6 @@ class InngangsvilkårStegServiceTest {
         verify { beregnTilkjentYtelseService.lagreTilkjentYtelseUtenAndeler(behandlingId) }
     }
 
-    @Test
-    fun `hentPerioder regner ut periodene uten å sjekke redigerbarhet eller skrive endringshistorikk`() {
-        val perioder = service.hentPerioder(behandlingId)
-
-        assertThat(perioder).containsExactly(
-            PeriodeMedOppfylteInngangsvilkår(LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31)),
-        )
-        verify(exactly = 0) { behandlingStegService.validerKanEndreSteg(any(), any()) }
-        verify(exactly = 0) { endringshistorikkService.registrerEndring(any(), any(), any()) }
-    }
-
-    @Test
-    fun `hentPerioder validerer ikke, så steg 2 kan vises før alle inngangsvilkår er vurdert`() {
-        every { vilkårDiagnoseService.hentPerioder(behandlingId) } returns emptyList()
-
-        assertThat(service.hentPerioder(behandlingId)).isEmpty()
-    }
-
     private fun medKomplettGrunnlag(medlemskapVurdering: Vurdering = Vurdering.JA) {
         every { vilkårMedlemskapService.hentPerioder(behandlingId) } returns
             listOf(
