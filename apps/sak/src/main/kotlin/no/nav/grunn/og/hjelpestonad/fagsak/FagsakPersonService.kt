@@ -22,6 +22,8 @@ class FagsakPersonService(
 
     fun finnPerson(personident: String): FagsakPerson? = fagsakPersonRepository.findByIdent(setOf(personident))
 
+    fun finnPerson(personidenter: Set<String>): FagsakPerson? = fagsakPersonRepository.findByIdent(personidenter)
+
     fun finnPersonMedId(fagsakPersonId: UUID): FagsakPerson? = fagsakPersonRepository.findById(fagsakPersonId).orElse(null)
 
     fun hentAktivIdent(fagsakPersonId: UUID): String {

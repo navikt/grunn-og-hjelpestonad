@@ -46,9 +46,11 @@ bli registrert lenge etter at det startet. Vi regner fra publiseringstidspunktet
 bruker behandlingene og andelene som finnes når den kjører, men ventetid i køen
 flytter ikke datogrensen.
 
-De to vilkårene er rene funksjoner etter ADR-0008, `finnSistOpprettedeÅpneBehandling`
-og `harLøpendeYtelse`. `HåndterInst2HendelseTask` sjekker dem i den rekkefølgen og
-slår ikke opp andelene når fagsaken har en åpen behandling.
+De to vilkårene er rene funksjoner etter ADR-0008, `HendelseRegler.finnSistOpprettedeÅpneBehandling`
+og `HendelseRegler.harLøpendeYtelse`. `VurderKonsekvensForYtelseOppgaveService` sjekker dem i den
+rekkefølgen og slår ikke opp andelene når fagsaken har en åpen behandling.
+`HåndterInst2HendelseTask` kaller servicen. Dødsfallshendelser fra PDL bruker de samme reglene
+og den samme servicen, se ADR-0024.
 
 Vi finner personen bare i den lokale `personident`-tabellen og slår ikke opp i
 PDL. Det forutsetter at tabellen har alle identene personen har hatt. Det
@@ -65,7 +67,8 @@ krever en lytter på `pdl.aktor-v2`, som er en egen ticket
    opprinnelige `publiseringsmåned`. Innsetting og kølegging deler transaksjon.
 3. Offset committes etter hver melding (`ack-mode: record`), etter at
    transaksjonen er committet.
-4. `HåndterInst2HendelseTask` henter behandlinger og andeler. Hvis ingen
+4. `HåndterInst2HendelseTask` henter behandlinger og andeler via
+   `VurderKonsekvensForYtelseOppgaveService`. Hvis ingen
    behandling kvalifiserer, fullføres tasken uten å opprette en oppgave.
 5. Ved treff oppretter samme task oppgaven i Gosys med en UUID fra `task.type`
    og `task.id`, så et nytt forsøk ikke gir en ny oppgave. Svarer Oppgave at

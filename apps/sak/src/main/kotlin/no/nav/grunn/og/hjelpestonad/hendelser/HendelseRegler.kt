@@ -1,11 +1,15 @@
-package no.nav.grunn.og.hjelpestonad.hendelser.inst2
+package no.nav.grunn.og.hjelpestonad.hendelser
 
 import no.nav.grunn.og.hjelpestonad.behandling.Behandling
 import no.nav.grunn.og.hjelpestonad.behandling.BehandlingStatus
 import no.nav.grunn.og.hjelpestonad.oppdrag.Utbetalingsandel
 import java.time.YearMonth
 
-object Inst2HendelseRegler {
+/**
+ * Regler for hvilken behandling en hendelse om en person gjelder. Den sist opprettede åpne behandlingen går foran
+ * siste iverksatte behandling med løpende ytelse. Gjelder ingen av dem, skal hendelsen ikke gi en oppgave.
+ */
+object HendelseRegler {
     const val ANTALL_MÅNEDER_TILBAKE_FOR_LØPENDE_YTELSE = 12L
 
     /** En behandling er åpen når status er ulik [BehandlingStatus.FERDIGSTILT]. Med flere åpne velges den sist opprettede. */

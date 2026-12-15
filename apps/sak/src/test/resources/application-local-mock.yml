@@ -36,6 +36,9 @@ KAFKA_BROKERS: localhost:9092
 KAFKA_KEYSTORE_PATH: ""
 KAFKA_TRUSTSTORE_PATH: ""
 KAFKA_CREDSTORE_PASSWORD: ""
+KAFKA_SCHEMA_REGISTRY: http://localhost:8081
+KAFKA_SCHEMA_REGISTRY_USER: ""
+KAFKA_SCHEMA_REGISTRY_PASSWORD: ""
 
 # Azure AD mock konfigurasjon
 # De flate AZURE_*-nøklene mater plassholdere i application.yml som ikke

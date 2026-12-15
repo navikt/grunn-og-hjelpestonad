@@ -1,13 +1,11 @@
 package no.nav.grunn.og.hjelpestonad.hendelser.inst2
 
+import no.nav.grunn.og.hjelpestonad.hendelser.publiseringsmåned
 import org.apache.kafka.clients.consumer.ConsumerRecord
 import org.slf4j.LoggerFactory
 import org.springframework.kafka.annotation.KafkaListener
 import org.springframework.stereotype.Component
 import tools.jackson.databind.ObjectMapper
-import java.time.Instant
-import java.time.YearMonth
-import java.time.ZoneId
 
 /**
  * Lytter på hendelser om institusjonsopphold fra INST2 og lager oppgave om å vurdere konsekvens for ytelsen.
@@ -45,13 +43,6 @@ class Inst2KafkaHendelseListener(
             secureLogger.error("Kunne ikke behandle hendelse fra INST2 på offset=${consumerRecord.offset()}", feil)
             throw Inst2HendelseFeiletException(consumerRecord)
         }
-    }
-
-    private val ConsumerRecord<*, *>.publiseringsmåned: YearMonth
-        get() = YearMonth.from(Instant.ofEpochMilli(this.timestamp()).atZone(NORSK_TIDSSONE))
-
-    private companion object {
-        val NORSK_TIDSSONE: ZoneId = ZoneId.of("Europe/Oslo")
     }
 }
 

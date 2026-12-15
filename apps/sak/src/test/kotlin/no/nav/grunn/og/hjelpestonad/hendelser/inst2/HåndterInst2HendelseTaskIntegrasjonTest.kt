@@ -75,7 +75,7 @@ internal class HåndterInst2HendelseTaskIntegrasjonTest(
 
         kjørHåndterInst2HendelseTask(håndterInst2HendelseTask)
 
-        verify(exactly = 0) { oppgaveService.opprettVurderKonsekvensForYtelseOppgave(behandlingId = any(), idempotensUuid = any()) }
+        verify(exactly = 0) { oppgaveService.opprettVurderKonsekvensForYtelseOppgave(behandlingId = any(), beskrivelse = any(), idempotensUuid = any()) }
     }
 
     @Test
@@ -85,7 +85,7 @@ internal class HåndterInst2HendelseTaskIntegrasjonTest(
             behandlingRepository.insert(Behandling(fagsakId = fagsak.id, status = BehandlingStatus.UTREDES, resultat = BehandlingResultat.IKKE_SATT))
         køleggHåndterInst2HendelseTask(fagsak.id)
         var antallKallTilOppgaveService = 0
-        every { oppgaveService.opprettVurderKonsekvensForYtelseOppgave(behandlingId = any(), idempotensUuid = any()) } answers {
+        every { oppgaveService.opprettVurderKonsekvensForYtelseOppgave(behandlingId = any(), beskrivelse = any(), idempotensUuid = any()) } answers {
             antallKallTilOppgaveService++
             if (antallKallTilOppgaveService == 1) throw IllegalStateException("Simulert feil fra oppgave-API")
         }
@@ -101,6 +101,7 @@ internal class HåndterInst2HendelseTaskIntegrasjonTest(
         verify(exactly = 2) {
             oppgaveService.opprettVurderKonsekvensForYtelseOppgave(
                 behandlingId = behandling.id,
+                beskrivelse = HåndterInst2HendelseTask.OPPGAVEBESKRIVELSE,
                 idempotensUuid = capture(idempotensUuidsFraOppgaveService),
             )
         }
@@ -116,7 +117,7 @@ internal class HåndterInst2HendelseTaskIntegrasjonTest(
         val fagsak = opprettFagsak()
         behandlingRepository.insert(Behandling(fagsakId = fagsak.id, status = BehandlingStatus.UTREDES, resultat = BehandlingResultat.IKKE_SATT))
         var traceIdUnderOppgaveService: String? = null
-        every { oppgaveService.opprettVurderKonsekvensForYtelseOppgave(behandlingId = any(), idempotensUuid = any()) } answers {
+        every { oppgaveService.opprettVurderKonsekvensForYtelseOppgave(behandlingId = any(), beskrivelse = any(), idempotensUuid = any()) } answers {
             traceIdUnderOppgaveService = gjeldendeTraceId()
         }
 

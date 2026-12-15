@@ -1,4 +1,4 @@
-package no.nav.grunn.og.hjelpestonad.hendelser.inst2
+package no.nav.grunn.og.hjelpestonad.hendelser
 
 import no.nav.grunn.og.hjelpestonad.behandling.Behandling
 import no.nav.grunn.og.hjelpestonad.behandling.BehandlingResultat
@@ -13,7 +13,7 @@ import java.time.LocalDateTime
 import java.time.YearMonth
 import java.util.UUID
 
-class Inst2HendelseReglerTest {
+class HendelseReglerTest {
     private val fagsakId = UUID.randomUUID()
     private val publiseringsmåned = YearMonth.of(2026, 2)
 
@@ -24,7 +24,7 @@ class Inst2HendelseReglerTest {
             .forEach { status ->
                 val åpenBehandling = behandling(status = status)
 
-                assertThat(Inst2HendelseRegler.finnSistOpprettedeÅpneBehandling(behandlingerPåFagsaken = listOf(åpenBehandling)))
+                assertThat(HendelseRegler.finnSistOpprettedeÅpneBehandling(behandlingerPåFagsaken = listOf(åpenBehandling)))
                     .describedAs("status=$status")
                     .isSameAs(åpenBehandling)
             }
@@ -36,7 +36,7 @@ class Inst2HendelseReglerTest {
         val nyesteÅpenBehandling = behandling(status = BehandlingStatus.FATTER_VEDTAK, opprettetTid = LocalDateTime.of(2026, 1, 15, 10, 0))
 
         val sistOpprettedeÅpneBehandling =
-            Inst2HendelseRegler.finnSistOpprettedeÅpneBehandling(
+            HendelseRegler.finnSistOpprettedeÅpneBehandling(
                 behandlingerPåFagsaken = listOf(nyesteÅpenBehandling, eldsteÅpenBehandling),
             )
 
@@ -47,7 +47,7 @@ class Inst2HendelseReglerTest {
     fun `ferdigstilt behandling er ikke åpen`() {
         val avslåttBehandling = behandling(status = BehandlingStatus.FERDIGSTILT, resultat = BehandlingResultat.AVSLÅTT)
 
-        assertThat(Inst2HendelseRegler.finnSistOpprettedeÅpneBehandling(behandlingerPåFagsaken = listOf(avslåttBehandling))).isNull()
+        assertThat(HendelseRegler.finnSistOpprettedeÅpneBehandling(behandlingerPåFagsaken = listOf(avslåttBehandling))).isNull()
     }
 
     @Test
@@ -71,7 +71,7 @@ class Inst2HendelseReglerTest {
     }
 
     private fun harLøpendeYtelse(utbetalingsandelerFraSisteIverksatteBehandling: List<Utbetalingsandel>): Boolean =
-        Inst2HendelseRegler.harLøpendeYtelse(
+        HendelseRegler.harLøpendeYtelse(
             utbetalingsandelerFraSisteIverksatteBehandling = utbetalingsandelerFraSisteIverksatteBehandling,
             publiseringsmåned = publiseringsmåned,
         )
