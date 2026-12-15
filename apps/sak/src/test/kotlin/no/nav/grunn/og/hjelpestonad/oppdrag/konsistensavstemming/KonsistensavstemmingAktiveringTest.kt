@@ -2,6 +2,7 @@ package no.nav.grunn.og.hjelpestonad.oppdrag.konsistensavstemming
 
 import efterlatte.prosessering.Status
 import efterlatte.prosessering.TaskKontekst
+import efterlatte.prosessering.spring.TaskService
 import io.mockk.mockk
 import no.nav.grunn.og.hjelpestonad.SpringContextTest
 import no.nav.grunn.og.hjelpestonad.prosessering.ProsesseringRepository
@@ -23,7 +24,7 @@ class KonsistensavstemmingAktiveringTest : SpringContextTest() {
 
     @Autowired private lateinit var konsistensavstemmingPlanleggingRepository: KonsistensavstemmingPlanleggingRepository
 
-    @Autowired private lateinit var lagKonsistensavstemmingsplanTask: LagKonsistensavstemmingsplanTask
+    @Autowired private lateinit var taskService: TaskService
 
     @Autowired private lateinit var jdbcTemplate: JdbcTemplate
 
@@ -58,7 +59,13 @@ class KonsistensavstemmingAktiveringTest : SpringContextTest() {
     @Test
     fun `manuell omkjøring endrer ikke tidspunktet som sperrer tidlig oppstart`() {
         val avstemmingstidspunkt = LocalDate.now(OSLO_TIDSSONE).plusDays(1).atTime(22, 0)
-        val taskId = lagKonsistensavstemmingsplanTask.opprett(UUID.randomUUID(), avstemmingstidspunkt).verdi
+        val taskId =
+            taskService
+                .opprettIEgenTransaksjon(
+                    type = LagKonsistensavstemmingsplanTask.TYPE,
+                    payload = LagKonsistensavstemmingsplanTaskData(UUID.randomUUID(), avstemmingstidspunkt),
+                    triggerTid = avstemmingstidspunkt.atZone(OSLO_TIDSSONE).toInstant(),
+                ).verdi
         val opprettetTask = prosesseringRepository.hentTask(taskId)!!
         prosesseringRepository.endreStatus(taskId, opprettetTask.versjon, Status.KLAR)
         val manueltStartetTask = prosesseringRepository.hentTask(taskId)!!
@@ -70,7 +77,6 @@ class KonsistensavstemmingAktiveringTest : SpringContextTest() {
         assertThatThrownBy {
             LagKonsistensavstemmingsplanTask(
                 konsistensavstemmingService = mockk(),
-                taskService = mockk(),
                 clock = klokkeFørAvstemming,
             ).utfor(TaskKontekst(mockk(), planTaskData, mockk(), mockk()))
         }.isInstanceOf(IllegalStateException::class.java)
@@ -107,7 +113,7 @@ class KonsistensavstemmingAktiveringTest : SpringContextTest() {
     private fun planleggingService() =
         KonsistensavstemmingPlanleggingService(
             konsistensavstemmingPlanleggingRepository = konsistensavstemmingPlanleggingRepository,
-            lagKonsistensavstemmingsplanTask = lagKonsistensavstemmingsplanTask,
+            taskService = taskService,
             clock = Clock.fixed(Instant.parse("2027-01-01T12:00:00Z"), OSLO_TIDSSONE),
             avstemmingsdatoer = avstemmingsdatoer,
         )

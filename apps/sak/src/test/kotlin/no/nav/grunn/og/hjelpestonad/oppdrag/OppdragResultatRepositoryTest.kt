@@ -89,7 +89,7 @@ internal class OppdragResultatRepositoryTest : SpringContextTest() {
         val avstemmingstidspunkt = LocalDateTime.of(2025, 3, 1, 22, 0)
         jdbcTemplate.update("UPDATE oppdrag_resultat SET opprettet_tid = ? WHERE behandling_id = ?", avstemmingstidspunkt, behandling.id)
         val konsistensavstemmingService = KonsistensavstemmingService(oppdragResultatRepository, fagsakService, konsistensavstemmingStatusRepository)
-        val lagKonsistensavstemmingsplanTask = LagKonsistensavstemmingsplanTask(konsistensavstemmingService, taskService)
+        val lagKonsistensavstemmingsplanTask = LagKonsistensavstemmingsplanTask(konsistensavstemmingService)
         val lagKonsistensavstemmingsplanTaskData = LagKonsistensavstemmingsplanTaskData(UUID.randomUUID(), avstemmingstidspunkt)
         val taskProdusent = mockk<TaskProdusent>(relaxed = true)
 

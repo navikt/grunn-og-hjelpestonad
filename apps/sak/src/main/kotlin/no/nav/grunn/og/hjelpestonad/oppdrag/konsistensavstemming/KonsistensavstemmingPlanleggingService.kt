@@ -1,5 +1,6 @@
 package no.nav.grunn.og.hjelpestonad.oppdrag.konsistensavstemming
 
+import efterlatte.prosessering.spring.TaskService
 import no.nav.grunn.og.hjelpestonad.infrastruktur.exception.Feil
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
@@ -13,7 +14,7 @@ import java.util.UUID
 @Service
 class KonsistensavstemmingPlanleggingService(
     private val konsistensavstemmingPlanleggingRepository: KonsistensavstemmingPlanleggingRepository,
-    private val lagKonsistensavstemmingsplanTask: LagKonsistensavstemmingsplanTask,
+    private val taskService: TaskService,
     private val clock: Clock = Clock.systemDefaultZone(),
     private val avstemmingsdatoer: List<LocalDate> = konsistensavstemmingsdatoer,
 ) {
@@ -35,9 +36,11 @@ class KonsistensavstemmingPlanleggingService(
     }
 
     private fun opprettTaskForDato(avstemmingsdato: LocalDate) {
-        lagKonsistensavstemmingsplanTask.opprett(
-            transaksjonId = UUID.randomUUID(),
-            avstemmingstidspunkt = konsistensavstemmingstidspunkt(avstemmingsdato),
+        val avstemmingstidspunkt = konsistensavstemmingstidspunkt(avstemmingsdato)
+        taskService.opprett(
+            type = LagKonsistensavstemmingsplanTask.TYPE,
+            payload = LagKonsistensavstemmingsplanTaskData(UUID.randomUUID(), avstemmingstidspunkt),
+            triggerTid = avstemmingstidspunkt.atZone(OSLO_TIDSSONE).toInstant(),
         )
         logger.info("Opprettet neste konsistensavstemming med avstemmingsdato=$avstemmingsdato")
     }

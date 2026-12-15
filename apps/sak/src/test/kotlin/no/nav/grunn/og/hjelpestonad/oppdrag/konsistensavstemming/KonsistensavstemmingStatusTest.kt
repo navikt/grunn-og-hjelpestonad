@@ -6,6 +6,7 @@ import efterlatte.prosessering.TaskProdusent
 import efterlatte.prosessering.TaskRepository
 import efterlatte.prosessering.TaskType
 import efterlatte.prosessering.Transaksjon
+import efterlatte.prosessering.spring.TaskService
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
@@ -41,7 +42,7 @@ class KonsistensavstemmingStatusTest : SpringContextTest() {
 
     @Autowired private lateinit var konsistensavstemmingPlanleggingRepository: KonsistensavstemmingPlanleggingRepository
 
-    @Autowired private lateinit var lagKonsistensavstemmingsplanTask: LagKonsistensavstemmingsplanTask
+    @Autowired private lateinit var taskService: TaskService
 
     private val oppdragClient =
         mockk<OppdragClient>().also {
@@ -98,7 +99,7 @@ class KonsistensavstemmingStatusTest : SpringContextTest() {
             konsistensavstemmingPlanleggingService =
                 KonsistensavstemmingPlanleggingService(
                     konsistensavstemmingPlanleggingRepository = konsistensavstemmingPlanleggingRepository,
-                    lagKonsistensavstemmingsplanTask = lagKonsistensavstemmingsplanTask,
+                    taskService = taskService,
                     avstemmingsdatoer = listOf(LocalDate.of(2027, 1, 7)),
                 ),
         )

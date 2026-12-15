@@ -80,7 +80,7 @@ class KonsistensavstemmingTest {
         val produsent = mockk<TaskProdusent>(relaxed = true)
         val transaksjonId = UUID.randomUUID()
 
-        LagKonsistensavstemmingsplanTask(konsistensavstemmingService, taskService = mockk()).utfor(TaskKontekst(mockk(), LagKonsistensavstemmingsplanTaskData(transaksjonId, avstemmingsdato.atTime(22, 0)), mockk(), produsent))
+        LagKonsistensavstemmingsplanTask(konsistensavstemmingService).utfor(TaskKontekst(mockk(), LagKonsistensavstemmingsplanTaskData(transaksjonId, avstemmingsdato.atTime(22, 0)), mockk(), produsent))
 
         verify(exactly = 1) {
             konsistensavstemmingStatusRepository.opprett(
@@ -104,7 +104,7 @@ class KonsistensavstemmingTest {
         val produsent = mockk<TaskProdusent>(relaxed = true)
 
         assertThatThrownBy {
-            LagKonsistensavstemmingsplanTask(konsistensavstemmingService, taskService = mockk()).utfor(TaskKontekst(mockk(), LagKonsistensavstemmingsplanTaskData(UUID.randomUUID(), avstemmingsdato.atTime(22, 0)), mockk(), produsent))
+            LagKonsistensavstemmingsplanTask(konsistensavstemmingService).utfor(TaskKontekst(mockk(), LagKonsistensavstemmingsplanTaskData(UUID.randomUUID(), avstemmingsdato.atTime(22, 0)), mockk(), produsent))
         }.isInstanceOf(IllegalStateException::class.java)
 
         verify { produsent wasNot Called }
@@ -267,7 +267,7 @@ class KonsistensavstemmingTest {
         val produsent = mockk<TaskProdusent>()
 
         assertThatThrownBy {
-            LagKonsistensavstemmingsplanTask(konsistensavstemmingService, taskService = mockk()).utfor(TaskKontekst(mockk(), LagKonsistensavstemmingsplanTaskData(UUID.randomUUID(), avstemmingsdato.atTime(22, 0)), mockk(), produsent))
+            LagKonsistensavstemmingsplanTask(konsistensavstemmingService).utfor(TaskKontekst(mockk(), LagKonsistensavstemmingsplanTaskData(UUID.randomUUID(), avstemmingsdato.atTime(22, 0)), mockk(), produsent))
         }.isInstanceOf(IllegalStateException::class.java)
             .hasMessage("Konsistensavstemmingsplan kan ikke være tom")
 
