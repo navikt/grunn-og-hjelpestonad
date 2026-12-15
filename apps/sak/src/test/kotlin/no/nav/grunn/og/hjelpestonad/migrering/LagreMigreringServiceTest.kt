@@ -35,7 +35,7 @@ class LagreMigreringServiceTest : SpringContextTest() {
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM migrering", Int::class.java)).isEqualTo(1)
         assertThat(jdbcTemplate.queryForObject("SELECT blokkeringer::text FROM migrering", String::class.java))
             .contains("DØD", "INGEN_GRUNNSTØNAD")
-        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM prosessering_task WHERE type = 'MigrerPersonTask'", Int::class.java)).isZero()
+        assertThat(tellMigreringstasker()).isZero()
     }
 
     @Test
@@ -49,7 +49,7 @@ class LagreMigreringServiceTest : SpringContextTest() {
         assertThat(andreResultat.opprettet).isFalse()
         assertThat(andreResultat.migrering).isEqualTo(førsteResultat.migrering)
         assertThat(migreringRepository.finnStartet(personident)).isEqualTo(førsteResultat.migrering)
-        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM prosessering_task WHERE type = 'MigrerPersonTask'", Int::class.java)).isEqualTo(1)
+        assertThat(tellMigreringstasker()).isEqualTo(1)
     }
 
     @Test
@@ -70,9 +70,16 @@ class LagreMigreringServiceTest : SpringContextTest() {
             val migreringsresultater = resultater.map { it.get(30, TimeUnit.SECONDS) }
             assertThat(migreringsresultater.count { it.opprettet }).isEqualTo(1)
             assertThat(migreringsresultater.map { it.migrering.id }.toSet()).hasSize(1)
-            assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM prosessering_task WHERE type = 'MigrerPersonTask'", Int::class.java)).isEqualTo(1)
+            assertThat(tellMigreringstasker()).isEqualTo(1)
         } finally {
             executor.shutdownNow()
         }
     }
+
+    private fun tellMigreringstasker() =
+        jdbcTemplate.queryForObject(
+            "SELECT COUNT(*) FROM prosessering_task WHERE type = ?",
+            Int::class.java,
+            MigreringTask.TYPE.navn,
+        )
 }

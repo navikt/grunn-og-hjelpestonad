@@ -52,7 +52,7 @@ class LagreMigreringService(
             return OpprettMigreringResultat(eksisterendeMigrering, opprettet = false)
         }
 
-        taskService.opprett(MigrerPersonTask.TYPE, MigrerPersonTaskData(personident))
+        taskService.opprett(MigreringTask.TYPE, MigrerTaskData(personident))
         return OpprettMigreringResultat(migrering, opprettet = true)
     }
 }
