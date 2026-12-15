@@ -20,11 +20,11 @@ import no.nav.grunn.og.hjelpestonad.fagsak.domain.FagsakPerson
 import no.nav.grunn.og.hjelpestonad.fagsak.domain.Personident
 import no.nav.grunn.og.hjelpestonad.fagsak.domain.StønadType
 import no.nav.grunn.og.hjelpestonad.infrastruktur.exception.Feil
-import no.nav.grunn.og.hjelpestonad.oppdrag.konsistensavstemming.KonsistensavstemmingPlanTaskData
 import no.nav.grunn.og.hjelpestonad.oppdrag.konsistensavstemming.KonsistensavstemmingService
 import no.nav.grunn.og.hjelpestonad.oppdrag.konsistensavstemming.KonsistensavstemmingStatus
 import no.nav.grunn.og.hjelpestonad.oppdrag.konsistensavstemming.KonsistensavstemmingStatusRepository
 import no.nav.grunn.og.hjelpestonad.oppdrag.konsistensavstemming.LagKonsistensavstemmingsplanTask
+import no.nav.grunn.og.hjelpestonad.oppdrag.konsistensavstemming.LagKonsistensavstemmingsplanTaskData
 import no.nav.grunn.og.hjelpestonad.oppdrag.konsistensavstemming.SendKonsistensavstemmingBatchTask
 import no.nav.grunn.og.hjelpestonad.oppdrag.konsistensavstemming.StartKonsistensavstemmingTask
 import no.nav.grunn.og.hjelpestonad.tilkjentytelse.AndelTilkjentYtelse
@@ -89,22 +89,22 @@ internal class OppdragResultatRepositoryTest : SpringContextTest() {
         jdbcTemplate.update("UPDATE oppdrag_resultat SET opprettet_tid = ? WHERE behandling_id = ?", avstemmingstidspunkt, behandling.id)
         val konsistensavstemmingService = KonsistensavstemmingService(oppdragResultatRepository, fagsakService, taskService, konsistensavstemmingStatusRepository)
         val lagKonsistensavstemmingsplanTask = LagKonsistensavstemmingsplanTask(konsistensavstemmingService)
-        val konsistensavstemmingPlanTaskData = KonsistensavstemmingPlanTaskData(UUID.randomUUID(), avstemmingstidspunkt)
+        val lagKonsistensavstemmingsplanTaskData = LagKonsistensavstemmingsplanTaskData(UUID.randomUUID(), avstemmingstidspunkt)
         val taskProdusent = mockk<TaskProdusent>(relaxed = true)
 
         taskRepository.iEgenTransaksjon { transaksjon ->
-            lagKonsistensavstemmingsplanTask.utfor(TaskKontekst(mockk(), konsistensavstemmingPlanTaskData, transaksjon, taskProdusent))
+            lagKonsistensavstemmingsplanTask.utfor(TaskKontekst(mockk(), lagKonsistensavstemmingsplanTaskData, transaksjon, taskProdusent))
         }
         taskRepository.iEgenTransaksjon {
-            konsistensavstemmingStatusRepository.oppdaterAvstemming(konsistensavstemmingPlanTaskData.transaksjonId, KonsistensavstemmingStatus.STARTET)
+            konsistensavstemmingStatusRepository.oppdaterAvstemming(lagKonsistensavstemmingsplanTaskData.transaksjonId, KonsistensavstemmingStatus.STARTET)
         }
         taskRepository.iEgenTransaksjon { transaksjon ->
-            lagKonsistensavstemmingsplanTask.utfor(TaskKontekst(mockk(), konsistensavstemmingPlanTaskData, transaksjon, taskProdusent))
-            assertThat(konsistensavstemmingStatusRepository.hentOgLåsAvstemming(konsistensavstemmingPlanTaskData.transaksjonId)).isEqualTo(KonsistensavstemmingStatus.STARTET)
+            lagKonsistensavstemmingsplanTask.utfor(TaskKontekst(mockk(), lagKonsistensavstemmingsplanTaskData, transaksjon, taskProdusent))
+            assertThat(konsistensavstemmingStatusRepository.hentOgLåsAvstemming(lagKonsistensavstemmingsplanTaskData.transaksjonId)).isEqualTo(KonsistensavstemmingStatus.STARTET)
         }
 
         verify(exactly = 1) { taskProdusent.opprett(any(), StartKonsistensavstemmingTask.TYPE, any(), any(), any()) }
-        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM konsistensavstemming_batch WHERE transaksjon_id = ?", Int::class.java, konsistensavstemmingPlanTaskData.transaksjonId)).isEqualTo(1)
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM konsistensavstemming_batch WHERE transaksjon_id = ?", Int::class.java, lagKonsistensavstemmingsplanTaskData.transaksjonId)).isEqualTo(1)
     }
 
     @Test

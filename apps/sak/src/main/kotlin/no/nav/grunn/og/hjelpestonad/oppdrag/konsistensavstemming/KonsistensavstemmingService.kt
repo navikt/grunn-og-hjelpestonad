@@ -30,7 +30,7 @@ class KonsistensavstemmingService(
     ): TaskId =
         taskService.opprett(
             LagKonsistensavstemmingsplanTask.TYPE,
-            KonsistensavstemmingPlanTaskData(transaksjonId, LocalDateTime.ofInstant(triggerTid, ZoneId.of("Europe/Oslo"))),
+            LagKonsistensavstemmingsplanTaskData(transaksjonId, LocalDateTime.ofInstant(triggerTid, ZoneId.of("Europe/Oslo"))),
             triggerTid,
         )
 
@@ -60,7 +60,7 @@ class KonsistensavstemmingService(
     fun erAvstemmingsplanOpprettet(transaksjonId: UUID): Boolean = konsistensavstemmingStatusRepository.erAvstemmingOpprettet(transaksjonId)
 
     @Transactional(readOnly = true)
-    fun lagAvstemmingsgrunnlagForBatch(konsistensavstemmingBatchData: KonsistensavstemmingBatchData): KonsistensavstemmingSendingData {
+    fun lagAvstemmingsgrunnlagForBatch(konsistensavstemmingBatchData: KonsistensavstemmingBatchData): SendKonsistensavstemmingBatchTaskData {
         val avstemmingsdato = konsistensavstemmingBatchData.avstemmingstidspunkt.toLocalDate()
         val sisteOppdragPerFagsak = hentOgKontrollerOppdragTilBatch(konsistensavstemmingBatchData.behandlingIder)
         val kildeBehandlingIder =
@@ -76,7 +76,7 @@ class KonsistensavstemmingService(
                 kildeOppdragPerBehandlingId = kildeOppdragPerBehandlingId,
                 avstemmingsdato = avstemmingsdato,
             )
-        return KonsistensavstemmingSendingData(
+        return SendKonsistensavstemmingBatchTaskData(
             KonsistensavstemmingRequest(GrunnOgHjelpFagsystem.IT28.kode, utbetalingsoppdrag, konsistensavstemmingBatchData.avstemmingstidspunkt),
             konsistensavstemmingBatchData,
         )

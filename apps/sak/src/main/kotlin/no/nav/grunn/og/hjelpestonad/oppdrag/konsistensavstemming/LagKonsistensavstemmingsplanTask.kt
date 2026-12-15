@@ -12,10 +12,10 @@ import java.time.ZoneId
 class LagKonsistensavstemmingsplanTask(
     private val konsistensavstemmingService: KonsistensavstemmingService,
     private val clock: Clock = Clock.system(ZoneId.of("Europe/Oslo")),
-) : TaskStep<KonsistensavstemmingPlanTaskData> {
+) : TaskStep<LagKonsistensavstemmingsplanTaskData> {
     override val type = TYPE
 
-    override fun utfor(kontekst: TaskKontekst<KonsistensavstemmingPlanTaskData>) {
+    override fun utfor(kontekst: TaskKontekst<LagKonsistensavstemmingsplanTaskData>) {
         val konsistensavstemmingPlanTaskData = kontekst.payload
         val tidligsteOppstart = konsistensavstemmingPlanTaskData.avstemmingstidspunkt.atZone(ZoneId.of("Europe/Oslo")).toInstant()
         check(!Instant.now(clock).isBefore(tidligsteOppstart)) { "Konsistensavstemming kan ikke starte før avtalt avstemmingstidspunkt" }
@@ -29,6 +29,6 @@ class LagKonsistensavstemmingsplanTask(
     }
 
     companion object {
-        val TYPE = lagTaskType<KonsistensavstemmingPlanTaskData>("forberedKonsistensavstemming")
+        val TYPE = lagTaskType<LagKonsistensavstemmingsplanTaskData>("forberedKonsistensavstemming")
     }
 }

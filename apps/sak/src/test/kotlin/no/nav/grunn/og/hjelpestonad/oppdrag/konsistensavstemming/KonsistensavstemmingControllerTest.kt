@@ -91,6 +91,6 @@ class KonsistensavstemmingControllerTest {
     }
 
     private companion object {
-        const val AKTIVERINGSSTI = "/api/prosessering/konsistensavstemming/aktiver"
+        const val AKTIVERINGSSTI = "/api/oppdrag/konsistensavstemming/aktiver"
     }
 }

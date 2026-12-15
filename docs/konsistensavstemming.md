@@ -14,7 +14,7 @@ De 12 avtalte datoene for 2027 ligger i `Konsistensavstemmingsdatoer.kt`. Datoen
 en ikke-tom, stigende liste uten duplikater. Kjøringene starter klokken 22.00 i `Europe/Oslo`.
 Datoene aktiveres ikke ved deploy.
 
-Kall `POST /api/prosessering/konsistensavstemming/aktiver` uten request-body for å aktivere
+Kall `POST /api/oppdrag/konsistensavstemming/aktiver` uten request-body for å aktivere
 taskkjeden. Endepunktet krever delegert brukertoken med
 prosesseringsrollen. Vellykket aktivering gir `204 No Content`.
 Endepunktet skal senere begrenses til forvaltere. Inntil da gjelder prosesseringsrollen.

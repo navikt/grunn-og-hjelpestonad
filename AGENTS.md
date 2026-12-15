@@ -4,6 +4,7 @@ Tilbakemeldingen fra PR-er er at variabelnavn ofte er for korte og forklarer for
 - Ta med det som skiller verdien fra lignende verdier i samme kode: `andelerTilkjentYtelse` og `utbetalingsandelerForrigeBehandling`, ikke `andeler` og `forrigeAndeler`. `lagretOppdrag`, ikke `lagret`.
 - Det samme gjelder parametre, felt og boolske egenskaper: `harEndringFraForrigeBehandling`, ikke `harEndring`.
 - Ikke forkort ord. Unntaket er vanlige forkortelser i domenet, som `fnr` og `id`.
+- Filnavnet skal samsvare med klassenavnet, med mindre noe annet er spesifisert. Når du gir en klasse nytt navn, gi også filen nytt navn.
 
 # Lesbarhet
 - Når ansvaret til en funksjon endres, kontroller også filnavn, testklasse, testnavn og kommentarer. De skal beskrive dagens oppførsel.

@@ -260,7 +260,7 @@ class KonsistensavstemmingStatusTest : SpringContextTest() {
         }
 
     private fun sendingData(batch: KonsistensavstemmingBatchData) =
-        KonsistensavstemmingSendingData(
+        SendKonsistensavstemmingBatchTaskData(
             KonsistensavstemmingRequest("IT28", emptyList(), batch.avstemmingstidspunkt),
             batch,
         )

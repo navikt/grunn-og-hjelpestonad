@@ -18,7 +18,7 @@ import java.util.UUID
 class LagKonsistensavstemmingsplanTaskTest {
     private val konsistensavstemmingService = mockk<KonsistensavstemmingService>()
     private val taskProdusent = mockk<TaskProdusent>(relaxed = true)
-    private val konsistensavstemmingPlanTaskData = KonsistensavstemmingPlanTaskData(UUID.randomUUID(), LocalDateTime.of(2027, 1, 7, 22, 0))
+    private val lagKonsistensavstemmingsplanTaskData = LagKonsistensavstemmingsplanTaskData(UUID.randomUUID(), LocalDateTime.of(2027, 1, 7, 22, 0))
 
     @BeforeEach
     fun settOpp() {
@@ -42,12 +42,12 @@ class LagKonsistensavstemmingsplanTaskTest {
     fun `kjøring på og etter avtalt tidspunkt bruker avtalt dato også ved forsinkelse`() {
         val konsistensavstemmingsplan =
             Konsistensavstemmingsplan(
-                konsistensavstemmingPlanTaskData.transaksjonId,
-                konsistensavstemmingPlanTaskData.avstemmingstidspunkt,
+                lagKonsistensavstemmingsplanTaskData.transaksjonId,
+                lagKonsistensavstemmingsplanTaskData.avstemmingstidspunkt,
                 mapOf(1 to listOf(UUID.randomUUID())),
             )
         every {
-            konsistensavstemmingService.opprettAvstemmingsplan(konsistensavstemmingPlanTaskData.transaksjonId, konsistensavstemmingPlanTaskData.avstemmingstidspunkt)
+            konsistensavstemmingService.opprettAvstemmingsplan(lagKonsistensavstemmingsplanTaskData.transaksjonId, lagKonsistensavstemmingsplanTaskData.avstemmingstidspunkt)
         } returns konsistensavstemmingsplan
 
         kjørPlanTask("2027-01-07T21:00:00Z")
@@ -62,6 +62,6 @@ class LagKonsistensavstemmingsplanTaskTest {
         LagKonsistensavstemmingsplanTask(
             konsistensavstemmingService,
             Clock.fixed(Instant.parse(tidspunkt), ZoneId.of("Europe/Oslo")),
-        ).utfor(TaskKontekst(mockk(), konsistensavstemmingPlanTaskData, mockk(), taskProdusent))
+        ).utfor(TaskKontekst(mockk(), lagKonsistensavstemmingsplanTaskData, mockk(), taskProdusent))
     }
 }
