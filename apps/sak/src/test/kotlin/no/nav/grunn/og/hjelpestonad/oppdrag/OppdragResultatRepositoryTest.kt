@@ -218,18 +218,20 @@ internal class OppdragResultatRepositoryTest : SpringContextTest() {
 
     @Test
     fun `avstemming utelater fullt opphør uten å velge eldre oppdrag og oppdager uavklart opphør`() {
+        val avstemmingstidspunkt = LocalDateTime.of(2025, 3, 1, 22, 0)
         val fagsak = opprettFagsak()
         val førsteBehandling = opprettBehandling(fagsak)
         val sisteBehandling = opprettBehandling(fagsak)
         oppdragResultatRepository.insert(oppdragResultat(førsteBehandling, oppdrag(førsteBehandling), setOf(andel(førsteBehandling))).copy(status = OppdragStatus.KVITTERT_OK))
         oppdragResultatRepository.insert(oppdragResultat(sisteBehandling, oppdrag(sisteBehandling), emptySet()))
-        jdbcTemplate.update("UPDATE oppdrag_resultat SET opprettet_tid = ? WHERE behandling_id = ?", LocalDateTime.of(2025, 1, 1, 0, 0), førsteBehandling.id)
+        jdbcTemplate.update("UPDATE oppdrag_resultat SET opprettet_tid = ? WHERE behandling_id = ?", avstemmingstidspunkt.minusDays(2), førsteBehandling.id)
+        jdbcTemplate.update("UPDATE oppdrag_resultat SET opprettet_tid = ? WHERE behandling_id = ?", avstemmingstidspunkt.minusDays(1), sisteBehandling.id)
         val annenFagsak = opprettFagsak("02020299998")
         val annenBehandling = opprettBehandling(annenFagsak)
         val annetOppdragResultat = oppdragResultatRepository.insert(oppdragResultat(annenBehandling, oppdrag(annenBehandling), setOf(andel(annenBehandling))))
+        jdbcTemplate.update("UPDATE oppdrag_resultat SET opprettet_tid = ? WHERE behandling_id = ?", avstemmingstidspunkt.minusDays(1), annenBehandling.id)
 
-        val avstemmingstidspunkt = hentNåværendeDatabasetidspunkt()
-        assertThat(oppdragResultatRepository.finnBehandlingerMedLøpendeOppdragOpprettetFørAvstemming(avstemmingstidspunkt, LocalDate.of(2025, 3, 1)))
+        assertThat(oppdragResultatRepository.finnBehandlingerMedLøpendeOppdragOpprettetFørAvstemming(avstemmingstidspunkt))
             .containsExactly(annetOppdragResultat.behandlingId)
         oppdragResultatRepository.oppdaterStatus(annenBehandling.id, OppdragStatus.KVITTERT_OK, kvitteringsmelding = null)
         assertThat(oppdragResultatRepository.harUavklarteOppdragTilAvstemming(avstemmingstidspunkt, OppdragStatus.FERDIG)).isTrue()
@@ -237,7 +239,8 @@ internal class OppdragResultatRepositoryTest : SpringContextTest() {
 
     @Test
     fun `avstemming velger åpne og fremtidige andeler og andeler som utløper på avstemmingsdatoen`() {
-        val avstemmingsdato = LocalDate.of(2026, 12, 1)
+        val avstemmingstidspunkt = LocalDateTime.of(2026, 12, 1, 22, 0)
+        val avstemmingsdato = avstemmingstidspunkt.toLocalDate()
         val andelerPerFagsak =
             listOf(
                 avstemmingsdato.minusDays(1) to 1000,
@@ -257,14 +260,11 @@ internal class OppdragResultatRepositoryTest : SpringContextTest() {
                         beløp = andelData.second,
                     )
                 oppdragResultatRepository.insert(oppdragResultat(behandling, oppdrag(behandling), setOf(utbetalingsandel)).copy(status = OppdragStatus.KVITTERT_OK))
+                jdbcTemplate.update("UPDATE oppdrag_resultat SET opprettet_tid = ? WHERE behandling_id = ?", avstemmingstidspunkt.minusDays(1), behandling.id)
                 behandling
             }
 
-        val behandlingIder =
-            oppdragResultatRepository.finnBehandlingerMedLøpendeOppdragOpprettetFørAvstemming(
-                avstemmingstidspunkt = hentNåværendeDatabasetidspunkt(),
-                avstemmingsdato = avstemmingsdato,
-            )
+        val behandlingIder = oppdragResultatRepository.finnBehandlingerMedLøpendeOppdragOpprettetFørAvstemming(avstemmingstidspunkt)
 
         assertThat(behandlingIder).containsExactlyInAnyOrder(
             behandlinger[1].id,
@@ -288,7 +288,7 @@ internal class OppdragResultatRepositoryTest : SpringContextTest() {
         oppdragResultatRepository.insert(oppdragResultat(nyBehandling, oppdrag(nyBehandling), emptySet()))
         jdbcTemplate.update("UPDATE oppdrag_resultat SET opprettet_tid = ? WHERE behandling_id = ?", avstemmingstidspunkt.plusSeconds(1), nyBehandling.id)
 
-        val behandlingIder = oppdragResultatRepository.finnBehandlingerMedLøpendeOppdragOpprettetFørAvstemming(avstemmingstidspunkt, avstemmingstidspunkt.toLocalDate())
+        val behandlingIder = oppdragResultatRepository.finnBehandlingerMedLøpendeOppdragOpprettetFørAvstemming(avstemmingstidspunkt)
 
         assertThat(behandlingIder).containsExactlyInAnyOrderElementsOf(forventedeBehandlingIder)
         assertThat(oppdragResultatRepository.harUavklarteOppdragTilAvstemming(avstemmingstidspunkt, OppdragStatus.FERDIG)).isFalse()

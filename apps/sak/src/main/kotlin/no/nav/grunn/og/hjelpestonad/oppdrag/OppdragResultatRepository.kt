@@ -71,15 +71,12 @@ interface OppdragResultatRepository :
             SELECT 1 FROM utbetalingsandel
             WHERE behandling_id = siste_oppdrag_resultat_paa_fagsak.behandling_id
               AND belop <> 0
-              AND (tom IS NULL OR tom >= :avstemmingsdato)
+              AND (tom IS NULL OR tom >= CAST(:avstemmingstidspunkt AS DATE))
         )
         ORDER BY siste_oppdrag_resultat_paa_fagsak.fagsak_id
         """,
     )
-    fun finnBehandlingerMedLøpendeOppdragOpprettetFørAvstemming(
-        avstemmingstidspunkt: LocalDateTime,
-        avstemmingsdato: LocalDate,
-    ): List<UUID>
+    fun finnBehandlingerMedLøpendeOppdragOpprettetFørAvstemming(avstemmingstidspunkt: LocalDateTime): List<UUID>
 
     @Query(
         """
