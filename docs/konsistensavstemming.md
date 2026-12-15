@@ -102,7 +102,7 @@ da forsøkes på nytt. Feil i selve avstemmingen gir en stoppet task.
 Passerte kjøretidspunkter tas ikke med ved aktivering.
 
 ```text
-LagKonsistensavstemmingsplanTask.opprett(transaksjonId, triggerTid)
+LagKonsistensavstemmingsplanTask.opprett(transaksjonId, avstemmingstidspunkt)
   └─ LagKonsistensavstemmingsplanTask
        └─ StartKonsistensavstemmingTask
             ├─ ForberedKonsistensavstemmingBatchTask (batch 1)

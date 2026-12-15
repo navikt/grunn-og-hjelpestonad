@@ -16,14 +16,12 @@ import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
-import java.time.ZoneId
+import java.util.UUID
 
 class KonsistensavstemmingAktiveringTest : SpringContextTest() {
-    private val avstemmingsdatoer = listOf(LocalDate.of(2027, 1, 7), LocalDate.of(2027, 2, 2))
+    private val avstemmingsdatoer = listOf(LocalDate.of(2027, 1, 7), LocalDate.of(2027, 7, 1))
 
     @Autowired private lateinit var konsistensavstemmingPlanleggingRepository: KonsistensavstemmingPlanleggingRepository
-
-    @Autowired private lateinit var konsistensavstemmingService: KonsistensavstemmingService
 
     @Autowired private lateinit var lagKonsistensavstemmingsplanTask: LagKonsistensavstemmingsplanTask
 
@@ -37,7 +35,7 @@ class KonsistensavstemmingAktiveringTest : SpringContextTest() {
     fun `aktivering oppretter bare første task uten duplikater ved gjentatt aktivering`() {
         repeat(2) { aktiverDatoene() }
 
-        assertThat(hentTriggerTider()).containsExactly(konsistensavstemmingTriggerTid(avstemmingsdatoer.first()))
+        assertThat(hentTriggerTider()).containsExactly(Instant.parse("2027-01-07T21:00:00Z"))
     }
 
     @Test
@@ -59,19 +57,21 @@ class KonsistensavstemmingAktiveringTest : SpringContextTest() {
 
     @Test
     fun `manuell omkjøring endrer ikke tidspunktet som sperrer tidlig oppstart`() {
-        aktiverDatoene()
-        val taskId = jdbcTemplate.queryForObject("SELECT id FROM prosessering_task WHERE type = ?", Long::class.java, LagKonsistensavstemmingsplanTask.TYPE.navn)!!
+        val avstemmingstidspunkt = LocalDate.now(OSLO_TIDSSONE).plusDays(1).atTime(22, 0)
+        val taskId = lagKonsistensavstemmingsplanTask.opprett(UUID.randomUUID(), avstemmingstidspunkt).verdi
         val opprettetTask = prosesseringRepository.hentTask(taskId)!!
         prosesseringRepository.endreStatus(taskId, opprettetTask.versjon, Status.KLAR)
         val manueltStartetTask = prosesseringRepository.hentTask(taskId)!!
         val planTaskData = LagKonsistensavstemmingsplanTask.TYPE.deserialiser(manueltStartetTask.payload!!)
 
         assertThat(manueltStartetTask.triggerTid).isBefore(opprettetTask.triggerTid)
+        assertThat(planTaskData.avstemmingstidspunkt).isEqualTo(avstemmingstidspunkt)
+        val klokkeFørAvstemming = Clock.fixed(opprettetTask.triggerTid.minusSeconds(1), OSLO_TIDSSONE)
         assertThatThrownBy {
             LagKonsistensavstemmingsplanTask(
-                konsistensavstemmingService = konsistensavstemmingService,
+                konsistensavstemmingService = mockk(),
                 taskService = mockk(),
-                clock = Clock.fixed(Instant.parse("2027-01-01T12:00:00Z"), ZoneId.of("Europe/Oslo")),
+                clock = klokkeFørAvstemming,
             ).utfor(TaskKontekst(mockk(), planTaskData, mockk(), mockk()))
         }.isInstanceOf(IllegalStateException::class.java)
             .hasMessage("Konsistensavstemming kan ikke starte før avtalt avstemmingstidspunkt")
@@ -95,7 +95,7 @@ class KonsistensavstemmingAktiveringTest : SpringContextTest() {
             }
         }
 
-        assertThat(hentTriggerTider()).containsExactlyElementsOf(avstemmingsdatoer.map(::konsistensavstemmingTriggerTid))
+        assertThat(hentTriggerTider()).containsExactly(Instant.parse("2027-01-07T21:00:00Z"), Instant.parse("2027-07-01T20:00:00Z"))
     }
 
     private fun aktiverDatoene() {
@@ -108,7 +108,7 @@ class KonsistensavstemmingAktiveringTest : SpringContextTest() {
         KonsistensavstemmingPlanleggingService(
             konsistensavstemmingPlanleggingRepository = konsistensavstemmingPlanleggingRepository,
             lagKonsistensavstemmingsplanTask = lagKonsistensavstemmingsplanTask,
-            clock = Clock.fixed(Instant.parse("2027-01-01T12:00:00Z"), ZoneId.of("Europe/Oslo")),
+            clock = Clock.fixed(Instant.parse("2027-01-01T12:00:00Z"), OSLO_TIDSSONE),
             avstemmingsdatoer = avstemmingsdatoer,
         )
 

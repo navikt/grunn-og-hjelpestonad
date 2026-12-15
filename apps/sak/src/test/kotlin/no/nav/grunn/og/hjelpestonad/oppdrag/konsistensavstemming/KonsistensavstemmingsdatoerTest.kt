@@ -3,14 +3,13 @@ package no.nav.grunn.og.hjelpestonad.oppdrag.konsistensavstemming
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
+import java.time.LocalDateTime
 
 class KonsistensavstemmingsdatoerTest {
     @Test
     fun `avstemmingsdatoer må være definert mer enn 60 dager frem i tid`() {
-        val påminnelsesgrense = LocalDate.now(ZoneId.of("Europe/Oslo")).plusDays(60)
+        val påminnelsesgrense = LocalDate.now(OSLO_TIDSSONE).plusDays(60)
         val sisteAvstemmingsdato = konsistensavstemmingsdatoer.last()
 
         assertThat(sisteAvstemmingsdato)
@@ -29,9 +28,8 @@ class KonsistensavstemmingsdatoerTest {
     }
 
     @Test
-    fun `triggertiden er klokken 22 i Oslo både vinter og sommer`() {
-        assertThat(konsistensavstemmingTriggerTid(LocalDate.of(2027, 1, 7))).isEqualTo(Instant.parse("2027-01-07T21:00:00Z"))
-        assertThat(konsistensavstemmingTriggerTid(LocalDate.of(2027, 7, 1))).isEqualTo(Instant.parse("2027-07-01T20:00:00Z"))
+    fun `avstemmingstidspunktet er klokken 22 på avstemmingsdatoen`() {
+        assertThat(konsistensavstemmingstidspunkt(LocalDate.of(2027, 1, 7))).isEqualTo(LocalDateTime.of(2027, 1, 7, 22, 0))
     }
 
     @Test

@@ -8,23 +8,22 @@ import no.nav.grunn.og.hjelpestonad.task.lagTaskType
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
-import java.time.Instant
 import java.time.LocalDateTime
-import java.time.ZoneId
 import java.util.UUID
 
 @Service
 class LagKonsistensavstemmingsplanTask(
     private val konsistensavstemmingService: KonsistensavstemmingService,
     private val taskService: TaskService,
-    private val clock: Clock = Clock.system(ZoneId.of("Europe/Oslo")),
+    private val clock: Clock = Clock.systemDefaultZone(),
 ) : TaskStep<LagKonsistensavstemmingsplanTaskData> {
     override val type = TYPE
 
     override fun utfor(kontekst: TaskKontekst<LagKonsistensavstemmingsplanTaskData>) {
         val konsistensavstemmingPlanTaskData = kontekst.payload
-        val tidligsteOppstart = konsistensavstemmingPlanTaskData.avstemmingstidspunkt.atZone(ZoneId.of("Europe/Oslo")).toInstant()
-        check(!Instant.now(clock).isBefore(tidligsteOppstart)) { "Konsistensavstemming kan ikke starte før avtalt avstemmingstidspunkt" }
+        check(!LocalDateTime.now(clock).isBefore(konsistensavstemmingPlanTaskData.avstemmingstidspunkt)) {
+            "Konsistensavstemming kan ikke starte før avtalt avstemmingstidspunkt"
+        }
         if (konsistensavstemmingService.erAvstemmingsplanOpprettet(konsistensavstemmingPlanTaskData.transaksjonId)) return
         konsistensavstemmingService.opprettAvstemmingsplan(
             transaksjonId = konsistensavstemmingPlanTaskData.transaksjonId,
@@ -36,12 +35,12 @@ class LagKonsistensavstemmingsplanTask(
     @Transactional
     fun opprett(
         transaksjonId: UUID,
-        triggerTid: Instant,
+        avstemmingstidspunkt: LocalDateTime,
     ): TaskId =
         taskService.opprett(
-            TYPE,
-            LagKonsistensavstemmingsplanTaskData(transaksjonId, LocalDateTime.ofInstant(triggerTid, ZoneId.of("Europe/Oslo"))),
-            triggerTid,
+            type = TYPE,
+            payload = LagKonsistensavstemmingsplanTaskData(transaksjonId, avstemmingstidspunkt),
+            triggerTid = avstemmingstidspunkt.atZone(OSLO_TIDSSONE).toInstant(),
         )
 
     companion object {

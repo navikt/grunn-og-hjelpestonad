@@ -1,11 +1,12 @@
 package no.nav.grunn.og.hjelpestonad.oppdrag.konsistensavstemming
 
-import java.time.Instant
 import java.time.LocalDate
-import java.time.LocalTime
+import java.time.LocalDateTime
 import java.time.ZoneId
 
-internal fun konsistensavstemmingTriggerTid(triggerdato: LocalDate): Instant = triggerdato.atTime(LocalTime.of(22, 0)).atZone(ZoneId.of("Europe/Oslo")).toInstant()
+internal val OSLO_TIDSSONE: ZoneId = ZoneId.of("Europe/Oslo")
+
+internal fun konsistensavstemmingstidspunkt(avstemmingsdato: LocalDate): LocalDateTime = avstemmingsdato.atTime(22, 0)
 
 internal val konsistensavstemmingsdatoer =
     listOf(

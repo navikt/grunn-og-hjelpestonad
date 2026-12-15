@@ -14,7 +14,6 @@ import org.junit.jupiter.api.Test
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDateTime
-import java.time.ZoneId
 import java.util.UUID
 
 class LagKonsistensavstemmingsplanTaskTest {
@@ -41,16 +40,17 @@ class LagKonsistensavstemmingsplanTaskTest {
     }
 
     @Test
-    fun `kjøring på og etter avtalt tidspunkt bruker avtalt dato også ved forsinkelse`() {
+    fun `kjøring på og etter avtalt tidspunkt bruker avtalt avstemmingstidspunkt`() {
+        val avstemmingstidspunkt = lagKonsistensavstemmingsplanTaskData.avstemmingstidspunkt
         every {
-            konsistensavstemmingService.opprettAvstemmingsplan(lagKonsistensavstemmingsplanTaskData.transaksjonId, lagKonsistensavstemmingsplanTaskData.avstemmingstidspunkt)
+            konsistensavstemmingService.opprettAvstemmingsplan(lagKonsistensavstemmingsplanTaskData.transaksjonId, avstemmingstidspunkt)
         } just runs
 
         kjørPlanTask("2027-01-07T21:00:00Z")
         kjørPlanTask("2027-01-09T12:00:00Z")
 
         verify(exactly = 2) {
-            konsistensavstemmingService.opprettAvstemmingsplan(lagKonsistensavstemmingsplanTaskData.transaksjonId, lagKonsistensavstemmingsplanTaskData.avstemmingstidspunkt)
+            konsistensavstemmingService.opprettAvstemmingsplan(lagKonsistensavstemmingsplanTaskData.transaksjonId, avstemmingstidspunkt)
             taskProdusent.opprett(any(), StartKonsistensavstemmingTask.TYPE, StartKonsistensavstemmingTaskData(lagKonsistensavstemmingsplanTaskData.transaksjonId), any(), any())
         }
     }
@@ -59,7 +59,7 @@ class LagKonsistensavstemmingsplanTaskTest {
         LagKonsistensavstemmingsplanTask(
             konsistensavstemmingService = konsistensavstemmingService,
             taskService = mockk(),
-            clock = Clock.fixed(Instant.parse(tidspunkt), ZoneId.of("Europe/Oslo")),
+            clock = Clock.fixed(Instant.parse(tidspunkt), OSLO_TIDSSONE),
         ).utfor(TaskKontekst(mockk(), lagKonsistensavstemmingsplanTaskData, mockk(), taskProdusent))
     }
 }

@@ -6,26 +6,24 @@ import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
+import java.time.LocalDateTime
 import java.util.UUID
 
 @Service
 class KonsistensavstemmingPlanleggingService(
     private val konsistensavstemmingPlanleggingRepository: KonsistensavstemmingPlanleggingRepository,
     private val lagKonsistensavstemmingsplanTask: LagKonsistensavstemmingsplanTask,
-    private val clock: Clock = Clock.system(ZoneId.of("Europe/Oslo")),
+    private val clock: Clock = Clock.systemDefaultZone(),
     private val avstemmingsdatoer: List<LocalDate> = konsistensavstemmingsdatoer,
 ) {
     @Transactional
     fun aktiver() {
         if (konsistensavstemmingPlanleggingRepository.hentSistePlanlagteAvstemmingsdato() != null) return
-        val aktiveringstidspunkt = Instant.now(clock)
-        val førsteAvstemmingsdato =
-            avstemmingsdatoer.firstOrNull { konsistensavstemmingTriggerTid(it).isAfter(aktiveringstidspunkt) }
+        val nesteAvstemmingsdato =
+            avstemmingsdatoer.firstOrNull { konsistensavstemmingstidspunkt(it).isAfter(LocalDateTime.now(clock)) }
                 ?: throw Feil("Ingen kommende konsistensavstemmingsdatoer er definert i koden", HttpStatus.CONFLICT)
-        opprettTaskForDato(førsteAvstemmingsdato)
+        opprettTaskForDato(nesteAvstemmingsdato)
     }
 
     @Transactional
@@ -39,7 +37,7 @@ class KonsistensavstemmingPlanleggingService(
     private fun opprettTaskForDato(avstemmingsdato: LocalDate) {
         lagKonsistensavstemmingsplanTask.opprett(
             transaksjonId = UUID.randomUUID(),
-            triggerTid = konsistensavstemmingTriggerTid(avstemmingsdato),
+            avstemmingstidspunkt = konsistensavstemmingstidspunkt(avstemmingsdato),
         )
         logger.info("Opprettet neste konsistensavstemming med avstemmingsdato=$avstemmingsdato")
     }

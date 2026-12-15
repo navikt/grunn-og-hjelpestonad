@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
+import java.time.LocalDateTime
 
 class KonsistensavstemmingPlanleggingServiceTest {
     private val konsistensavstemmingPlanleggingRepository = mockk<KonsistensavstemmingPlanleggingRepository>()
@@ -25,7 +25,7 @@ class KonsistensavstemmingPlanleggingServiceTest {
 
         planleggingService("2027-01-07T20:59:59Z").aktiver()
 
-        verify(exactly = 1) { lagKonsistensavstemmingsplanTask.opprett(any(), Instant.parse("2027-01-07T21:00:00Z")) }
+        verify(exactly = 1) { lagKonsistensavstemmingsplanTask.opprett(any(), LocalDateTime.of(2027, 1, 7, 22, 0)) }
         verify(exactly = 1) { lagKonsistensavstemmingsplanTask.opprett(any(), any()) }
     }
 
@@ -36,7 +36,7 @@ class KonsistensavstemmingPlanleggingServiceTest {
 
         planleggingService("2027-01-07T21:00:00Z").aktiver()
 
-        verify(exactly = 1) { lagKonsistensavstemmingsplanTask.opprett(any(), Instant.parse("2027-02-02T21:00:00Z")) }
+        verify(exactly = 1) { lagKonsistensavstemmingsplanTask.opprett(any(), LocalDateTime.of(2027, 2, 2, 22, 0)) }
     }
 
     @Test
@@ -55,7 +55,7 @@ class KonsistensavstemmingPlanleggingServiceTest {
 
         planleggingService("2027-03-01T12:00:00Z").opprettNesteKjøring(LocalDate.of(2027, 1, 7))
 
-        verify(exactly = 1) { lagKonsistensavstemmingsplanTask.opprett(any(), Instant.parse("2027-02-02T21:00:00Z")) }
+        verify(exactly = 1) { lagKonsistensavstemmingsplanTask.opprett(any(), LocalDateTime.of(2027, 2, 2, 22, 0)) }
     }
 
     @Test
@@ -89,7 +89,7 @@ class KonsistensavstemmingPlanleggingServiceTest {
         KonsistensavstemmingPlanleggingService(
             konsistensavstemmingPlanleggingRepository = konsistensavstemmingPlanleggingRepository,
             lagKonsistensavstemmingsplanTask = lagKonsistensavstemmingsplanTask,
-            clock = Clock.fixed(Instant.parse(tidspunkt), ZoneId.of("Europe/Oslo")),
+            clock = Clock.fixed(Instant.parse(tidspunkt), OSLO_TIDSSONE),
             avstemmingsdatoer = avstemmingsdatoer,
         )
 }
