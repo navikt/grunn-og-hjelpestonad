@@ -15,7 +15,6 @@ import io.mockk.verifyOrder
 import no.nav.familie.felles.utbetalingsgenerator.domain.Utbetalingsoppdrag
 import no.nav.familie.felles.utbetalingsgenerator.domain.Utbetalingsperiode
 import no.nav.grunn.og.hjelpestonad.fagsak.FagsakService
-import no.nav.grunn.og.hjelpestonad.oppdrag.AvstemmingsoppdragReferanse
 import no.nav.grunn.og.hjelpestonad.oppdrag.GrunnOgHjelpYtelsestype
 import no.nav.grunn.og.hjelpestonad.oppdrag.OppdragClient
 import no.nav.grunn.og.hjelpestonad.oppdrag.OppdragResultat
@@ -72,10 +71,10 @@ class KonsistensavstemmingTest {
     @Test
     fun `klargjør hele ID-utvalget i batcher med høyst 500 oppdrag før start`() {
         val oppdragResultatRepository = mockk<OppdragResultatRepository>()
-        val oppdragOpprettetTilOgMed = avstemmingsdato.atTime(22, 0)
-        val oppdragReferanser = List(501) { AvstemmingsoppdragReferanse(UUID.randomUUID(), UUID.randomUUID()) }
-        every { oppdragResultatRepository.harUavklarteOppdragTilAvstemming(oppdragOpprettetTilOgMed, OppdragStatus.FERDIG) } returns false
-        every { oppdragResultatRepository.finnSisteOppdragTilAvstemming(oppdragOpprettetTilOgMed, any()) } returns oppdragReferanser
+        val avstemmingstidspunkt = avstemmingsdato.atTime(22, 0)
+        val behandlingIder = List(501) { UUID.randomUUID() }
+        every { oppdragResultatRepository.harUavklarteOppdragTilAvstemming(avstemmingstidspunkt, OppdragStatus.FERDIG) } returns false
+        every { oppdragResultatRepository.finnBehandlingerMedLøpendeOppdragOpprettetFørAvstemming(avstemmingstidspunkt, any()) } returns behandlingIder
         val konsistensavstemmingStatusRepository = mockk<KonsistensavstemmingStatusRepository>(relaxed = true)
         val konsistensavstemmingService = KonsistensavstemmingService(oppdragResultatRepository, mockk<FagsakService>(), konsistensavstemmingStatusRepository)
         val produsent = mockk<TaskProdusent>(relaxed = true)
@@ -87,9 +86,9 @@ class KonsistensavstemmingTest {
             konsistensavstemmingStatusRepository.opprett(
                 match {
                     it.transaksjonId == transaksjonId &&
-                        it.avstemmingstidspunkt == oppdragOpprettetTilOgMed &&
-                        it.behandlingIderPerBatch[1] == oppdragReferanser.take(500).map { oppdragReferanse -> oppdragReferanse.behandlingId } &&
-                        it.behandlingIderPerBatch[2] == listOf(oppdragReferanser.last().behandlingId) &&
+                        it.avstemmingstidspunkt == avstemmingstidspunkt &&
+                        it.behandlingIderPerBatch[1] == behandlingIder.take(500) &&
+                        it.behandlingIderPerBatch[2] == listOf(behandlingIder.last()) &&
                         it.behandlingIderPerBatch.size == 2
                 },
             )
@@ -109,7 +108,7 @@ class KonsistensavstemmingTest {
         }.isInstanceOf(IllegalStateException::class.java)
 
         verify { produsent wasNot Called }
-        verify(exactly = 0) { oppdragResultatRepository.finnSisteOppdragTilAvstemming(any(), any()) }
+        verify(exactly = 0) { oppdragResultatRepository.finnBehandlingerMedLøpendeOppdragOpprettetFørAvstemming(any(), any()) }
     }
 
     @Test
@@ -259,9 +258,9 @@ class KonsistensavstemmingTest {
     @Test
     fun `tom plan avvises uten lagret status eller starttask`() {
         val oppdragResultatRepository = mockk<OppdragResultatRepository>()
-        val oppdragOpprettetTilOgMed = avstemmingsdato.atTime(22, 0)
-        every { oppdragResultatRepository.harUavklarteOppdragTilAvstemming(oppdragOpprettetTilOgMed, OppdragStatus.FERDIG) } returns false
-        every { oppdragResultatRepository.finnSisteOppdragTilAvstemming(oppdragOpprettetTilOgMed, any()) } returns emptyList()
+        val avstemmingstidspunkt = avstemmingsdato.atTime(22, 0)
+        every { oppdragResultatRepository.harUavklarteOppdragTilAvstemming(avstemmingstidspunkt, OppdragStatus.FERDIG) } returns false
+        every { oppdragResultatRepository.finnBehandlingerMedLøpendeOppdragOpprettetFørAvstemming(avstemmingstidspunkt, any()) } returns emptyList()
         val konsistensavstemmingStatusRepository = mockk<KonsistensavstemmingStatusRepository>()
         every { konsistensavstemmingStatusRepository.erAvstemmingOpprettet(any()) } returns false
         val konsistensavstemmingService = KonsistensavstemmingService(oppdragResultatRepository, mockk<FagsakService>(), konsistensavstemmingStatusRepository)

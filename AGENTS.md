@@ -3,6 +3,7 @@ Tilbakemeldingen fra PR-er er at variabelnavn ofte er for korte og forklarer for
 - En variabel som holder svaret fra en metode, heter som typen den holder: `val iverksettingsresultat = …` når metoden returnerer `Iverksettingsresultat`, ikke `resultat`, `res` eller `r`.
 - Ta med det som skiller verdien fra lignende verdier i samme kode: `andelerTilkjentYtelse` og `utbetalingsandelerForrigeBehandling`, ikke `andeler` og `forrigeAndeler`. `lagretOppdrag`, ikke `lagret`.
 - Det samme gjelder parametre, felt og boolske egenskaper: `harEndringFraForrigeBehandling`, ikke `harEndring`.
+- Bruk samme etablerte domenenavn for en verdi så lenge den har samme betydning. Når du skriver eller gjennomgår kode, følg verdien fra kalleren til mottakeren og sjekk navnet også i SQL-parametre og tester. Bruk for eksempel `avstemmingstidspunkt` også når spørringen bruker tidspunktet som øvre grense for `opprettet_tid`.
 - Ikke forkort ord. Unntaket er vanlige forkortelser i domenet, som `fnr` og `id`.
 - Filnavnet skal samsvare med klassenavnet, med mindre noe annet er spesifisert. Når du gir en klasse nytt navn, gi også filen nytt navn. Klassenavnet til en Task med tilhørende Data klasse skal alltid hete det samme som task-klassen, men med Data som postfix med mindre noe annet blir spesifisert.
 

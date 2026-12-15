@@ -28,11 +28,10 @@ class KonsistensavstemmingService(
         }
         val behandlingIderPerBatch =
             oppdragResultatRepository
-                .finnSisteOppdragTilAvstemming(
-                    oppdragOpprettetTilOgMed = avstemmingstidspunkt,
+                .finnBehandlingerMedLøpendeOppdragOpprettetFørAvstemming(
+                    avstemmingstidspunkt = avstemmingstidspunkt,
                     avstemmingsdato = avstemmingstidspunkt.toLocalDate(),
-                ).map { it.behandlingId }
-                .chunked(BATCHSTØRRELSE)
+                ).chunked(BATCHSTØRRELSE)
                 .mapIndexed { indeks, behandlingIder -> (indeks + 1) to behandlingIder }
                 .toMap()
         val konsistensavstemmingsplan = Konsistensavstemmingsplan(transaksjonId, avstemmingstidspunkt, behandlingIderPerBatch)

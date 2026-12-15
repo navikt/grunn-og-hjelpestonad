@@ -228,11 +228,11 @@ internal class OppdragResultatRepositoryTest : SpringContextTest() {
         val annenBehandling = opprettBehandling(annenFagsak)
         val annetOppdragResultat = oppdragResultatRepository.insert(oppdragResultat(annenBehandling, oppdrag(annenBehandling), setOf(andel(annenBehandling))))
 
-        val oppdragOpprettetTilOgMed = hentNåværendeDatabasetidspunkt()
-        assertThat(oppdragResultatRepository.finnSisteOppdragTilAvstemming(oppdragOpprettetTilOgMed, LocalDate.of(2025, 3, 1)).map { it.behandlingId })
+        val avstemmingstidspunkt = hentNåværendeDatabasetidspunkt()
+        assertThat(oppdragResultatRepository.finnBehandlingerMedLøpendeOppdragOpprettetFørAvstemming(avstemmingstidspunkt, LocalDate.of(2025, 3, 1)))
             .containsExactly(annetOppdragResultat.behandlingId)
         oppdragResultatRepository.oppdaterStatus(annenBehandling.id, OppdragStatus.KVITTERT_OK, kvitteringsmelding = null)
-        assertThat(oppdragResultatRepository.harUavklarteOppdragTilAvstemming(oppdragOpprettetTilOgMed, OppdragStatus.FERDIG)).isTrue()
+        assertThat(oppdragResultatRepository.harUavklarteOppdragTilAvstemming(avstemmingstidspunkt, OppdragStatus.FERDIG)).isTrue()
     }
 
     @Test
@@ -260,13 +260,13 @@ internal class OppdragResultatRepositoryTest : SpringContextTest() {
                 behandling
             }
 
-        val oppdragReferanser =
-            oppdragResultatRepository.finnSisteOppdragTilAvstemming(
-                oppdragOpprettetTilOgMed = hentNåværendeDatabasetidspunkt(),
+        val behandlingIder =
+            oppdragResultatRepository.finnBehandlingerMedLøpendeOppdragOpprettetFørAvstemming(
+                avstemmingstidspunkt = hentNåværendeDatabasetidspunkt(),
                 avstemmingsdato = avstemmingsdato,
             )
 
-        assertThat(oppdragReferanser.map { it.behandlingId }).containsExactlyInAnyOrder(
+        assertThat(behandlingIder).containsExactlyInAnyOrder(
             behandlinger[1].id,
             behandlinger[2].id,
             behandlinger[3].id,
@@ -276,21 +276,21 @@ internal class OppdragResultatRepositoryTest : SpringContextTest() {
     @Test
     fun `avstemming henter hele utvalget med siste oppdrag før fast tidspunkt`() {
         val avstemmingstidspunkt = LocalDateTime.of(2026, 12, 1, 22, 0)
-        val forventedeOppdrag =
-            List(3) { indeks ->
-                val fagsak = opprettFagsak("0101019999$indeks")
+        val fagsaker = List(3) { indeks -> opprettFagsak("0101019999$indeks") }
+        val forventedeBehandlingIder =
+            fagsaker.map { fagsak ->
                 val behandling = opprettBehandling(fagsak)
                 oppdragResultatRepository.insert(oppdragResultat(behandling, oppdrag(behandling), setOf(andel(behandling).copy(tom = avstemmingstidspunkt.toLocalDate()))).copy(status = OppdragStatus.KVITTERT_OK))
                 jdbcTemplate.update("UPDATE oppdrag_resultat SET opprettet_tid = ? WHERE behandling_id = ?", avstemmingstidspunkt.minusDays(1), behandling.id)
-                AvstemmingsoppdragReferanse(fagsak.id, behandling.id)
+                behandling.id
             }
-        val nyBehandling = opprettBehandling(fagsakRepository.findByIdOrNull(forventedeOppdrag.first().fagsakId)!!)
+        val nyBehandling = opprettBehandling(fagsaker.first())
         oppdragResultatRepository.insert(oppdragResultat(nyBehandling, oppdrag(nyBehandling), emptySet()))
         jdbcTemplate.update("UPDATE oppdrag_resultat SET opprettet_tid = ? WHERE behandling_id = ?", avstemmingstidspunkt.plusSeconds(1), nyBehandling.id)
 
-        val oppdragReferanser = oppdragResultatRepository.finnSisteOppdragTilAvstemming(avstemmingstidspunkt, avstemmingstidspunkt.toLocalDate())
+        val behandlingIder = oppdragResultatRepository.finnBehandlingerMedLøpendeOppdragOpprettetFørAvstemming(avstemmingstidspunkt, avstemmingstidspunkt.toLocalDate())
 
-        assertThat(oppdragReferanser).containsExactlyInAnyOrderElementsOf(forventedeOppdrag)
+        assertThat(behandlingIder).containsExactlyInAnyOrderElementsOf(forventedeBehandlingIder)
         assertThat(oppdragResultatRepository.harUavklarteOppdragTilAvstemming(avstemmingstidspunkt, OppdragStatus.FERDIG)).isFalse()
         assertThat(oppdragResultatRepository.harUavklarteOppdragTilAvstemming(avstemmingstidspunkt.plusSeconds(2), OppdragStatus.FERDIG)).isTrue()
     }

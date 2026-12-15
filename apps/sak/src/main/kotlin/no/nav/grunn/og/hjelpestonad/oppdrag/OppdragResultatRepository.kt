@@ -62,24 +62,24 @@ interface OppdragResultatRepository :
     /** Velger siste oppdrag før andelene filtreres, slik at et fullt opphør ikke gir treff på et eldre oppdrag. */
     @Query(
         """
-        SELECT siste.fagsak_id, siste.behandling_id FROM (
+        SELECT siste_oppdrag_resultat_paa_fagsak.behandling_id FROM (
             SELECT DISTINCT ON (fagsak_id) fagsak_id, behandling_id FROM oppdrag_resultat
-            WHERE opprettet_tid <= :oppdragOpprettetTilOgMed
-            ORDER BY fagsak_id, opprettet_tid DESC, behandling_id DESC
-        ) siste
+            WHERE opprettet_tid <= :avstemmingstidspunkt
+            ORDER BY fagsak_id, opprettet_tid DESC
+        ) siste_oppdrag_resultat_paa_fagsak
         WHERE EXISTS (
             SELECT 1 FROM utbetalingsandel
-            WHERE behandling_id = siste.behandling_id
+            WHERE behandling_id = siste_oppdrag_resultat_paa_fagsak.behandling_id
               AND belop <> 0
               AND (tom IS NULL OR tom >= :avstemmingsdato)
         )
-        ORDER BY siste.fagsak_id
+        ORDER BY siste_oppdrag_resultat_paa_fagsak.fagsak_id
         """,
     )
-    fun finnSisteOppdragTilAvstemming(
-        oppdragOpprettetTilOgMed: LocalDateTime,
+    fun finnBehandlingerMedLøpendeOppdragOpprettetFørAvstemming(
+        avstemmingstidspunkt: LocalDateTime,
         avstemmingsdato: LocalDate,
-    ): List<AvstemmingsoppdragReferanse>
+    ): List<UUID>
 
     @Query(
         """
@@ -87,7 +87,7 @@ interface OppdragResultatRepository :
             SELECT 1 FROM (
                 SELECT DISTINCT ON (fagsak_id) status FROM oppdrag_resultat
                 WHERE opprettet_tid <= :avstemmingstidspunkt
-                ORDER BY fagsak_id, opprettet_tid DESC, behandling_id DESC
+                ORDER BY fagsak_id, opprettet_tid DESC
             ) siste WHERE status NOT IN (:ferdigeStatuser)
         )
         """,
@@ -168,8 +168,3 @@ interface OppdragResultatRepository :
         kvitteringsmelding: String?,
     )
 }
-
-data class AvstemmingsoppdragReferanse(
-    val fagsakId: UUID,
-    val behandlingId: UUID,
-)
