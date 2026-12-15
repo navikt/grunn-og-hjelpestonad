@@ -11,7 +11,7 @@ data class Migrering(
     val id: UUID = UUID.randomUUID(),
     val personident: String,
     val status: MigreringStatus,
-    val blokkeringer: List<MigreringBlokkering>,
+    val blokkeringer: Set<MigreringBlokkering>,
     val opprettetAv: String,
 )
 
@@ -20,7 +20,7 @@ data class MigreringResponse(
     val status: MigreringStatus,
     val blokkeringer: List<MigreringBlokkering>,
 ) {
-    constructor(migrering: Migrering) : this(migrering.id, migrering.status, migrering.blokkeringer)
+    constructor(migrering: Migrering) : this(migrering.id, migrering.status, migrering.blokkeringer.toList())
 }
 
 data class OpprettMigreringResultat(

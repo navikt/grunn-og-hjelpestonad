@@ -17,7 +17,7 @@ class StartMigreringServiceTest {
 
     @Test
     fun `eksisterende startet migrering returneres uten ny validering`() {
-        val migrering = Migrering(personident = personident, status = MigreringStatus.STARTET, blokkeringer = emptyList(), opprettetAv = "Z123456")
+        val migrering = Migrering(personident = personident, status = MigreringStatus.STARTET, blokkeringer = emptySet(), opprettetAv = "Z123456")
         every { migreringRepository.finnStartet(personident) } returns migrering
 
         val opprettMigreringResultat = startMigreringService.start(personident)

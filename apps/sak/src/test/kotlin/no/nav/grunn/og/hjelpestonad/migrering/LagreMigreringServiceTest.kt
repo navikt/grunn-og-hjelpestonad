@@ -25,13 +25,13 @@ class LagreMigreringServiceTest : SpringContextTest() {
     @Test
     fun `avvist migrering lagres med alle blokkeringer uten task`() {
         val personident = "12345678901"
-        val blokkeringer = listOf(MigreringBlokkering.DØD, MigreringBlokkering.INGEN_GRUNNSTØNAD)
+        val blokkeringer = setOf(MigreringBlokkering.DØD, MigreringBlokkering.INGEN_GRUNNSTØNAD)
 
         val opprettMigreringResultat = lagreMigreringService.lagre(personident, blokkeringer, "Z123456")
 
         assertThat(opprettMigreringResultat.opprettet).isFalse()
         assertThat(opprettMigreringResultat.migrering.status).isEqualTo(MigreringStatus.AVVIST)
-        assertThat(opprettMigreringResultat.migrering.blokkeringer).containsExactlyElementsOf(blokkeringer)
+        assertThat(opprettMigreringResultat.migrering.blokkeringer).containsExactlyInAnyOrderElementsOf(blokkeringer)
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM migrering", Int::class.java)).isEqualTo(1)
         assertThat(jdbcTemplate.queryForObject("SELECT blokkeringer::text FROM migrering", String::class.java))
             .contains("DØD", "INGEN_GRUNNSTØNAD")
@@ -42,8 +42,8 @@ class LagreMigreringServiceTest : SpringContextTest() {
     fun `startet migrering lagres sammen med en task og returneres på nytt kall`() {
         val personident = "12345678901"
 
-        val førsteResultat = lagreMigreringService.lagre(personident, emptyList(), "Z123456")
-        val andreResultat = lagreMigreringService.lagre(personident, emptyList(), "Z123456")
+        val førsteResultat = lagreMigreringService.lagre(personident, emptySet(), "Z123456")
+        val andreResultat = lagreMigreringService.lagre(personident, emptySet(), "Z123456")
 
         assertThat(førsteResultat.opprettet).isTrue()
         assertThat(andreResultat.opprettet).isFalse()
@@ -62,7 +62,7 @@ class LagreMigreringServiceTest : SpringContextTest() {
                 (1..2).map {
                     executor.submit<OpprettMigreringResultat> {
                         start.await()
-                        lagreMigreringService.lagre(personident, emptyList(), "Z123456")
+                        lagreMigreringService.lagre(personident, emptySet(), "Z123456")
                     }
                 }
             start.countDown()

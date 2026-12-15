@@ -54,7 +54,7 @@ class MigreringRepository(
             id = resultSet.getObject("id", java.util.UUID::class.java),
             personident = resultSet.getString("personident"),
             status = MigreringStatus.valueOf(resultSet.getString("status")),
-            blokkeringer = migreringMapper.readValue<List<MigreringBlokkering>>(resultSet.getString("blokkeringer")),
+            blokkeringer = migreringMapper.readValue<List<MigreringBlokkering>>(resultSet.getString("blokkeringer")).toSet(),
             opprettetAv = resultSet.getString("opprettet_av"),
         )
 }

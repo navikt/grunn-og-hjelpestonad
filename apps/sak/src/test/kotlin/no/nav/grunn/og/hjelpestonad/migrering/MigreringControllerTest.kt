@@ -78,7 +78,7 @@ class MigreringControllerTest {
     @Test
     @WithMockUser(roles = ["SAKSBEHANDLER"])
     fun `opprettet migrering svarer 201 uten personident i svaret`() {
-        val migrering = Migrering(personident = personident, status = MigreringStatus.STARTET, blokkeringer = emptyList(), opprettetAv = "Z123456")
+        val migrering = Migrering(personident = personident, status = MigreringStatus.STARTET, blokkeringer = emptySet(), opprettetAv = "Z123456")
         every { startMigreringService.start(personident) } returns OpprettMigreringResultat(migrering, opprettet = true)
 
         mockMvc
@@ -98,7 +98,7 @@ class MigreringControllerTest {
     @Test
     @WithMockUser(roles = ["SAKSBEHANDLER"])
     fun `avvist migrering svarer 200 med blokkeringene`() {
-        val migrering = Migrering(personident = personident, status = MigreringStatus.AVVIST, blokkeringer = listOf(MigreringBlokkering.DØD), opprettetAv = "Z123456")
+        val migrering = Migrering(personident = personident, status = MigreringStatus.AVVIST, blokkeringer = setOf(MigreringBlokkering.DØD), opprettetAv = "Z123456")
         every { startMigreringService.start(personident) } returns OpprettMigreringResultat(migrering, opprettet = false)
 
         mockMvc
