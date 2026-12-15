@@ -10,8 +10,7 @@ import no.nav.grunn.og.hjelpestonad.behandling.BehandlingResultat
 import no.nav.grunn.og.hjelpestonad.behandling.BehandlingService
 import no.nav.grunn.og.hjelpestonad.behandling.BehandlingStatus
 import no.nav.grunn.og.hjelpestonad.felles.UgyldigInput
-import no.nav.grunn.og.hjelpestonad.oppdrag.Oppdragsgrunnlag
-import no.nav.grunn.og.hjelpestonad.oppdrag.lagUtbetalingsoppdrag
+import no.nav.grunn.og.hjelpestonad.oppdrag.OppdragTestdata
 import no.nav.grunn.og.hjelpestonad.steg.vilkårVurdering.Valideringsnøkkel
 import no.nav.grunn.og.hjelpestonad.steg.vilkårVurdering.VilkårValideringFeil
 import no.nav.grunn.og.hjelpestonad.trygdetid.Trygdetid
@@ -73,25 +72,19 @@ class BeregnTilkjentYtelseServiceTest {
             tilkjentYtelseService.slettTilkjentYtelseHvisFinnes(behandlingId)
             tilkjentYtelseService.lagre(any())
         }
-        val beregnetOppdrag =
-            lagUtbetalingsoppdrag(
-                Oppdragsgrunnlag(
-                    behandlingId = behandlingId,
-                    eksternBehandlingId = 1,
-                    eksternFagsakId = 2,
-                    personIdent = "12345678910",
-                    saksbehandlerId = "Z123456",
-                    vedtaksdato = LocalDate.of(2026, 11, 17),
-                    andelerTilkjentYtelse = tilkjentYtelse.captured.andelerTilkjentYtelse.toList(),
-                ),
+        val utbetalingsoppdrag =
+            OppdragTestdata.utbetalingsoppdrag(
+                behandlingId = behandlingId,
+                vedtaksdato = LocalDate.of(2026, 11, 17),
+                andelerTilkjentYtelse = tilkjentYtelse.captured.andelerTilkjentYtelse.toList(),
             )
         assertThat(
-            beregnetOppdrag.utbetalingsoppdrag.utbetalingsperiode
+            utbetalingsoppdrag.utbetalingsperiode
                 .single()
                 .sats,
         ).isEqualByComparingTo("831")
         assertThat(
-            beregnetOppdrag.utbetalingsoppdrag.utbetalingsperiode
+            utbetalingsoppdrag.utbetalingsperiode
                 .single()
                 .vedtakdatoTom,
         ).isNull()

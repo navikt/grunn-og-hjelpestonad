@@ -4,7 +4,6 @@ import no.nav.familie.felles.utbetalingsgenerator.Utbetalingsgenerator
 import no.nav.familie.felles.utbetalingsgenerator.domain.Behandlingsinformasjon
 import no.nav.familie.felles.utbetalingsgenerator.domain.IdentOgType
 import no.nav.familie.felles.utbetalingsgenerator.domain.Utbetalingsoppdrag
-import no.nav.grunn.og.hjelpestonad.felles.UgyldigInput
 import no.nav.grunn.og.hjelpestonad.tilkjentytelse.AndelTilkjentYtelse
 import java.time.LocalDate
 import java.time.YearMonth
@@ -23,16 +22,22 @@ data class Oppdragsgrunnlag(
     val sisteAndelIHverKjedeForFagsak: List<Utbetalingsandel> = emptyList(),
 )
 
-/**
- * @param utbetalingsandeler alle løpende andeler etter behandlingen, med kjedefeltene. Lagres i `utbetalingsandel`, og blir
- * forrige andeler for neste behandling.
- */
-data class BeregnetOppdrag(
-    val utbetalingsoppdrag: Utbetalingsoppdrag,
-    val utbetalingsandeler: List<Utbetalingsandel>,
-) {
-    /** Usann når generatoren ikke fant noen endring mot forrige behandling. Da skal ingenting sendes til OS. */
-    val harEndringFraForrigeBehandling: Boolean get() = utbetalingsoppdrag.utbetalingsperiode.isNotEmpty()
+/** Utfall av oppdragsberegningen for en behandling. */
+sealed interface Oppdragsberegning {
+    /**
+     * @param utbetalingsandeler alle løpende andeler etter behandlingen, med kjedefeltene. Lagres i `utbetalingsandel`,
+     * og blir forrige andeler for neste behandling.
+     */
+    data class Beregnet(
+        val utbetalingsoppdrag: Utbetalingsoppdrag,
+        val utbetalingsandeler: List<Utbetalingsandel>,
+    ) : Oppdragsberegning {
+        /** Usann når generatoren ikke fant noen endring mot forrige behandling. Da skal ingenting sendes til OS. */
+        val harEndringFraForrigeBehandling: Boolean get() = utbetalingsoppdrag.utbetalingsperiode.isNotEmpty()
+    }
+
+    /** Ingen andeler med utbetalingsbeløp ulik 0 og ingen tidligere kjede å opphøre. */
+    data object IngenUtbetalingOgIngenKjederÅOpphøre : Oppdragsberegning
 }
 
 /**
@@ -46,10 +51,10 @@ data class BeregnetOppdrag(
  * og enten er før første nye andel eller andellisten er tom. Feltet får da ny startmåned (ADR-0013).
  * Denne støtten er ikke koblet inn her ennå.
  */
-fun lagUtbetalingsoppdrag(grunnlag: Oppdragsgrunnlag): BeregnetOppdrag {
-    val nyeAndeler = grunnlag.andelerTilkjentYtelse.filter { tilUtbetalingsbeløp(it.beløp) != 0 }
+fun lagUtbetalingsoppdrag(grunnlag: Oppdragsgrunnlag): Oppdragsberegning {
+    val nyeAndeler = grunnlag.andelerTilkjentYtelse.filter { tilUtbetalingsbeløp(it.beløp) != 0 }.sortedBy { it.fom }
     if (nyeAndeler.isEmpty() && grunnlag.sisteAndelIHverKjedeForFagsak.isEmpty()) {
-        throw UgyldigInput("Oppdrag krever minst én andel med beløp ulik 0, eller en tidligere kjede som skal opphøres")
+        return Oppdragsberegning.IngenUtbetalingOgIngenKjederÅOpphøre
     }
 
     val beregnet =
@@ -91,7 +96,10 @@ fun lagUtbetalingsoppdrag(grunnlag: Oppdragsgrunnlag): BeregnetOppdrag {
         }
     check(andeler.size == nyeAndeler.size) { "Generatoren ga ${andeler.size} andeler, forventet ${nyeAndeler.size}" }
 
-    return BeregnetOppdrag(utbetalingsoppdrag = beregnet.utbetalingsoppdrag, utbetalingsandeler = andeler.sortedBy { it.fom })
+    return Oppdragsberegning.Beregnet(
+        utbetalingsoppdrag = beregnet.utbetalingsoppdrag,
+        utbetalingsandeler = andeler.sortedBy { it.fom },
+    )
 }
 
 private fun AndelTilkjentYtelse.tilAndelForUtbetalingsgenerator(personIdent: String) =

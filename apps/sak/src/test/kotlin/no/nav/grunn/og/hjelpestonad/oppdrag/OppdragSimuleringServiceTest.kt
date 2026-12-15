@@ -22,8 +22,6 @@ import no.nav.grunn.og.hjelpestonad.oppdrag.simulering.SimuleringResponse
 import no.nav.grunn.og.hjelpestonad.oppdrag.simulering.Simuleringsstatus
 import no.nav.grunn.og.hjelpestonad.oppdrag.simulering.SimuleringsstatusResponse
 import no.nav.grunn.og.hjelpestonad.oppgave.AnsvarligSaksbehandlerService
-import no.nav.grunn.og.hjelpestonad.tilkjentytelse.TilkjentYtelse
-import no.nav.grunn.og.hjelpestonad.tilkjentytelse.TilkjentYtelseService
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.AfterEach
@@ -46,7 +44,6 @@ class OppdragSimuleringServiceTest {
     private val ansvarligSaksbehandlerService = mockk<AnsvarligSaksbehandlerService>()
     private val behandlingStegService = mockk<BehandlingStegService>()
     private val utbetalingsoppdragService = mockk<UtbetalingsoppdragService>()
-    private val tilkjentYtelseService = mockk<TilkjentYtelseService>()
     private val oppdragClient = mockk<OppdragClient>()
     private val simuleringRepository = mockk<SimuleringRepository>()
     private val meterRegistry = SimpleMeterRegistry()
@@ -56,7 +53,6 @@ class OppdragSimuleringServiceTest {
             behandlingStegService = behandlingStegService,
             ansvarligSaksbehandlerService = ansvarligSaksbehandlerService,
             utbetalingsoppdragService = utbetalingsoppdragService,
-            tilkjentYtelseService = tilkjentYtelseService,
             oppdragClient = oppdragClient,
             simuleringRepository = simuleringRepository,
             objectMapper = jacksonObjectMapper(),
@@ -68,7 +64,6 @@ class OppdragSimuleringServiceTest {
     private val innloggetSaksbehandlerIdent = "Z999999"
     private val tidspunkt = LocalDateTime.parse("2026-11-19T11:15:30.123456")
     private val utbetalingsoppdrag = mockk<Utbetalingsoppdrag>()
-    private val tilkjentYtelse = mockk<TilkjentYtelse>()
 
     // Syntetisk fødselsnummer. Svaret fra Oppdrag inneholder det, så det er bevisst med her.
     private val simuleringsrespons: JsonNode =
@@ -162,7 +157,7 @@ class OppdragSimuleringServiceTest {
         assertThatThrownBy { service.simulerPåNytt(behandlingId) }.isInstanceOf(IkkeAnsvarligSaksbehandlerFeil::class.java)
 
         verify(exactly = 0) { behandlingStegService.validerKanEndreSteg(any(), any()) }
-        verify(exactly = 0) { utbetalingsoppdragService.lagUtbetalingsoppdrag(any(), any()) }
+        verify(exactly = 0) { utbetalingsoppdragService.lagUtbetalingsoppdragForSimulering(any(), any()) }
         verify(exactly = 0) { oppdragClient.simuler(any()) }
         verify(exactly = 0) { simuleringRepository.lagre(any(), any(), any(), any()) }
     }
@@ -175,7 +170,7 @@ class OppdragSimuleringServiceTest {
 
         assertThatThrownBy { service.simulerPåNytt(behandlingId) }.isSameAs(feil)
 
-        verify(exactly = 0) { utbetalingsoppdragService.lagUtbetalingsoppdrag(any(), any()) }
+        verify(exactly = 0) { utbetalingsoppdragService.lagUtbetalingsoppdragForSimulering(any(), any()) }
         verify(exactly = 0) { oppdragClient.simuler(any()) }
         verify(exactly = 0) { simuleringRepository.lagre(any(), any(), any(), any()) }
     }
@@ -183,8 +178,7 @@ class OppdragSimuleringServiceTest {
     @Test
     fun `svar fra Oppdrag lagres uendret med SIMULERT og klokka som tidspunkt, og DTO har oppsummering`() {
         stubGyldigAnsvarligOgSteg()
-        every { utbetalingsoppdragService.lagUtbetalingsoppdrag(behandlingId, innloggetSaksbehandlerIdent) } returns
-            UtbetalingsoppdragForBehandling(utbetalingsoppdrag = utbetalingsoppdrag)
+        every { utbetalingsoppdragService.lagUtbetalingsoppdragForSimulering(behandlingId, innloggetSaksbehandlerIdent) } returns utbetalingsoppdrag
         every { oppdragClient.simuler(utbetalingsoppdrag) } returns simuleringsrespons
         val lagretRespons = slot<JsonNode>()
         every { simuleringRepository.lagre(behandlingId, Simuleringsstatus.SIMULERT, capture(lagretRespons), tidspunkt) } just runs
@@ -202,7 +196,7 @@ class OppdragSimuleringServiceTest {
         verifyOrder {
             ansvarligSaksbehandlerService.validerErAnsvarligSaksbehandler(behandlingId)
             behandlingStegService.validerKanEndreSteg(behandlingId, BehandlingSteg.VEDTAK_OG_BREV)
-            utbetalingsoppdragService.lagUtbetalingsoppdrag(behandlingId, innloggetSaksbehandlerIdent)
+            utbetalingsoppdragService.lagUtbetalingsoppdragForSimulering(behandlingId, innloggetSaksbehandlerIdent)
             oppdragClient.simuler(utbetalingsoppdrag)
             simuleringRepository.lagre(behandlingId, Simuleringsstatus.SIMULERT, simuleringsrespons, tidspunkt)
         }
@@ -211,7 +205,7 @@ class OppdragSimuleringServiceTest {
     @Test
     fun `null fra utbetalingsoppdrag lagres som INGEN_ENDRING uten respons, og Oppdrag kalles ikke`() {
         stubGyldigAnsvarligOgSteg()
-        every { utbetalingsoppdragService.lagUtbetalingsoppdrag(behandlingId, innloggetSaksbehandlerIdent) } returns null
+        every { utbetalingsoppdragService.lagUtbetalingsoppdragForSimulering(behandlingId, innloggetSaksbehandlerIdent) } returns null
         every { simuleringRepository.lagre(behandlingId, Simuleringsstatus.INGEN_ENDRING, null, tidspunkt) } just runs
         every { simuleringRepository.finn(behandlingId) } returns
             LagretSimulering(behandlingId = behandlingId, status = Simuleringsstatus.INGEN_ENDRING, respons = null, opprettetTid = tidspunkt)
@@ -226,8 +220,7 @@ class OppdragSimuleringServiceTest {
     @Test
     fun `unntak fra Oppdrag lagres som FEILET uten respons, kastes ikke, og telles som feilet`() {
         stubGyldigAnsvarligOgSteg()
-        every { utbetalingsoppdragService.lagUtbetalingsoppdrag(behandlingId, innloggetSaksbehandlerIdent) } returns
-            UtbetalingsoppdragForBehandling(utbetalingsoppdrag = utbetalingsoppdrag)
+        every { utbetalingsoppdragService.lagUtbetalingsoppdragForSimulering(behandlingId, innloggetSaksbehandlerIdent) } returns utbetalingsoppdrag
         every { oppdragClient.simuler(utbetalingsoppdrag) } throws Feil(melding = "Simulering mot oppdrag feilet", httpStatus = HttpStatus.BAD_GATEWAY)
         every { simuleringRepository.lagre(behandlingId, Simuleringsstatus.FEILET, null, tidspunkt) } just runs
         every { simuleringRepository.finn(behandlingId) } returns
@@ -242,8 +235,7 @@ class OppdragSimuleringServiceTest {
     @Test
     fun `svar som ikke kan oppsummeres, for eksempel uten beløp, lagres uendret som SIMULERT`() {
         stubGyldigAnsvarligOgSteg()
-        every { utbetalingsoppdragService.lagUtbetalingsoppdrag(behandlingId, innloggetSaksbehandlerIdent) } returns
-            UtbetalingsoppdragForBehandling(utbetalingsoppdrag = utbetalingsoppdrag)
+        every { utbetalingsoppdragService.lagUtbetalingsoppdragForSimulering(behandlingId, innloggetSaksbehandlerIdent) } returns utbetalingsoppdrag
         every { oppdragClient.simuler(utbetalingsoppdrag) } returns responsUtenBeløp
         every { simuleringRepository.lagre(behandlingId, Simuleringsstatus.SIMULERT, responsUtenBeløp, tidspunkt) } just runs
         every { simuleringRepository.finn(behandlingId) } returns
@@ -258,22 +250,20 @@ class OppdragSimuleringServiceTest {
     }
 
     @Test
-    fun `simulerEtterNyTilkjentYtelse gjør ingenting når behandlingen ikke har tilkjent ytelse`() {
-        every { tilkjentYtelseService.hentTilkjentYtelse(behandlingId) } returns null
+    fun `simulerEtterNyTilkjentYtelse lagrer INGEN_ENDRING når behandlingen ikke har utbetaling å simulere`() {
+        every { utbetalingsoppdragService.lagUtbetalingsoppdragForSimulering(behandlingId, innloggetSaksbehandlerIdent) } returns null
+        every { simuleringRepository.lagre(behandlingId, Simuleringsstatus.INGEN_ENDRING, null, tidspunkt) } just runs
 
         service.simulerEtterNyTilkjentYtelse(behandlingId)
 
-        verify(exactly = 0) { utbetalingsoppdragService.lagUtbetalingsoppdrag(any(), any()) }
         verify(exactly = 0) { oppdragClient.simuler(any()) }
-        verify(exactly = 0) { simuleringRepository.lagre(any(), any(), any(), any()) }
-        assertThat(meterRegistry.find("oppdrag_simulering").counters()).isEmpty()
+        verify(exactly = 1) { simuleringRepository.lagre(behandlingId, Simuleringsstatus.INGEN_ENDRING, null, tidspunkt) }
+        assertThat(tellerTags()).isEqualTo(mapOf("resultat" to "ingen_endring", "utloser" to "tilkjent_ytelse"))
     }
 
     @Test
     fun `simulerEtterNyTilkjentYtelse simulerer uten ny steg-sjekk og teller med utløser tilkjent_ytelse`() {
-        every { tilkjentYtelseService.hentTilkjentYtelse(behandlingId) } returns tilkjentYtelse
-        every { utbetalingsoppdragService.lagUtbetalingsoppdrag(behandlingId, innloggetSaksbehandlerIdent) } returns
-            UtbetalingsoppdragForBehandling(utbetalingsoppdrag = utbetalingsoppdrag)
+        every { utbetalingsoppdragService.lagUtbetalingsoppdragForSimulering(behandlingId, innloggetSaksbehandlerIdent) } returns utbetalingsoppdrag
         every { oppdragClient.simuler(utbetalingsoppdrag) } returns simuleringsrespons
         every { simuleringRepository.lagre(behandlingId, Simuleringsstatus.SIMULERT, simuleringsrespons, tidspunkt) } just runs
 

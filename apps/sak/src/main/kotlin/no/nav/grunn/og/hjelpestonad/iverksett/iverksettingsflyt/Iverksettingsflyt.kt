@@ -3,7 +3,6 @@ package no.nav.grunn.og.hjelpestonad.iverksett.iverksettingsflyt
 import efterlatte.prosessering.TaskKontekst
 import efterlatte.prosessering.TaskType
 import no.nav.grunn.og.hjelpestonad.behandling.FerdigstillBehandlingTask
-import no.nav.grunn.og.hjelpestonad.oppdrag.Iverksettingsresultat
 import java.time.Clock
 import java.time.Duration
 import java.util.UUID
@@ -32,7 +31,7 @@ private val ferdigstillBehandlingTask = NesteIverksettingstask(FerdigstillBehand
 
 fun hentNesteIverksettingstask(
     fullførtTasktype: String,
-    iverksettingsresultat: Iverksettingsresultat? = null,
+    erOppdragIverksatt: Boolean? = null,
 ): NesteIverksettingstask =
     when (fullførtTasktype) {
         LagPdfTask.TYPE.navn -> {
@@ -40,9 +39,9 @@ fun hentNesteIverksettingstask(
         }
 
         IverksettOppdragTask.TYPE.navn -> {
-            val påkrevdIverksettingsresultat =
-                checkNotNull(iverksettingsresultat) { "Iverksettingsresultat mangler for tasktype=$fullførtTasktype" }
-            when (påkrevdIverksettingsresultat.erResultatIverksatt()) {
+            val påkrevdErOppdragIverksatt =
+                checkNotNull(erOppdragIverksatt) { "erOppdragIverksatt mangler for tasktype=$fullførtTasktype" }
+            when (påkrevdErOppdragIverksatt) {
                 true -> hentOppdragStatusTaskOm30Sekunder
                 false -> journalførVedtaksbrevTask
             }
@@ -66,9 +65,9 @@ fun hentNesteIverksettingstask(
     }
 
 fun TaskKontekst<IverksettingTaskData>.opprettNesteIverksettingstask(
-    iverksettingsresultat: Iverksettingsresultat? = null,
+    erOppdragIverksatt: Boolean? = null,
 ) {
-    val nesteIverksettingstask = hentNesteIverksettingstask(fullførtTasktype = task.type, iverksettingsresultat = iverksettingsresultat)
+    val nesteIverksettingstask = hentNesteIverksettingstask(fullførtTasktype = task.type, erOppdragIverksatt = erOppdragIverksatt)
 
     opprettNesteTask(
         type = nesteIverksettingstask.type,

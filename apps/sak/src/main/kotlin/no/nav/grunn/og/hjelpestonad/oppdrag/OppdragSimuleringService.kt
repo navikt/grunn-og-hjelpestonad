@@ -13,7 +13,6 @@ import no.nav.grunn.og.hjelpestonad.oppdrag.simulering.Simuleringsstatus
 import no.nav.grunn.og.hjelpestonad.oppdrag.simulering.SimuleringsstatusResponse
 import no.nav.grunn.og.hjelpestonad.oppdrag.simulering.tilSimuleringsstatusResponse
 import no.nav.grunn.og.hjelpestonad.oppgave.AnsvarligSaksbehandlerService
-import no.nav.grunn.og.hjelpestonad.tilkjentytelse.TilkjentYtelseService
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import tools.jackson.databind.JsonNode
@@ -33,7 +32,6 @@ class OppdragSimuleringService(
     private val behandlingStegService: BehandlingStegService,
     private val ansvarligSaksbehandlerService: AnsvarligSaksbehandlerService,
     private val utbetalingsoppdragService: UtbetalingsoppdragService,
-    private val tilkjentYtelseService: TilkjentYtelseService,
     private val oppdragClient: OppdragClient,
     private val simuleringRepository: SimuleringRepository,
     private val objectMapper: ObjectMapper,
@@ -50,7 +48,6 @@ class OppdragSimuleringService(
     }
 
     fun simulerEtterNyTilkjentYtelse(behandlingId: UUID) {
-        if (tilkjentYtelseService.hentTilkjentYtelse(behandlingId) == null) return
         simulerOgLagre(behandlingId, Simuleringsutløser.TILKJENT_YTELSE)
     }
 
@@ -102,9 +99,10 @@ class OppdragSimuleringService(
         utløser: Simuleringsutløser,
     ) {
         val simuleringstidspunkt = LocalDateTime.now(clock)
-        val utbetalingsoppdragForBehandling =
-            utbetalingsoppdragService.lagUtbetalingsoppdrag(behandlingId, SikkerhetContext.hentSaksbehandler())
-        if (utbetalingsoppdragForBehandling == null) {
+        val utbetalingsoppdrag =
+            utbetalingsoppdragService
+                .lagUtbetalingsoppdragForSimulering(behandlingId, SikkerhetContext.hentSaksbehandler())
+        if (utbetalingsoppdrag == null) {
             simuleringRepository.lagre(behandlingId, Simuleringsstatus.INGEN_ENDRING, respons = null, opprettetTid = simuleringstidspunkt)
             tellSimulering("ingen_endring", utløser)
             return
@@ -112,7 +110,7 @@ class OppdragSimuleringService(
 
         val simuleringsrespons =
             try {
-                oppdragClient.simuler(utbetalingsoppdragForBehandling.utbetalingsoppdrag)
+                oppdragClient.simuler(utbetalingsoppdrag)
             } catch (exception: Exception) {
                 simuleringRepository.lagre(behandlingId, Simuleringsstatus.FEILET, respons = null, opprettetTid = simuleringstidspunkt)
                 tellSimulering("feilet", utløser)

@@ -2,10 +2,8 @@ package no.nav.grunn.og.hjelpestonad.oppdrag
 
 import no.nav.familie.felles.utbetalingsgenerator.domain.Utbetalingsoppdrag.KodeEndring
 import no.nav.familie.felles.utbetalingsgenerator.domain.Utbetalingsperiode
-import no.nav.grunn.og.hjelpestonad.felles.UgyldigInput
 import no.nav.grunn.og.hjelpestonad.tilkjentytelse.AndelTilkjentYtelse
 import org.assertj.core.api.Assertions.assertThat
-import org.assertj.core.api.Assertions.assertThatThrownBy
 import java.time.LocalDate
 import java.util.UUID
 import kotlin.test.Test
@@ -16,54 +14,54 @@ class LagUtbetalingsoppdragTest {
 
     @Test
     fun `førstegangsbehandling beholder åpen periode i oppdrag og utbetalingsandel`() {
-        val beregnetOppdrag = lagUtbetalingsoppdrag(grunnlag(andeler = listOf(andel(1000, tom = null))))
+        val oppdragsberegning = beregn(grunnlag(andeler = listOf(andel(1000, tom = null))))
 
         assertThat(
-            beregnetOppdrag.utbetalingsoppdrag.utbetalingsperiode
+            oppdragsberegning.utbetalingsoppdrag.utbetalingsperiode
                 .single()
                 .vedtakdatoTom,
         ).isNull()
-        assertThat(beregnetOppdrag.utbetalingsandeler.single().tom).isNull()
+        assertThat(oppdragsberegning.utbetalingsandeler.single().tom).isNull()
     }
 
     @Test
     fun `uendret åpen periode beholder kjeden uten sending`() {
         val utbetalingsandelerForrigeBehandling = listOf(utbetalingsandel(1000, "2025-01-01", null, periodeId = 0, forrigePeriodeId = null))
-        val beregnetOppdrag =
-            lagUtbetalingsoppdrag(
+        val oppdragsberegning =
+            beregn(
                 grunnlag(listOf(andel(1000, tom = null)), utbetalingsandelerForrigeBehandling, utbetalingsandelerForrigeBehandling),
             )
 
-        assertThat(beregnetOppdrag.harEndringFraForrigeBehandling).isFalse()
-        assertThat(beregnetOppdrag.utbetalingsandeler.single().tom).isNull()
-        assertThat(beregnetOppdrag.utbetalingsandeler.single().periodeId).isEqualTo(0L)
-        assertThat(beregnetOppdrag.utbetalingsandeler.single().kildeBehandlingId).isEqualTo(forrigeBehandlingId)
+        assertThat(oppdragsberegning.harEndringFraForrigeBehandling).isFalse()
+        assertThat(oppdragsberegning.utbetalingsandeler.single().tom).isNull()
+        assertThat(oppdragsberegning.utbetalingsandeler.single().periodeId).isEqualTo(0L)
+        assertThat(oppdragsberegning.utbetalingsandeler.single().kildeBehandlingId).isEqualTo(forrigeBehandlingId)
     }
 
     @Test
     fun `avkorting av åpen periode sender opphør med opprinnelig null sluttdato`() {
         val utbetalingsandelerForrigeBehandling = listOf(utbetalingsandel(1000, "2025-01-01", null, periodeId = 0, forrigePeriodeId = null))
-        val beregnetOppdrag =
-            lagUtbetalingsoppdrag(
+        val oppdragsberegning =
+            beregn(
                 grunnlag(listOf(andel(1000, tom = "2025-06-30")), utbetalingsandelerForrigeBehandling, utbetalingsandelerForrigeBehandling),
             )
 
-        val opphørsperiode = beregnetOppdrag.utbetalingsoppdrag.utbetalingsperiode.single()
+        val opphørsperiode = oppdragsberegning.utbetalingsoppdrag.utbetalingsperiode.single()
         assertThat(opphørsperiode.vedtakdatoTom).isNull()
         assertThat(opphørsperiode.opphør?.opphørDatoFom).isEqualTo(LocalDate.of(2025, 7, 1))
-        assertThat(beregnetOppdrag.utbetalingsandeler.single().tom).isEqualTo(LocalDate.of(2025, 6, 30))
-        assertThat(beregnetOppdrag.utbetalingsandeler.single().periodeId).isEqualTo(0L)
+        assertThat(oppdragsberegning.utbetalingsandeler.single().tom).isEqualTo(LocalDate.of(2025, 6, 30))
+        assertThat(oppdragsberegning.utbetalingsandeler.single().periodeId).isEqualTo(0L)
     }
 
     @Test
     fun `forlengelse til åpen periode lager ny kjedet linje`() {
         val utbetalingsandelerForrigeBehandling = listOf(utbetalingsandel(1000, "2025-01-01", "2025-06-30", periodeId = 0, forrigePeriodeId = null))
-        val beregnetOppdrag =
-            lagUtbetalingsoppdrag(
+        val oppdragsberegning =
+            beregn(
                 grunnlag(listOf(andel(1000, tom = null)), utbetalingsandelerForrigeBehandling, utbetalingsandelerForrigeBehandling),
             )
 
-        val utbetalingsperiode = beregnetOppdrag.utbetalingsoppdrag.utbetalingsperiode.single()
+        val utbetalingsperiode = oppdragsberegning.utbetalingsoppdrag.utbetalingsperiode.single()
         assertThat(utbetalingsperiode.vedtakdatoTom).isNull()
         assertThat(utbetalingsperiode.periodeId).isEqualTo(1L)
         assertThat(utbetalingsperiode.forrigePeriodeId).isEqualTo(0L)
@@ -73,20 +71,20 @@ class LagUtbetalingsoppdragTest {
     @Test
     fun `fullt opphør av åpen periode beholder null i opphørslinjen`() {
         val utbetalingsandelerForrigeBehandling = listOf(utbetalingsandel(1000, "2025-01-01", null, periodeId = 0, forrigePeriodeId = null))
-        val beregnetOppdrag = lagUtbetalingsoppdrag(grunnlag(emptyList(), utbetalingsandelerForrigeBehandling, utbetalingsandelerForrigeBehandling))
+        val oppdragsberegning = beregn(grunnlag(emptyList(), utbetalingsandelerForrigeBehandling, utbetalingsandelerForrigeBehandling))
 
-        val opphørsperiode = beregnetOppdrag.utbetalingsoppdrag.utbetalingsperiode.single()
+        val opphørsperiode = oppdragsberegning.utbetalingsoppdrag.utbetalingsperiode.single()
         assertThat(opphørsperiode.vedtakdatoTom).isNull()
         assertThat(opphørsperiode.opphør?.opphørDatoFom).isEqualTo(LocalDate.of(2025, 1, 1))
-        assertThat(beregnetOppdrag.utbetalingsandeler).isEmpty()
+        assertThat(oppdragsberegning.utbetalingsandeler).isEmpty()
     }
 
     @Test
     fun `førstegangsbehandling lager ny kjede fra periodeId 0`() {
         val grunnlag = grunnlag(andeler = listOf(andel(1000, "2025-01-01", "2025-03-31"), andel(2000, "2025-04-01", "2025-06-30")))
 
-        val beregnet = lagUtbetalingsoppdrag(grunnlag)
-        val oppdrag = beregnet.utbetalingsoppdrag
+        val oppdragsberegning = beregn(grunnlag)
+        val oppdrag = oppdragsberegning.utbetalingsoppdrag
 
         assertThat(oppdrag.kodeEndring).isEqualTo(KodeEndring.NY)
         assertThat(oppdrag.fagSystem).isEqualTo("IT28")
@@ -98,8 +96,21 @@ class LagUtbetalingsoppdragTest {
         assertThat(oppdrag.utbetalingsperiode.map { it.periodeId }).containsExactly(0L, 1L)
         assertThat(oppdrag.utbetalingsperiode.map { it.forrigePeriodeId }).containsExactly(null, 0L)
 
-        assertThat(beregnet.harEndringFraForrigeBehandling).isTrue()
-        assertThat(beregnet.utbetalingsandeler.utenId()).containsExactly(
+        assertThat(oppdragsberegning.harEndringFraForrigeBehandling).isTrue()
+        assertThat(oppdragsberegning.utbetalingsandeler.utenId()).containsExactly(
+            forventet(1000, "2025-01-01", "2025-03-31", periodeId = 0, forrigePeriodeId = null, kilde = behandlingId),
+            forventet(2000, "2025-04-01", "2025-06-30", periodeId = 1, forrigePeriodeId = 0, kilde = behandlingId),
+        )
+    }
+
+    @Test
+    fun `usorterte andeler sorteres på fom før de kjedes`() {
+        val oppdragsberegning =
+            beregn(
+                grunnlag(andeler = listOf(andel(2000, "2025-04-01", "2025-06-30"), andel(1000, "2025-01-01", "2025-03-31"))),
+            )
+
+        assertThat(oppdragsberegning.utbetalingsandeler.utenId()).containsExactly(
             forventet(1000, "2025-01-01", "2025-03-31", periodeId = 0, forrigePeriodeId = null, kilde = behandlingId),
             forventet(2000, "2025-04-01", "2025-06-30", periodeId = 1, forrigePeriodeId = 0, kilde = behandlingId),
         )
@@ -107,32 +118,32 @@ class LagUtbetalingsoppdragTest {
 
     @Test
     fun `filtrerer andeler med nullbeløp`() {
-        val beregnet = lagUtbetalingsoppdrag(grunnlag(andeler = listOf(andel(0), andel(1000))))
+        val oppdragsberegning = beregn(grunnlag(andeler = listOf(andel(0), andel(1000))))
 
         assertThat(
-            beregnet.utbetalingsoppdrag.utbetalingsperiode
+            oppdragsberegning.utbetalingsoppdrag.utbetalingsperiode
                 .single()
                 .sats,
         ).isEqualByComparingTo("1000")
-        assertThat(beregnet.utbetalingsandeler).hasSize(1)
+        assertThat(oppdragsberegning.utbetalingsandeler).hasSize(1)
     }
 
     @Test
     fun `avrunder andelene til hele kroner`() {
-        val beregnet = lagUtbetalingsoppdrag(grunnlag(andeler = listOf(andel("1234.50"))))
+        val oppdragsberegning = beregn(grunnlag(andeler = listOf(andel("1234.50"))))
 
         assertThat(
-            beregnet.utbetalingsoppdrag.utbetalingsperiode
+            oppdragsberegning.utbetalingsoppdrag.utbetalingsperiode
                 .single()
                 .sats,
         ).isEqualByComparingTo("1235")
-        assertThat(beregnet.utbetalingsandeler.single().beløp).isEqualTo(1235)
+        assertThat(oppdragsberegning.utbetalingsandeler.single().beløp).isEqualTo(1235)
     }
 
     @Test
-    fun `ingen andeler og ingen tidligere kjede kaster UgyldigInput`() {
-        assertThatThrownBy { lagUtbetalingsoppdrag(grunnlag(andeler = emptyList())) }.isInstanceOf(UgyldigInput::class.java)
-        assertThatThrownBy { lagUtbetalingsoppdrag(grunnlag(andeler = listOf(andel(0)))) }.isInstanceOf(UgyldigInput::class.java)
+    fun `ingen andeler og ingen tidligere kjede gir IngenUtbetalingOgIngenKjederÅOpphøre`() {
+        assertThat(lagUtbetalingsoppdrag(grunnlag(andeler = emptyList()))).isEqualTo(Oppdragsberegning.IngenUtbetalingOgIngenKjederÅOpphøre)
+        assertThat(lagUtbetalingsoppdrag(grunnlag(andeler = listOf(andel(0))))).isEqualTo(Oppdragsberegning.IngenUtbetalingOgIngenKjederÅOpphøre)
     }
 
     @Test
@@ -143,8 +154,8 @@ class LagUtbetalingsoppdragTest {
                 utbetalingsandel(2000, "2025-04-01", "2025-06-30", periodeId = 1, forrigePeriodeId = 0),
             )
 
-        val beregnet =
-            lagUtbetalingsoppdrag(
+        val oppdragsberegning =
+            beregn(
                 grunnlag(
                     andeler = listOf(andel(1000, "2025-01-01", "2025-03-31"), andel(2000, "2025-04-01", "2025-06-30")),
                     forrigeAndeler = forrige,
@@ -152,9 +163,9 @@ class LagUtbetalingsoppdragTest {
                 ),
             )
 
-        assertThat(beregnet.harEndringFraForrigeBehandling).isFalse()
-        assertThat(beregnet.utbetalingsoppdrag.kodeEndring).isEqualTo(KodeEndring.ENDR)
-        assertThat(beregnet.utbetalingsandeler.utenId()).containsExactly(
+        assertThat(oppdragsberegning.harEndringFraForrigeBehandling).isFalse()
+        assertThat(oppdragsberegning.utbetalingsoppdrag.kodeEndring).isEqualTo(KodeEndring.ENDR)
+        assertThat(oppdragsberegning.utbetalingsandeler.utenId()).containsExactly(
             forventet(1000, "2025-01-01", "2025-03-31", periodeId = 0, forrigePeriodeId = null, kilde = forrigeBehandlingId),
             forventet(2000, "2025-04-01", "2025-06-30", periodeId = 1, forrigePeriodeId = 0, kilde = forrigeBehandlingId),
         )
@@ -168,8 +179,8 @@ class LagUtbetalingsoppdragTest {
                 utbetalingsandel(2000, "2025-04-01", "2025-06-30", periodeId = 1, forrigePeriodeId = 0),
             )
 
-        val beregnet =
-            lagUtbetalingsoppdrag(
+        val oppdragsberegning =
+            beregn(
                 grunnlag(
                     andeler = listOf(andel(1000, "2025-01-01", "2025-03-31"), andel(2500, "2025-04-01", "2025-06-30")),
                     forrigeAndeler = forrige,
@@ -177,13 +188,13 @@ class LagUtbetalingsoppdragTest {
                 ),
             )
 
-        val periode = beregnet.utbetalingsoppdrag.utbetalingsperiode.single()
+        val periode = oppdragsberegning.utbetalingsoppdrag.utbetalingsperiode.single()
         assertThat(periode.opphør).isNull()
         assertThat(periode.periodeId).isEqualTo(2L)
         assertThat(periode.forrigePeriodeId).isEqualTo(1L)
         assertThat(periode.sats).isEqualByComparingTo("2500")
         assertThat(periode.vedtakdatoFom).isEqualTo(LocalDate.parse("2025-04-01"))
-        assertThat(beregnet.utbetalingsandeler.utenId()).containsExactly(
+        assertThat(oppdragsberegning.utbetalingsandeler.utenId()).containsExactly(
             forventet(1000, "2025-01-01", "2025-03-31", periodeId = 0, forrigePeriodeId = null, kilde = forrigeBehandlingId),
             forventet(2500, "2025-04-01", "2025-06-30", periodeId = 2, forrigePeriodeId = 1, kilde = behandlingId),
         )
@@ -193,8 +204,8 @@ class LagUtbetalingsoppdragTest {
     fun `revurdering som forlenger siste andel sender den forlengede perioden kjedet til den gamle`() {
         val forrige = listOf(utbetalingsandel(1000, "2025-01-01", "2025-03-31", periodeId = 0, forrigePeriodeId = null))
 
-        val beregnet =
-            lagUtbetalingsoppdrag(
+        val oppdragsberegning =
+            beregn(
                 grunnlag(
                     andeler = listOf(andel(1000, "2025-01-01", "2025-06-30")),
                     forrigeAndeler = forrige,
@@ -202,13 +213,13 @@ class LagUtbetalingsoppdragTest {
                 ),
             )
 
-        val periode = beregnet.utbetalingsoppdrag.utbetalingsperiode.single()
+        val periode = oppdragsberegning.utbetalingsoppdrag.utbetalingsperiode.single()
         assertThat(periode.opphør).isNull()
         assertThat(periode.periodeId).isEqualTo(1L)
         assertThat(periode.forrigePeriodeId).isEqualTo(0L)
         assertThat(periode.vedtakdatoFom).isEqualTo(LocalDate.parse("2025-01-01"))
         assertThat(periode.vedtakdatoTom).isEqualTo(LocalDate.parse("2025-06-30"))
-        assertThat(beregnet.utbetalingsandeler.utenId()).containsExactly(
+        assertThat(oppdragsberegning.utbetalingsandeler.utenId()).containsExactly(
             forventet(1000, "2025-01-01", "2025-06-30", periodeId = 1, forrigePeriodeId = 0, kilde = behandlingId),
         )
     }
@@ -217,8 +228,8 @@ class LagUtbetalingsoppdragTest {
     fun `revurdering som forkorter siste andel opphører kjeden fra måneden etter`() {
         val forrige = listOf(utbetalingsandel(1000, "2025-01-01", "2025-06-30", periodeId = 0, forrigePeriodeId = null))
 
-        val beregnet =
-            lagUtbetalingsoppdrag(
+        val oppdragsberegning =
+            beregn(
                 grunnlag(
                     andeler = listOf(andel(1000, "2025-01-01", "2025-03-31")),
                     forrigeAndeler = forrige,
@@ -226,13 +237,13 @@ class LagUtbetalingsoppdragTest {
                 ),
             )
 
-        val periode = beregnet.utbetalingsoppdrag.utbetalingsperiode.single()
+        val periode = oppdragsberegning.utbetalingsoppdrag.utbetalingsperiode.single()
         assertThat(periode.erEndringPåEksisterendePeriode).isTrue()
         assertThat(periode.opphør?.opphørDatoFom).isEqualTo(LocalDate.parse("2025-04-01"))
         assertThat(periode.periodeId).isEqualTo(0L)
         assertThat(periode.vedtakdatoTom).isEqualTo(LocalDate.parse("2025-06-30"))
         // Den avkortede andelen beholder periodeId, men har nå sitt opphav i denne behandlingen.
-        assertThat(beregnet.utbetalingsandeler.utenId()).containsExactly(
+        assertThat(oppdragsberegning.utbetalingsandeler.utenId()).containsExactly(
             forventet(1000, "2025-01-01", "2025-03-31", periodeId = 0, forrigePeriodeId = null, kilde = behandlingId),
         )
     }
@@ -245,25 +256,25 @@ class LagUtbetalingsoppdragTest {
                 utbetalingsandel(2000, "2025-04-01", "2025-06-30", periodeId = 1, forrigePeriodeId = 0),
             )
 
-        val beregnet =
-            lagUtbetalingsoppdrag(
+        val oppdragsberegning =
+            beregn(
                 grunnlag(andeler = emptyList(), forrigeAndeler = forrige, sisteAndelPerKjede = listOf(forrige.last())),
             )
 
-        val periode = beregnet.utbetalingsoppdrag.utbetalingsperiode.single()
+        val periode = oppdragsberegning.utbetalingsoppdrag.utbetalingsperiode.single()
         assertThat(periode.periodeId).isEqualTo(1L)
         assertThat(periode.forrigePeriodeId).isEqualTo(0L)
         assertThat(periode.opphør?.opphørDatoFom).isEqualTo(LocalDate.parse("2025-01-01"))
-        assertThat(beregnet.harEndringFraForrigeBehandling).isTrue()
-        assertThat(beregnet.utbetalingsandeler).isEmpty()
+        assertThat(oppdragsberegning.harEndringFraForrigeBehandling).isTrue()
+        assertThat(oppdragsberegning.utbetalingsandeler).isEmpty()
     }
 
     @Test
     fun `ny andel etter fullt opphør kjedes til siste andel selv om forrige behandling ikke har andeler`() {
         val sisteAndel = utbetalingsandel(2000, "2025-04-01", "2025-06-30", periodeId = 1, forrigePeriodeId = 0)
 
-        val beregnet =
-            lagUtbetalingsoppdrag(
+        val oppdragsberegning =
+            beregn(
                 grunnlag(
                     andeler = listOf(andel(1500, "2025-07-01", "2025-12-31")),
                     forrigeAndeler = emptyList(),
@@ -271,15 +282,17 @@ class LagUtbetalingsoppdragTest {
                 ),
             )
 
-        val periode = beregnet.utbetalingsoppdrag.utbetalingsperiode.single()
-        assertThat(beregnet.utbetalingsoppdrag.kodeEndring).isEqualTo(KodeEndring.ENDR)
+        val periode = oppdragsberegning.utbetalingsoppdrag.utbetalingsperiode.single()
+        assertThat(oppdragsberegning.utbetalingsoppdrag.kodeEndring).isEqualTo(KodeEndring.ENDR)
         assertThat(periode.opphør).isNull()
         assertThat(periode.periodeId).isEqualTo(2L)
         assertThat(periode.forrigePeriodeId).isEqualTo(1L)
-        assertThat(beregnet.utbetalingsandeler.utenId()).containsExactly(
+        assertThat(oppdragsberegning.utbetalingsandeler.utenId()).containsExactly(
             forventet(1500, "2025-07-01", "2025-12-31", periodeId = 2, forrigePeriodeId = 1, kilde = behandlingId),
         )
     }
+
+    private fun beregn(grunnlag: Oppdragsgrunnlag): Oppdragsberegning.Beregnet = OppdragTestdata.beregnUtbetalingsoppdrag(grunnlag)
 
     private fun grunnlag(
         andeler: List<AndelTilkjentYtelse>,

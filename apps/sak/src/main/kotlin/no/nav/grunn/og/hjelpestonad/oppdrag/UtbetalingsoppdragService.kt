@@ -35,16 +35,17 @@ class UtbetalingsoppdragService(
     /**
      * Til simulering. Leser kjeden på fagsaken, men lagrer ingenting.
      * Returnerer `null` når simuleringen ikke har noe å sende til Oppdrag: ingen andeler og ingen kjede å opphøre,
-     * eller ingen endring fra forrige behandling.
+     * eller ingen endring fra forrige behandling. Ellers returneres oppdraget som skal simuleres.
      */
-    fun lagUtbetalingsoppdrag(
+    fun lagUtbetalingsoppdragForSimulering(
         behandlingId: UUID,
         saksbehandlerId: String,
-    ): UtbetalingsoppdragForBehandling? {
+    ): Utbetalingsoppdrag? {
         val behandling = behandlingService.hentBehandlingEllerKast(behandlingId)
-        val beregnetOppdrag = beregnUtbetalingsoppdrag(behandling, saksbehandlerId) ?: return null
-        if (!beregnetOppdrag.harEndringFraForrigeBehandling) return null
-        return UtbetalingsoppdragForBehandling(utbetalingsoppdrag = beregnetOppdrag.utbetalingsoppdrag)
+        return when (val oppdragsberegning = beregnUtbetalingsoppdrag(behandling, saksbehandlerId)) {
+            is Oppdragsberegning.Beregnet -> oppdragsberegning.utbetalingsoppdrag.takeIf { oppdragsberegning.harEndringFraForrigeBehandling }
+            Oppdragsberegning.IngenUtbetalingOgIngenKjederÅOpphøre -> null
+        }
     }
 
     /**
@@ -52,7 +53,9 @@ class UtbetalingsoppdragService(
      * oppdraget er committet før det sendes: et nytt forsøk sender da det samme oppdraget, og lager ikke et nytt.
      *
      * Finnes oppdraget for behandlingen fra før, returneres det lagrede uten ny generering.
-     * Returnerer `null` når behandlingen ikke har andeler og fagsaken ikke har noen kjede å opphøre.
+     *
+     * Kaster [IllegalStateException] hvis behandlingen verken har andeler å utbetale eller en tidligere kjede å opphøre:
+     * vedtak som ikke skal til OS skal allerede være stoppet før iverksetting.
      *
      * Stopper hvis forrige oppdrag på fagsaken ikke er kvittert OK: da vet vi ikke om OS har andelene vi ville kjedet
      * mot. Et avvist oppdrag må rettes før fagsaken kan få nye oppdrag.
@@ -61,11 +64,11 @@ class UtbetalingsoppdragService(
     fun lagOgLagreUtbetalingsoppdrag(
         behandlingId: UUID,
         saksbehandlerId: String,
-    ): LagretUtbetalingsoppdrag? {
+    ): OppdragResultat {
         val behandling = behandlingService.hentBehandlingEllerKast(behandlingId)
-        oppdragResultatRepository.findByIdOrNull(behandlingId)?.let {
-            logger.info("Oppdrag for behandling={} finnes fra før med status={}, bruker det lagrede", behandlingId, it.status)
-            return LagretUtbetalingsoppdrag(oppdragResultat = it)
+        oppdragResultatRepository.findByIdOrNull(behandlingId)?.let { lagretOppdragResultat ->
+            logger.info("Oppdrag for behandling={} finnes fra før med status={}, bruker det lagrede", behandlingId, lagretOppdragResultat.status)
+            return lagretOppdragResultat
         }
 
         val statusPåForrige = oppdragResultatRepository.finnStatusPåSisteOppdrag(behandling.fagsakId, unntattBehandlingId = behandlingId)
@@ -76,17 +79,23 @@ class UtbetalingsoppdragService(
             )
         }
 
-        val beregnetOppdrag = beregnUtbetalingsoppdrag(behandling, saksbehandlerId) ?: return null
+        val beregnetOppdrag =
+            when (val oppdragsberegning = beregnUtbetalingsoppdrag(behandling, saksbehandlerId)) {
+                is Oppdragsberegning.Beregnet -> oppdragsberegning
+                Oppdragsberegning.IngenUtbetalingOgIngenKjederÅOpphøre -> error("Behandling=$behandlingId har verken andeler å utbetale eller en tidligere kjede å opphøre")
+            }
+
         val oppdragResultat = beregnetOppdrag.tilOppdragResultat(behandling)
+
         oppdragResultatRepository.insert(oppdragResultat)
         logger.info(
             "Lagret oppdrag for behandling={}: status={}, {} perioder, {} andeler",
             behandlingId,
             oppdragResultat.status,
             oppdragResultat.utbetalingsoppdrag.utbetalingsperiode.size,
-            beregnetOppdrag.utbetalingsandeler.size,
+            oppdragResultat.andeler.size,
         )
-        return LagretUtbetalingsoppdrag(oppdragResultat = oppdragResultat)
+        return oppdragResultat
     }
 
     /** ID-en `familie-oppdrag-backend` bruker for oppdraget til behandlingen, se [OppdragId]. */
@@ -110,18 +119,14 @@ class UtbetalingsoppdragService(
     private fun beregnUtbetalingsoppdrag(
         behandling: Behandling,
         saksbehandlerId: String,
-    ): BeregnetOppdrag? {
+    ): Oppdragsberegning {
         val fagsak = fagsakRepository.findByIdOrNull(behandling.fagsakId) ?: error("Fant ikke fagsak for behandling=${behandling.id}")
         val tilkjentYtelse = tilkjentYtelseService.hentTilkjentYtelse(behandling.id)
-        val andelerTilkjentYtelse = tilkjentYtelse?.andelerTilkjentYtelse.orEmpty().filter { tilUtbetalingsbeløp(it.beløp) != 0 }
         val utbetalingsandelerForrigeBehandling = oppdragResultatRepository.finnAndelerFraForrigeBehandling(fagsak.id, unntattBehandlingId = behandling.id)
         val sisteUtbetalingsandelPerKjedeIFagsak = oppdragResultatRepository.finnSisteAndelPerKjede(fagsak.id, unntattBehandlingId = behandling.id)
 
-        // Tilkjent ytelse uten andeler er et opphør når fagsaken har en kjede, og ingenting ellers.
-        // Mangler tilkjent ytelse helt, er den ikke beregnet ennå.
-        if (tilkjentYtelse != null && andelerTilkjentYtelse.isEmpty() && sisteUtbetalingsandelPerKjedeIFagsak.isEmpty()) return null
-        if (tilkjentYtelse == null) {
-            throw Feil("Fullfør sats og trygdetid før du simulerer eller iverksetter mot Oppdrag", HttpStatus.BAD_REQUEST)
+        check(tilkjentYtelse != null || sisteUtbetalingsandelPerKjedeIFagsak.isEmpty()) {
+            "Behandling=${behandling.id} mangler tilkjent ytelse, men fagsak=${fagsak.id} har tidligere utbetalingskjede"
         }
 
         return lagUtbetalingsoppdrag(
@@ -132,7 +137,7 @@ class UtbetalingsoppdragService(
                 personIdent = fagsakService.hentAktivIdent(fagsak.id),
                 saksbehandlerId = saksbehandlerId,
                 vedtaksdato = LocalDate.now(clock),
-                andelerTilkjentYtelse = andelerTilkjentYtelse.sortedBy { it.fom },
+                andelerTilkjentYtelse = tilkjentYtelse?.andelerTilkjentYtelse.orEmpty().toList(),
                 utbetalingsandelerForrigeBehandling = utbetalingsandelerForrigeBehandling,
                 sisteAndelIHverKjedeForFagsak = sisteUtbetalingsandelPerKjedeIFagsak,
             ),
@@ -140,7 +145,9 @@ class UtbetalingsoppdragService(
     }
 }
 
-private fun BeregnetOppdrag.tilOppdragResultat(behandling: Behandling) =
+private fun Oppdragsberegning.Beregnet.tilOppdragResultat(
+    behandling: Behandling,
+): OppdragResultat =
     OppdragResultat(
         behandlingId = behandling.id,
         fagsakId = behandling.fagsakId,
@@ -148,11 +155,3 @@ private fun BeregnetOppdrag.tilOppdragResultat(behandling: Behandling) =
         status = if (harEndringFraForrigeBehandling) OppdragStatus.OPPRETTET else OppdragStatus.INGEN_ENDRING,
         andeler = utbetalingsandeler.toSet(),
     )
-
-data class UtbetalingsoppdragForBehandling(
-    val utbetalingsoppdrag: Utbetalingsoppdrag,
-)
-
-data class LagretUtbetalingsoppdrag(
-    val oppdragResultat: OppdragResultat,
-)
