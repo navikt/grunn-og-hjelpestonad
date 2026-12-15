@@ -27,7 +27,7 @@ class LagreMigreringServiceTest : SpringContextTest() {
         val personident = "12345678901"
         val blokkeringer = setOf(MigreringBlokkering.DØD, MigreringBlokkering.INGEN_GRUNNSTØNAD)
 
-        val opprettMigreringResultat = lagreMigreringService.lagre(personident, blokkeringer, "Z123456")
+        val opprettMigreringResultat = lagreMigreringService.lagreOgOpprettTaskVedOppstart(personident, blokkeringer, "Z123456")
 
         assertThat(opprettMigreringResultat.opprettet).isFalse()
         assertThat(opprettMigreringResultat.migrering.status).isEqualTo(MigreringStatus.AVVIST)
@@ -42,8 +42,8 @@ class LagreMigreringServiceTest : SpringContextTest() {
     fun `startet migrering lagres sammen med en task og returneres på nytt kall`() {
         val personident = "12345678901"
 
-        val førsteResultat = lagreMigreringService.lagre(personident, emptySet(), "Z123456")
-        val andreResultat = lagreMigreringService.lagre(personident, emptySet(), "Z123456")
+        val førsteResultat = lagreMigreringService.lagreOgOpprettTaskVedOppstart(personident, emptySet(), "Z123456")
+        val andreResultat = lagreMigreringService.lagreOgOpprettTaskVedOppstart(personident, emptySet(), "Z123456")
 
         assertThat(førsteResultat.opprettet).isTrue()
         assertThat(andreResultat.opprettet).isFalse()
@@ -62,7 +62,7 @@ class LagreMigreringServiceTest : SpringContextTest() {
                 (1..2).map {
                     executor.submit<OpprettMigreringResultat> {
                         start.await()
-                        lagreMigreringService.lagre(personident, emptySet(), "Z123456")
+                        lagreMigreringService.lagreOgOpprettTaskVedOppstart(personident, emptySet(), "Z123456")
                     }
                 }
             start.countDown()

@@ -15,7 +15,7 @@ class StartMigreringService(
         migreringRepository.finnStartet(personident)?.let { return OpprettMigreringResultat(it, opprettet = false) }
 
         val migreringValideringResponse = migreringValideringService.validerMigrering(personident)
-        return lagreMigreringService.lagre(
+        return lagreMigreringService.lagreOgOpprettTaskVedOppstart(
             personident = personident,
             blokkeringer = migreringValideringResponse.blokkeringer.toSet(),
             opprettetAv = SikkerhetContext.hentSaksbehandler(),
@@ -29,7 +29,7 @@ class LagreMigreringService(
     private val taskService: TaskService,
 ) {
     @Transactional
-    fun lagre(
+    fun lagreOgOpprettTaskVedOppstart(
         personident: String,
         blokkeringer: Set<MigreringBlokkering>,
         opprettetAv: String,

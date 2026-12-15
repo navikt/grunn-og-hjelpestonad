@@ -24,7 +24,7 @@ class StartMigreringServiceTest {
 
         assertThat(opprettMigreringResultat).isEqualTo(OpprettMigreringResultat(migrering, opprettet = false))
         verify(exactly = 0) { migreringValideringService.validerMigrering(any()) }
-        verify(exactly = 0) { lagreMigreringService.lagre(any(), any(), any()) }
+        verify(exactly = 0) { lagreMigreringService.lagreOgOpprettTaskVedOppstart(any(), any(), any()) }
     }
 
     @Test
@@ -34,6 +34,6 @@ class StartMigreringServiceTest {
 
         assertThatThrownBy { startMigreringService.start(personident) }.isInstanceOf(IllegalStateException::class.java)
 
-        verify(exactly = 0) { lagreMigreringService.lagre(any(), any(), any()) }
+        verify(exactly = 0) { lagreMigreringService.lagreOgOpprettTaskVedOppstart(any(), any(), any()) }
     }
 }
