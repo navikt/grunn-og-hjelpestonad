@@ -28,6 +28,8 @@ class KonsistensavstemmingAktiveringTest : SpringContextTest() {
 
     @Autowired private lateinit var konsistensavstemmingService: KonsistensavstemmingService
 
+    @Autowired private lateinit var lagKonsistensavstemmingsplanTask: LagKonsistensavstemmingsplanTask
+
     @Autowired private lateinit var jdbcTemplate: JdbcTemplate
 
     @Autowired private lateinit var transactionManager: PlatformTransactionManager
@@ -88,8 +90,9 @@ class KonsistensavstemmingAktiveringTest : SpringContextTest() {
         assertThat(manueltStartetTask.triggerTid).isBefore(opprettetTask.triggerTid)
         assertThatThrownBy {
             LagKonsistensavstemmingsplanTask(
-                konsistensavstemmingService,
-                Clock.fixed(Instant.parse("2027-01-01T12:00:00Z"), ZoneId.of("Europe/Oslo")),
+                konsistensavstemmingService = konsistensavstemmingService,
+                taskService = mockk(),
+                clock = Clock.fixed(Instant.parse("2027-01-01T12:00:00Z"), ZoneId.of("Europe/Oslo")),
             ).utfor(TaskKontekst(mockk(), planTaskData, mockk(), mockk()))
         }.isInstanceOf(IllegalStateException::class.java)
             .hasMessage("Konsistensavstemming kan ikke starte før avtalt avstemmingstidspunkt")
@@ -125,7 +128,7 @@ class KonsistensavstemmingAktiveringTest : SpringContextTest() {
     private fun planleggingService() =
         KonsistensavstemmingPlanleggingService(
             konsistensavstemmingPlanleggingRepository = konsistensavstemmingPlanleggingRepository,
-            konsistensavstemmingService = konsistensavstemmingService,
+            lagKonsistensavstemmingsplanTask = lagKonsistensavstemmingsplanTask,
             clock = Clock.fixed(Instant.parse("2027-01-01T12:00:00Z"), ZoneId.of("Europe/Oslo")),
             avstemmingsdatoer = avstemmingsdatoer,
         )

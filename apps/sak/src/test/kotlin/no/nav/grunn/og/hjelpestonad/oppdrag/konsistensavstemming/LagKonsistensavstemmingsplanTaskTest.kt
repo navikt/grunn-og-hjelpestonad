@@ -60,8 +60,9 @@ class LagKonsistensavstemmingsplanTaskTest {
 
     private fun kjørPlanTask(tidspunkt: String) {
         LagKonsistensavstemmingsplanTask(
-            konsistensavstemmingService,
-            Clock.fixed(Instant.parse(tidspunkt), ZoneId.of("Europe/Oslo")),
+            konsistensavstemmingService = konsistensavstemmingService,
+            taskService = mockk(),
+            clock = Clock.fixed(Instant.parse(tidspunkt), ZoneId.of("Europe/Oslo")),
         ).utfor(TaskKontekst(mockk(), lagKonsistensavstemmingsplanTaskData, mockk(), taskProdusent))
     }
 }

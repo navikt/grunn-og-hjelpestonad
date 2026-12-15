@@ -4,7 +4,6 @@ import efterlatte.prosessering.TaskId
 import efterlatte.prosessering.TaskKontekst
 import efterlatte.prosessering.TaskProdusent
 import efterlatte.prosessering.TaskType
-import efterlatte.prosessering.spring.TaskService
 import io.mockk.Called
 import io.mockk.every
 import io.mockk.just
@@ -77,11 +76,11 @@ class KonsistensavstemmingTest {
         val oppdragReferanser = List(501) { AvstemmingsoppdragReferanse(UUID.randomUUID(), UUID.randomUUID()) }
         every { oppdragResultatRepository.harUavklarteOppdragTilAvstemming(oppdragOpprettetTilOgMed, OppdragStatus.FERDIG) } returns false
         every { oppdragResultatRepository.finnSisteOppdragTilAvstemming(oppdragOpprettetTilOgMed, any()) } returns oppdragReferanser
-        val konsistensavstemmingService = KonsistensavstemmingService(oppdragResultatRepository, mockk<FagsakService>(), mockk<TaskService>(), mockk<KonsistensavstemmingStatusRepository>(relaxed = true))
+        val konsistensavstemmingService = KonsistensavstemmingService(oppdragResultatRepository, mockk<FagsakService>(), mockk<KonsistensavstemmingStatusRepository>(relaxed = true))
         val produsent = mockk<TaskProdusent>(relaxed = true)
         val transaksjonId = UUID.randomUUID()
 
-        LagKonsistensavstemmingsplanTask(konsistensavstemmingService).utfor(TaskKontekst(mockk(), LagKonsistensavstemmingsplanTaskData(transaksjonId, avstemmingsdato.atTime(22, 0)), mockk(), produsent))
+        LagKonsistensavstemmingsplanTask(konsistensavstemmingService, taskService = mockk()).utfor(TaskKontekst(mockk(), LagKonsistensavstemmingsplanTaskData(transaksjonId, avstemmingsdato.atTime(22, 0)), mockk(), produsent))
 
         verify(exactly = 1) {
             produsent.opprett(
@@ -103,11 +102,11 @@ class KonsistensavstemmingTest {
     fun `uavklart oppdrag oppretter ingen starttask eller melding`() {
         val oppdragResultatRepository = mockk<OppdragResultatRepository>()
         every { oppdragResultatRepository.harUavklarteOppdragTilAvstemming(any(), OppdragStatus.FERDIG) } returns true
-        val konsistensavstemmingService = KonsistensavstemmingService(oppdragResultatRepository, mockk<FagsakService>(), mockk<TaskService>(), mockk<KonsistensavstemmingStatusRepository>(relaxed = true))
+        val konsistensavstemmingService = KonsistensavstemmingService(oppdragResultatRepository, mockk<FagsakService>(), mockk<KonsistensavstemmingStatusRepository>(relaxed = true))
         val produsent = mockk<TaskProdusent>(relaxed = true)
 
         assertThatThrownBy {
-            LagKonsistensavstemmingsplanTask(konsistensavstemmingService).utfor(TaskKontekst(mockk(), LagKonsistensavstemmingsplanTaskData(UUID.randomUUID(), avstemmingsdato.atTime(22, 0)), mockk(), produsent))
+            LagKonsistensavstemmingsplanTask(konsistensavstemmingService, taskService = mockk()).utfor(TaskKontekst(mockk(), LagKonsistensavstemmingsplanTaskData(UUID.randomUUID(), avstemmingsdato.atTime(22, 0)), mockk(), produsent))
         }.isInstanceOf(IllegalStateException::class.java)
 
         verify { produsent wasNot Called }
@@ -262,11 +261,11 @@ class KonsistensavstemmingTest {
         every { oppdragResultatRepository.finnSisteOppdragTilAvstemming(oppdragOpprettetTilOgMed, any()) } returns emptyList()
         val konsistensavstemmingStatusRepository = mockk<KonsistensavstemmingStatusRepository>()
         every { konsistensavstemmingStatusRepository.erAvstemmingOpprettet(any()) } returns false
-        val konsistensavstemmingService = KonsistensavstemmingService(oppdragResultatRepository, mockk<FagsakService>(), mockk<TaskService>(), konsistensavstemmingStatusRepository)
+        val konsistensavstemmingService = KonsistensavstemmingService(oppdragResultatRepository, mockk<FagsakService>(), konsistensavstemmingStatusRepository)
         val produsent = mockk<TaskProdusent>()
 
         assertThatThrownBy {
-            LagKonsistensavstemmingsplanTask(konsistensavstemmingService).utfor(TaskKontekst(mockk(), LagKonsistensavstemmingsplanTaskData(UUID.randomUUID(), avstemmingsdato.atTime(22, 0)), mockk(), produsent))
+            LagKonsistensavstemmingsplanTask(konsistensavstemmingService, taskService = mockk()).utfor(TaskKontekst(mockk(), LagKonsistensavstemmingsplanTaskData(UUID.randomUUID(), avstemmingsdato.atTime(22, 0)), mockk(), produsent))
         }.isInstanceOf(IllegalStateException::class.java)
             .hasMessage("Konsistensavstemmingsplan kan ikke være tom")
 

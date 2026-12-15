@@ -87,8 +87,8 @@ internal class OppdragResultatRepositoryTest : SpringContextTest() {
         iverksettOgKvitter(behandling)
         val avstemmingstidspunkt = LocalDateTime.of(2025, 3, 1, 22, 0)
         jdbcTemplate.update("UPDATE oppdrag_resultat SET opprettet_tid = ? WHERE behandling_id = ?", avstemmingstidspunkt, behandling.id)
-        val konsistensavstemmingService = KonsistensavstemmingService(oppdragResultatRepository, fagsakService, taskService, konsistensavstemmingStatusRepository)
-        val lagKonsistensavstemmingsplanTask = LagKonsistensavstemmingsplanTask(konsistensavstemmingService)
+        val konsistensavstemmingService = KonsistensavstemmingService(oppdragResultatRepository, fagsakService, konsistensavstemmingStatusRepository)
+        val lagKonsistensavstemmingsplanTask = LagKonsistensavstemmingsplanTask(konsistensavstemmingService, taskService)
         val lagKonsistensavstemmingsplanTaskData = LagKonsistensavstemmingsplanTaskData(UUID.randomUUID(), avstemmingstidspunkt)
         val taskProdusent = mockk<TaskProdusent>(relaxed = true)
 
@@ -126,7 +126,6 @@ internal class OppdragResultatRepositoryTest : SpringContextTest() {
             KonsistensavstemmingService(
                 oppdragResultatRepository,
                 fagsakService,
-                mockk<TaskService>(),
                 konsistensavstemmingStatusRepository,
             )
 
@@ -180,7 +179,6 @@ internal class OppdragResultatRepositoryTest : SpringContextTest() {
             KonsistensavstemmingService(
                 oppdragResultatRepository,
                 fagsakService,
-                mockk<TaskService>(),
                 konsistensavstemmingStatusRepository,
             )
 
@@ -207,7 +205,7 @@ internal class OppdragResultatRepositoryTest : SpringContextTest() {
         val fagsak = opprettFagsak()
         val behandling = opprettBehandling(fagsak)
         oppdragResultatRepository.insert(oppdragResultat(behandling, oppdrag(behandling), setOf(andel(behandling))))
-        val konsistensavstemmingService = KonsistensavstemmingService(oppdragResultatRepository, fagsakService, mockk<TaskService>(), konsistensavstemmingStatusRepository)
+        val konsistensavstemmingService = KonsistensavstemmingService(oppdragResultatRepository, fagsakService, konsistensavstemmingStatusRepository)
 
         assertThatThrownBy {
             konsistensavstemmingService.opprettAvstemmingsplan(

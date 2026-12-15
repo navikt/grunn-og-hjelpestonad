@@ -40,7 +40,7 @@ class KonsistensavstemmingStatusTest : SpringContextTest() {
 
     @Autowired private lateinit var konsistensavstemmingPlanleggingRepository: KonsistensavstemmingPlanleggingRepository
 
-    @Autowired private lateinit var konsistensavstemmingService: KonsistensavstemmingService
+    @Autowired private lateinit var lagKonsistensavstemmingsplanTask: LagKonsistensavstemmingsplanTask
 
     private val oppdragClient =
         mockk<OppdragClient>().also {
@@ -97,7 +97,7 @@ class KonsistensavstemmingStatusTest : SpringContextTest() {
             konsistensavstemmingPlanleggingService =
                 KonsistensavstemmingPlanleggingService(
                     konsistensavstemmingPlanleggingRepository = konsistensavstemmingPlanleggingRepository,
-                    konsistensavstemmingService = konsistensavstemmingService,
+                    lagKonsistensavstemmingsplanTask = lagKonsistensavstemmingsplanTask,
                     avstemmingsdatoer = listOf(LocalDate.of(2027, 1, 7)),
                 ),
         )

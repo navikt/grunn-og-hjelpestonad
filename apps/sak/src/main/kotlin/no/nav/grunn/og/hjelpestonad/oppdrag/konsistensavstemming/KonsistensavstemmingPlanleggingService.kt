@@ -14,7 +14,7 @@ import java.util.UUID
 @Service
 class KonsistensavstemmingPlanleggingService(
     private val konsistensavstemmingPlanleggingRepository: KonsistensavstemmingPlanleggingRepository,
-    private val konsistensavstemmingService: KonsistensavstemmingService,
+    private val lagKonsistensavstemmingsplanTask: LagKonsistensavstemmingsplanTask,
     private val clock: Clock = Clock.system(ZoneId.of("Europe/Oslo")),
     private val avstemmingsdatoer: List<LocalDate> = konsistensavstemmingsdatoer,
 ) {
@@ -37,7 +37,7 @@ class KonsistensavstemmingPlanleggingService(
     }
 
     private fun opprettTaskForDato(avstemmingsdato: LocalDate) {
-        konsistensavstemmingService.opprettTask(
+        lagKonsistensavstemmingsplanTask.opprett(
             transaksjonId = UUID.randomUUID(),
             triggerTid = konsistensavstemmingTriggerTid(avstemmingsdato),
         )

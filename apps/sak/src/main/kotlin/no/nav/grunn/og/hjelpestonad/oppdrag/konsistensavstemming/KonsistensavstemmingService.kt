@@ -1,7 +1,5 @@
 package no.nav.grunn.og.hjelpestonad.oppdrag.konsistensavstemming
 
-import efterlatte.prosessering.TaskId
-import efterlatte.prosessering.spring.TaskService
 import no.nav.familie.felles.utbetalingsgenerator.domain.Utbetalingsoppdrag
 import no.nav.grunn.og.hjelpestonad.fagsak.FagsakService
 import no.nav.grunn.og.hjelpestonad.oppdrag.GrunnOgHjelpFagsystem
@@ -10,30 +8,16 @@ import no.nav.grunn.og.hjelpestonad.oppdrag.OppdragResultatRepository
 import no.nav.grunn.og.hjelpestonad.oppdrag.OppdragStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
-import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.ZoneId
 import java.util.UUID
 
 @Service
 class KonsistensavstemmingService(
     private val oppdragResultatRepository: OppdragResultatRepository,
     private val fagsakService: FagsakService,
-    private val taskService: TaskService,
     private val konsistensavstemmingStatusRepository: KonsistensavstemmingStatusRepository,
 ) {
-    @Transactional
-    fun opprettTask(
-        transaksjonId: UUID,
-        triggerTid: Instant,
-    ): TaskId =
-        taskService.opprett(
-            LagKonsistensavstemmingsplanTask.TYPE,
-            LagKonsistensavstemmingsplanTaskData(transaksjonId, LocalDateTime.ofInstant(triggerTid, ZoneId.of("Europe/Oslo"))),
-            triggerTid,
-        )
-
     @Transactional
     fun opprettAvstemmingsplan(
         transaksjonId: UUID,
