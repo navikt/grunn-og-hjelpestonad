@@ -1,6 +1,5 @@
 package no.nav.grunn.og.hjelpestonad.hendelser.personhendelse
 
-import no.nav.grunn.og.hjelpestonad.hendelser.publiseringsmåned
 import org.apache.avro.generic.GenericRecord
 import org.apache.kafka.clients.consumer.ConsumerRecord
 import org.slf4j.LoggerFactory
@@ -39,11 +38,14 @@ class PersonhendelseKafkaListener(
     fun lytt(consumerRecord: ConsumerRecord<ByteArray?, GenericRecord?>) {
         try {
             val personhendelseRecord = consumerRecord.value() ?: throw IllegalStateException("Meldingen fra PDL har ikke innhold (tombstone)")
-            val personhendelse = Personhendelse.fraGenericRecordHvisRelevant(personhendelseRecord) ?: return
+            val personhendelsetype = Personhendelse.finnPersonhendelsetype(personhendelseRecord)
+            if (personhendelsetype == null) {
+                return
+            }
 
+            val personhendelse = Personhendelse.fraGenericRecord(personhendelseRecord = personhendelseRecord, personhendelsetype = personhendelsetype)
             personhendelseService.behandlePersonhendelse(
                 personhendelse = personhendelse,
-                publiseringsmåned = consumerRecord.publiseringsmåned,
             )
         } catch (feil: Exception) {
             secureLogger.error("Kunne ikke behandle personhendelse fra PDL på partisjon=${consumerRecord.partition()}, offset=${consumerRecord.offset()}", feil)

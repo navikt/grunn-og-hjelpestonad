@@ -81,6 +81,16 @@ class PdlService(
         return personopplysningerForMigrering ?: throw PdlException("Fant ingen person i PDL")
     }
 
+    fun hentGjeldendeDødsfallMedMaskinToken(personident: String): List<Dødsfall> {
+        val pdlRequest =
+            PdlRequest(
+                query = graphqlQuery("/pdl/hent_doedsfall.graphql"),
+                variables = mapOf("ident" to personident),
+            )
+        val personMedDødsfall = pdlClient.hentDødsfallMaskinToken(pdlRequest) ?: throw PdlException("Fant ingen person i PDL")
+        return personMedDødsfall.dødsfall
+    }
+
     fun graphqlQuery(path: String) =
         PdlService::class.java
             .getResource(path)

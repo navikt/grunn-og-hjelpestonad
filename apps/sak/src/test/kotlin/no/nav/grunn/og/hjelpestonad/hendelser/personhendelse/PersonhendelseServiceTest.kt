@@ -12,8 +12,9 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.jdbc.core.JdbcTemplate
+import java.sql.Timestamp
+import java.time.Duration
 import java.time.Instant
-import java.time.YearMonth
 import java.util.UUID
 
 internal class PersonhendelseServiceTest : SpringContextTest() {
@@ -97,13 +98,23 @@ internal class PersonhendelseServiceTest : SpringContextTest() {
     }
 
     @Test
-    fun `dødsfall lest av lytteren gir task med personhendelsetype og publiseringsmåneden fra recorden`() {
+    fun `tasken venter én time før den kjører`() {
+        opprettFagsak(opprettFagsakPerson(), StønadType.GRUNNSTØNAD)
+        val førBehandling = Instant.now()
+
+        behandle()
+
+        val triggerTid = jdbcTemplate.queryForObject("SELECT trigger_tid FROM prosessering_task WHERE type = ?", Timestamp::class.java, HåndterPersonhendelseTask.TYPE.navn)!!.toInstant()
+        assertThat(triggerTid).isBetween(førBehandling.plus(Duration.ofHours(1)), Instant.now().plus(Duration.ofHours(1)))
+    }
+
+    @Test
+    fun `dødsfall lest av lytteren gir task med hendelseId, fagsak og personhendelsetype`() {
         val fagsak = opprettFagsak(opprettFagsakPerson(), StønadType.GRUNNSTØNAD)
 
         personhendelseKafkaListener.lytt(
             personhendelseConsumerRecord(
                 personhendelseRecord = personhendelseRecord(hendelseId = HENDELSE_ID, personidenter = listOf(FNR, AKTØR_ID)),
-                timestamp = Instant.parse("2026-02-15T10:00:00Z").toEpochMilli(),
             ),
         )
 
@@ -118,7 +129,6 @@ internal class PersonhendelseServiceTest : SpringContextTest() {
                     personidenter = personidenter,
                     personhendelsetype = Personhendelsetype.DØDSFALL,
                 ),
-            publiseringsmåned = PUBLISERINGSMÅNED,
         )
     }
 
@@ -127,7 +137,6 @@ internal class PersonhendelseServiceTest : SpringContextTest() {
             hendelseId = HENDELSE_ID,
             fagsakId = fagsakId,
             personhendelsetype = Personhendelsetype.DØDSFALL,
-            publiseringsmåned = PUBLISERINGSMÅNED,
         )
 
     private fun hentHåndterPersonhendelseTasks(): List<HåndterPersonhendelseTaskData> =
@@ -157,6 +166,5 @@ internal class PersonhendelseServiceTest : SpringContextTest() {
         // Syntetiske identer.
         const val FNR = "01010199997"
         const val AKTØR_ID = "1000000000001"
-        val PUBLISERINGSMÅNED: YearMonth = YearMonth.of(2026, 2)
     }
 }

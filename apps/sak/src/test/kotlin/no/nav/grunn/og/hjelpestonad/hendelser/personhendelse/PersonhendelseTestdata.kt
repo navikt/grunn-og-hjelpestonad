@@ -44,7 +44,6 @@ internal fun personhendelseRecord(
 // personhendelseRecord = null gir en tombstone, som listeneren avviser.
 internal fun personhendelseConsumerRecord(
     personhendelseRecord: GenericRecord?,
-    timestamp: Long,
     topic: String = "pdl.leesah-v1",
     partition: Int = 0,
     offset: Long = 0L,
@@ -53,7 +52,7 @@ internal fun personhendelseConsumerRecord(
         topic,
         partition,
         offset,
-        timestamp,
+        0L,
         TimestampType.CREATE_TIME,
         ConsumerRecord.NULL_SIZE,
         ConsumerRecord.NULL_SIZE,

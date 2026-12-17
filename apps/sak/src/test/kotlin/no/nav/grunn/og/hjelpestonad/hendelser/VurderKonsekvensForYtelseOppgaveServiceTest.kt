@@ -94,6 +94,47 @@ class VurderKonsekvensForYtelseOppgaveServiceTest {
         verify(exactly = 0) { oppgaveService.opprettVurderKonsekvensForYtelseOppgave(behandlingId = any(), beskrivelse = any(), idempotensUuid = any()) }
     }
 
+    @Test
+    fun `dødsfall gir oppgave på siste iverksatte behandling når den har utbetaling etter dødsmåneden`() {
+        val iverksattBehandling = iverksattBehandling()
+        every { behandlingService.hentBehandlingerFraFagsak(fagsakId = fagsakId) } returns listOf(iverksattBehandling)
+        every { behandlingService.finnSisteIverksatteBehandling(fagsakId = fagsakId) } returns iverksattBehandling
+        every { utbetalingsoppdragService.hentUtbetalingsandeler(behandlingId = iverksattBehandling.id) } returns
+            listOf(andel(tom = LocalDate.of(2025, 1, 31)))
+
+        opprettOppgaveHvisFagsakenHarÅpenBehandlingEllerUtbetalingEtterDødsmåneden(dødsdato = LocalDate.of(2024, 12, 15))
+
+        verify(exactly = 1) {
+            oppgaveService.opprettVurderKonsekvensForYtelseOppgave(
+                behandlingId = iverksattBehandling.id,
+                beskrivelse = BESKRIVELSE,
+                idempotensUuid = idempotensUuid,
+            )
+        }
+    }
+
+    @Test
+    fun `dødsfall gir ikke oppgave når ytelsen sluttet i dødsmåneden`() {
+        val iverksattBehandling = iverksattBehandling()
+        every { behandlingService.hentBehandlingerFraFagsak(fagsakId = fagsakId) } returns listOf(iverksattBehandling)
+        every { behandlingService.finnSisteIverksatteBehandling(fagsakId = fagsakId) } returns iverksattBehandling
+        every { utbetalingsoppdragService.hentUtbetalingsandeler(behandlingId = iverksattBehandling.id) } returns
+            listOf(andel(tom = LocalDate.of(2024, 12, 31)))
+
+        opprettOppgaveHvisFagsakenHarÅpenBehandlingEllerUtbetalingEtterDødsmåneden(dødsdato = LocalDate.of(2024, 12, 15))
+
+        verify(exactly = 0) { oppgaveService.opprettVurderKonsekvensForYtelseOppgave(behandlingId = any(), beskrivelse = any(), idempotensUuid = any()) }
+    }
+
+    private fun opprettOppgaveHvisFagsakenHarÅpenBehandlingEllerUtbetalingEtterDødsmåneden(dødsdato: LocalDate) {
+        vurderKonsekvensForYtelseOppgaveService.opprettOppgaveHvisFagsakenHarÅpenBehandlingEllerUtbetalingEtterDødsmåneden(
+            fagsakId = fagsakId,
+            dødsdato = dødsdato,
+            beskrivelse = BESKRIVELSE,
+            idempotensUuid = idempotensUuid,
+        )
+    }
+
     private fun opprettOppgaveHvisFagsakenHarÅpenBehandlingEllerLøpendeYtelse() {
         vurderKonsekvensForYtelseOppgaveService.opprettOppgaveHvisFagsakenHarÅpenBehandlingEllerLøpendeYtelse(
             fagsakId = fagsakId,

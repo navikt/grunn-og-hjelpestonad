@@ -8,7 +8,8 @@ import no.nav.grunn.og.hjelpestonad.fagsak.domain.StønadType
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
-import java.time.YearMonth
+import java.time.Duration
+import java.time.Instant
 
 @Service
 class PersonhendelseService(
@@ -22,12 +23,11 @@ class PersonhendelseService(
 
     /**
      * Legger én [HåndterPersonhendelseTask] i kø for hver fagsak som ikke har fått hendelsen før.
-     * Duplikatkontrollen og køleggingen skjer i samme transaksjon.
+     * Duplikatkontrollen og køleggingen skjer i samme transaksjon. Tasken kjører etter [VENTETID_FØR_HÅNDTERING].
      */
     @Transactional
     fun behandlePersonhendelse(
         personhendelse: Personhendelse,
-        publiseringsmåned: YearMonth,
     ) {
         // Antar at personident har alle identene personen har hatt, som for INST2-hendelser (ADR-0023).
         val fagsakPerson = fagsakPersonService.finnPerson(personidenter = personhendelse.personidenter) ?: return
@@ -38,7 +38,6 @@ class PersonhendelseService(
                 køleggHåndterPersonhendelseTaskHvisNyHendelseForFagsaken(
                     personhendelse = personhendelse,
                     fagsak = fagsak,
-                    publiseringsmåned = publiseringsmåned,
                 )
             }
     }
@@ -46,7 +45,6 @@ class PersonhendelseService(
     private fun køleggHåndterPersonhendelseTaskHvisNyHendelseForFagsaken(
         personhendelse: Personhendelse,
         fagsak: Fagsak,
-        publiseringsmåned: YearMonth,
     ) {
         val erNyHendelseForFagsaken = personhendelseRepository.lagreHvisNy(hendelseId = personhendelse.hendelseId, fagsakId = fagsak.id)
         if (!erNyHendelseForFagsaken) {
@@ -61,9 +59,13 @@ class PersonhendelseService(
                     hendelseId = personhendelse.hendelseId,
                     fagsakId = fagsak.id,
                     personhendelsetype = personhendelse.personhendelsetype,
-                    publiseringsmåned = publiseringsmåned,
                 ),
+                triggerTid = Instant.now().plus(VENTETID_FØR_HÅNDTERING),
             )
         logger.info("La task for personhendelse i kø: personhendelsetype={}, taskId={}", personhendelse.personhendelsetype, taskId)
+    }
+
+    companion object {
+        val VENTETID_FØR_HÅNDTERING: Duration = Duration.ofHours(1)
     }
 }
