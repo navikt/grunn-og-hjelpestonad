@@ -1,10 +1,8 @@
 package no.nav.grunn.og.hjelpestonad.oppdrag
 
 import no.nav.grunn.og.hjelpestonad.felles.sikkerhet.SikkerhetContext
-import no.nav.grunn.og.hjelpestonad.infrastruktur.exception.Feil
 import no.nav.grunn.og.hjelpestonad.tilgangskontroll.TilgangService
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
-import org.springframework.http.HttpStatus
 import org.springframework.security.access.prepost.PreAuthorize
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -37,23 +35,7 @@ class OppdragIverksettingController(
     ): OppdragIverksettingResponse {
         tilgangService.validerTilgangTilBehandling(behandlingId)
         val iverksettingsresultat = oppdragIverksettingService.iverksett(behandlingId, SikkerhetContext.hentSaksbehandler())
-        return when (iverksettingsresultat) {
-            Iverksettingsresultat.IngentingÅSende -> {
-                throw Feil("Behandlingen har ingen andeler å utbetale og ingen tidligere utbetaling å opphøre", HttpStatus.BAD_REQUEST)
-            }
-
-            is Iverksettingsresultat.IngenEndring -> {
-                lagResponse(behandlingId, iverksettingsresultat.oppdragResultat)
-            }
-
-            is Iverksettingsresultat.Sendt -> {
-                lagResponse(behandlingId, iverksettingsresultat.oppdragResultat)
-            }
-
-            is Iverksettingsresultat.AlleredeIverksatt -> {
-                lagResponse(behandlingId, iverksettingsresultat.oppdragResultat)
-            }
-        }
+        return lagResponse(behandlingId, iverksettingsresultat.oppdragResultat)
     }
 
     private fun lagResponse(

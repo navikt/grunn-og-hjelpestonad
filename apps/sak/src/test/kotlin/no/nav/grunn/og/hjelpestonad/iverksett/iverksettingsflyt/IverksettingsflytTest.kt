@@ -5,7 +5,6 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import no.nav.grunn.og.hjelpestonad.behandling.FerdigstillBehandlingTask
-import no.nav.grunn.og.hjelpestonad.oppdrag.Iverksettingsresultat
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import java.time.Duration
@@ -25,25 +24,21 @@ class IverksettingsflytTest {
     }
 
     @Test
-    fun `sendt oppdrag venter 30 sekunder før statusen hentes`() {
-        val iverksettingsresultat = Iverksettingsresultat.Sendt(oppdragResultat = mockk())
-
+    fun `iverksatt oppdrag venter 30 sekunder før statusen hentes`() {
         assertThat(
             hentNesteIverksettingstask(
                 fullførtTasktype = IverksettOppdragTask.TYPE.navn,
-                iverksettingsresultat = iverksettingsresultat,
+                erOppdragIverksatt = true,
             ),
         ).isEqualTo(NesteIverksettingstask(HentOppdragStatusTask.TYPE, ventetid = Duration.ofSeconds(30)))
     }
 
     @Test
-    fun `ingenting å sende går rett til journalføring`() {
-        val iverksettingsresultat = Iverksettingsresultat.IngentingÅSende
-
+    fun `oppdrag som ikke er iverksatt går rett til journalføring`() {
         assertThat(
             hentNesteIverksettingstask(
                 fullførtTasktype = IverksettOppdragTask.TYPE.navn,
-                iverksettingsresultat = iverksettingsresultat,
+                erOppdragIverksatt = false,
             ),
         ).isEqualTo(NesteIverksettingstask(JournalførVedtaksbrevTask.TYPE))
     }
@@ -81,7 +76,7 @@ class IverksettingsflytTest {
     }
 
     @Test
-    fun `manglende iverksettingsresultat avvises uten å opprette neste task`() {
+    fun `manglende erOppdragIverksatt avvises uten å opprette neste task`() {
         val kontekst =
             mockk<TaskKontekst<IverksettingTaskData>>(relaxed = true) {
                 every { task.type } returns IverksettOppdragTask.TYPE.navn
@@ -89,7 +84,7 @@ class IverksettingsflytTest {
 
         assertThatThrownBy { kontekst.opprettNesteIverksettingstask() }
             .isInstanceOf(IllegalStateException::class.java)
-            .hasMessage("Iverksettingsresultat mangler for tasktype=${IverksettOppdragTask.TYPE.navn}")
+            .hasMessage("erOppdragIverksatt mangler for tasktype=${IverksettOppdragTask.TYPE.navn}")
 
         verify(exactly = 0) { kontekst.opprettNesteTask<Any>(any(), any(), any(), any()) }
     }

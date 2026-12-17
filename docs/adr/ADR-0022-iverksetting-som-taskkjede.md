@@ -11,7 +11,7 @@ Rekkefølgen står ett sted: `hentNesteIverksettingstask` i
 task som kommer etter dem. Når en task er ferdig, kaller den
 `kontekst.opprettNesteIverksettingstask()`, og flyten velger neste task ut fra
 `kontekst.task.type`. Bare `IverksettOppdragTask` sender med
-`Iverksettingsresultat`, fordi resultatet avgjør neste task.
+`erOppdragIverksatt`, fordi det avgjør neste task.
 
 Behandlingen får status `FERDIGSTILT` først i siste task, etter at PDF,
 oppdrag, journalføring og distribusjon er fullført.
@@ -38,8 +38,8 @@ flowchart TD
 
     lagPdf --> iverksettOppdrag["IverksettOppdragTask"]
 
-    iverksettOppdrag -->|"Sendt eller AlleredeIverksatt"| hentStatus["HentOppdragStatusTask<br/>venter 30 s før første forsøk"]
-    iverksettOppdrag -->|"IngentingÅSende eller IngenEndring"| journalfør
+    iverksettOppdrag -->|"erOppdragIverksatt = true<br/>(Sendt eller AlleredeIverksatt)"| hentStatus["HentOppdragStatusTask<br/>venter 30 s før første forsøk"]
+    iverksettOppdrag -->|"erOppdragIverksatt = false<br/>(endrer ikke utbetaling eller IngenEndring)"| journalfør
 
     hentStatus -->|"KVITTERT_OK"| journalfør["JournalførVedtaksbrevTask<br/>toggle sak-journalfoer"]
     hentStatus -->|annen status: kaster og prøver<br/>på nytt i opptil 24 timer| hentStatus
@@ -72,8 +72,8 @@ svaret fra OS avgjør om vi går videre eller venter.
 - `hentNesteIverksettingstask` er en ren funksjon med én `when` over den
   fullførte tasktypen. Den sammenligner med taskenes `TYPE.navn` og returnerer
   `NesteIverksettingstask` med tasktype og ventetid. Etter `IverksettOppdragTask`
-  avgjør `Iverksettingsresultat.erResultatIverksatt()` om vi henter status eller
-  går rett til journalføring.
+  avgjør `erOppdragIverksatt` om vi henter status eller går rett til
+  journalføring.
 - Ukjente tasktyper og manglende resultat etter `IverksettOppdragTask` avvises
   som systemfeil før neste task opprettes.
 - Alle taskene i kjeden har samme payload, `IverksettingTaskData(behandlingId)`.
