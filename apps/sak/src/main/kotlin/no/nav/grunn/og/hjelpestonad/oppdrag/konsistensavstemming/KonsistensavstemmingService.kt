@@ -41,10 +41,10 @@ class KonsistensavstemmingService(
     fun erAvstemmingsplanOpprettet(transaksjonId: UUID): Boolean = konsistensavstemmingStatusRepository.erAvstemmingOpprettet(transaksjonId)
 
     @Transactional(readOnly = true)
-    fun lagAvstemmingsgrunnlagForBatch(forberedKonsistensavstemmingBatchTaskData: ForberedKonsistensavstemmingBatchTaskData): KonsistensavstemmingRequest {
-        val avstemmingstidspunkt = konsistensavstemmingStatusRepository.hentAvstemmingstidspunkt(forberedKonsistensavstemmingBatchTaskData.transaksjonId)
+    fun lagAvstemmingsgrunnlagForBatch(batch: KonsistensavstemmingBatchTaskData): KonsistensavstemmingRequest {
+        val avstemmingstidspunkt = konsistensavstemmingStatusRepository.hentAvstemmingstidspunkt(batch.transaksjonId)
         val avstemmingsdato = avstemmingstidspunkt.toLocalDate()
-        val behandlingIder = konsistensavstemmingStatusRepository.hentBehandlingIder(forberedKonsistensavstemmingBatchTaskData)
+        val behandlingIder = konsistensavstemmingStatusRepository.hentBehandlingIder(batch)
         val oppdragResultater = hentOgKontrollerOppdragResultatTilBehandlingIder(behandlingIder)
         val kildeBehandlingIder =
             oppdragResultater

@@ -20,7 +20,7 @@ import no.nav.grunn.og.hjelpestonad.fagsak.domain.FagsakPerson
 import no.nav.grunn.og.hjelpestonad.fagsak.domain.Personident
 import no.nav.grunn.og.hjelpestonad.fagsak.domain.StønadType
 import no.nav.grunn.og.hjelpestonad.infrastruktur.exception.Feil
-import no.nav.grunn.og.hjelpestonad.oppdrag.konsistensavstemming.ForberedKonsistensavstemmingBatchTaskData
+import no.nav.grunn.og.hjelpestonad.oppdrag.konsistensavstemming.KonsistensavstemmingBatchTaskData
 import no.nav.grunn.og.hjelpestonad.oppdrag.konsistensavstemming.KonsistensavstemmingService
 import no.nav.grunn.og.hjelpestonad.oppdrag.konsistensavstemming.KonsistensavstemmingStatus
 import no.nav.grunn.og.hjelpestonad.oppdrag.konsistensavstemming.KonsistensavstemmingStatusRepository
@@ -133,7 +133,7 @@ internal class OppdragResultatRepositoryTest : SpringContextTest() {
         val transaksjonId = UUID.randomUUID()
         konsistensavstemmingService.opprettAvstemmingsplan(transaksjonId, LocalDateTime.of(2025, 3, 1, 22, 0))
         val startTaskId = taskService.opprettIEgenTransaksjon(StartKonsistensavstemmingTask.TYPE, StartKonsistensavstemmingTaskData(transaksjonId), Instant.now().plusSeconds(3600)).verdi
-        val batch = ForberedKonsistensavstemmingBatchTaskData(transaksjonId, batchnummer = 1)
+        val batch = KonsistensavstemmingBatchTaskData(transaksjonId, batchnummer = 1)
         val konsistensavstemmingRequest = konsistensavstemmingService.lagAvstemmingsgrunnlagForBatch(batch)
 
         val avstemmingsperiode =
@@ -186,7 +186,7 @@ internal class OppdragResultatRepositoryTest : SpringContextTest() {
 
         val transaksjonId = UUID.randomUUID()
         konsistensavstemmingService.opprettAvstemmingsplan(transaksjonId, avstemmingstidspunkt)
-        val batch = ForberedKonsistensavstemmingBatchTaskData(transaksjonId, batchnummer = 1)
+        val batch = KonsistensavstemmingBatchTaskData(transaksjonId, batchnummer = 1)
         val konsistensavstemmingRequest = konsistensavstemmingService.lagAvstemmingsgrunnlagForBatch(batch)
 
         assertThat(konsistensavstemmingStatusRepository.hentBehandlingIder(batch)).containsExactly(innvilgetBehandling.id)

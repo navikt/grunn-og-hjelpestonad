@@ -34,7 +34,7 @@ class StartKonsistensavstemmingTask(
         batchnumre.forEach { batchnummer ->
             kontekst.opprettNesteTask(
                 TYPE.nesteKonsistensavstemmingTask(),
-                ForberedKonsistensavstemmingBatchTaskData(transaksjonId, batchnummer),
+                KonsistensavstemmingBatchTaskData(transaksjonId, batchnummer),
             )
         }
     }

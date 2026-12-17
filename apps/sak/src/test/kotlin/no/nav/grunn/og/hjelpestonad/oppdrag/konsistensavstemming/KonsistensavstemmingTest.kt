@@ -158,7 +158,7 @@ class KonsistensavstemmingTest {
                 andeler = setOf(utbetalingsandel.copy(tom = avstemmingsdato.minusDays(1))),
             )
         val behandlingIder = listOf(kildeBehandlingId, oppdragMedUtløptAndel.behandlingId)
-        val batch = ForberedKonsistensavstemmingBatchTaskData(UUID.randomUUID(), batchnummer = 1)
+        val batch = KonsistensavstemmingBatchTaskData(UUID.randomUUID(), batchnummer = 1)
         val oppdragResultatRepository = mockk<OppdragResultatRepository>()
         every { oppdragResultatRepository.findAllById(behandlingIder) } returns listOf(kildeOppdragResultat, oppdragMedUtløptAndel)
         every { oppdragResultatRepository.findAllById(setOf(kildeBehandlingId)) } returns listOf(kildeOppdragResultat)
@@ -191,8 +191,8 @@ class KonsistensavstemmingTest {
         val konsistensavstemmingService = mockk<KonsistensavstemmingService>()
         val behandlingIderPerBatchnummer = mapOf(1 to List(500) { UUID.randomUUID() }, 2 to listOf(UUID.randomUUID()))
         val konsistensavstemmingsplan = Konsistensavstemmingsplan(UUID.randomUUID(), avstemmingsdato.atTime(22, 0), behandlingIderPerBatchnummer)
-        val førsteBatch = ForberedKonsistensavstemmingBatchTaskData(konsistensavstemmingsplan.transaksjonId, batchnummer = 1)
-        val andreBatch = ForberedKonsistensavstemmingBatchTaskData(konsistensavstemmingsplan.transaksjonId, batchnummer = 2)
+        val førsteBatch = KonsistensavstemmingBatchTaskData(konsistensavstemmingsplan.transaksjonId, batchnummer = 1)
+        val andreBatch = KonsistensavstemmingBatchTaskData(konsistensavstemmingsplan.transaksjonId, batchnummer = 2)
         val førsteForespørsel = KonsistensavstemmingRequest("IT28", List(500) { utbetalingsoppdrag.copy(saksnummer = it.toString()) }, konsistensavstemmingsplan.avstemmingstidspunkt)
         val andreForespørsel = førsteForespørsel.copy(utbetalingsoppdrag = listOf(utbetalingsoppdrag.copy(saksnummer = "500")))
         every { konsistensavstemmingService.lagAvstemmingsgrunnlagForBatch(førsteBatch) } returns førsteForespørsel
@@ -210,8 +210,8 @@ class KonsistensavstemmingTest {
         every { konsistensavstemmingStatusService.fullførBatch(førsteBatch) } returns false
         every { konsistensavstemmingStatusService.fullførBatch(andreBatch) } returns true
 
-        val opprettedeBatcher = mutableListOf<ForberedKonsistensavstemmingBatchTaskData>()
-        val opprettedeSendinger = mutableListOf<SendKonsistensavstemmingBatchTaskData>()
+        val opprettedeBatcher = mutableListOf<KonsistensavstemmingBatchTaskData>()
+        val opprettedeSendinger = mutableListOf<KonsistensavstemmingBatchTaskData>()
         val avslutningsdata = slot<KonsistensavstemmingAvsluttData>()
         val produsent = mockk<TaskProdusent>()
         every { produsent.opprett(any(), ForberedKonsistensavstemmingBatchTask.TYPE, capture(opprettedeBatcher), any(), any()) } returns TaskId(1)
@@ -236,7 +236,7 @@ class KonsistensavstemmingTest {
 
         forberedBatchTask.utfor(TaskKontekst(mockk(), opprettedeBatcher[0], mockk(), produsent))
 
-        assertThat(opprettedeSendinger).containsExactly(SendKonsistensavstemmingBatchTaskData(førsteBatch))
+        assertThat(opprettedeSendinger).containsExactly(førsteBatch)
         verify(exactly = 1) { konsistensavstemmingStatusService.setKonsistensavstemmingBatchTilKlargjort(førsteBatch, førsteForespørsel) }
         verify(exactly = 0) { oppdragClient.konsistensavstem(any(), false, false, any()) }
 
@@ -250,10 +250,7 @@ class KonsistensavstemmingTest {
 
         forberedBatchTask.utfor(TaskKontekst(mockk(), opprettedeBatcher[1], mockk(), produsent))
 
-        assertThat(opprettedeSendinger).containsExactly(
-            SendKonsistensavstemmingBatchTaskData(førsteBatch),
-            SendKonsistensavstemmingBatchTaskData(andreBatch),
-        )
+        assertThat(opprettedeSendinger).containsExactly(førsteBatch, andreBatch)
         verify(exactly = 1) { konsistensavstemmingStatusService.setKonsistensavstemmingBatchTilKlargjort(andreBatch, andreForespørsel) }
 
         sendBatchTask.utfor(TaskKontekst(mockk(), opprettedeSendinger[1], mockk(), produsent))
@@ -307,20 +304,20 @@ class KonsistensavstemmingTest {
     fun `sendefeil stopper uten sluttmelding eller automatisk nytt forsøk`() {
         val oppdragClient = mockk<OppdragClient>(relaxed = true)
         every { oppdragClient.konsistensavstem(any(), false, false, any()) } throws IllegalStateException("Ukjent leveringsstatus")
-        val forberedKonsistensavstemmingBatchTaskData = ForberedKonsistensavstemmingBatchTaskData(UUID.randomUUID(), batchnummer = 1)
+        val batch = KonsistensavstemmingBatchTaskData(UUID.randomUUID(), batchnummer = 1)
         val konsistensavstemmingRequest = KonsistensavstemmingRequest("IT28", listOf(utbetalingsoppdrag), avstemmingsdato.atTime(22, 0))
         val produsent = mockk<TaskProdusent>(relaxed = true)
-        val kontekst = TaskKontekst(mockk(), SendKonsistensavstemmingBatchTaskData(forberedKonsistensavstemmingBatchTaskData), mockk(), produsent)
+        val kontekst = TaskKontekst(mockk(), batch, mockk(), produsent)
         val konsistensavstemmingStatusService = mockk<KonsistensavstemmingStatusService>(relaxed = true)
         every { konsistensavstemmingStatusService.hentOgLåsBatchstatusForSending(any()) } returns KonsistensavstemmingBatchStatus.KLARGJORT
-        every { konsistensavstemmingStatusService.hentAvstemmingsgrunnlag(forberedKonsistensavstemmingBatchTaskData) } returns konsistensavstemmingRequest
+        every { konsistensavstemmingStatusService.hentAvstemmingsgrunnlag(batch) } returns konsistensavstemmingRequest
         val sendKonsistensavstemmingBatchTask = SendKonsistensavstemmingBatchTask(oppdragClient, konsistensavstemmingStatusService)
 
         assertThatThrownBy { sendKonsistensavstemmingBatchTask.utfor(kontekst) }
             .isInstanceOf(IllegalStateException::class.java)
             .hasMessage("Ukjent leveringsstatus")
 
-        verify(exactly = 1) { oppdragClient.konsistensavstem(konsistensavstemmingRequest, false, false, forberedKonsistensavstemmingBatchTaskData.transaksjonId) }
+        verify(exactly = 1) { oppdragClient.konsistensavstem(konsistensavstemmingRequest, false, false, batch.transaksjonId) }
         verify(exactly = 0) { oppdragClient.konsistensavstem(any(), false, true, any()) }
         verify { produsent wasNot Called }
         verify(exactly = 0) { konsistensavstemmingStatusService.fullførBatch(any()) }
@@ -350,8 +347,8 @@ class KonsistensavstemmingTest {
     @Test
     fun `batcher uten data stopper uten datasending eller sluttmelding`() {
         val konsistensavstemmingsplan = Konsistensavstemmingsplan(UUID.randomUUID(), avstemmingsdato.atTime(22, 0), mapOf(1 to listOf(kildeBehandlingId), 2 to listOf(UUID.randomUUID())))
-        val førsteBatch = ForberedKonsistensavstemmingBatchTaskData(konsistensavstemmingsplan.transaksjonId, batchnummer = 1)
-        val nesteBatch = ForberedKonsistensavstemmingBatchTaskData(konsistensavstemmingsplan.transaksjonId, batchnummer = 2)
+        val førsteBatch = KonsistensavstemmingBatchTaskData(konsistensavstemmingsplan.transaksjonId, batchnummer = 1)
+        val nesteBatch = KonsistensavstemmingBatchTaskData(konsistensavstemmingsplan.transaksjonId, batchnummer = 2)
         val konsistensavstemmingService = mockk<KonsistensavstemmingService>()
         val tomForespørsel = KonsistensavstemmingRequest("IT28", emptyList(), konsistensavstemmingsplan.avstemmingstidspunkt)
         every { konsistensavstemmingService.lagAvstemmingsgrunnlagForBatch(førsteBatch) } returns tomForespørsel
@@ -402,7 +399,7 @@ class KonsistensavstemmingTest {
         every { konsistensavstemmingStatusService.hentOgLåsBatchstatusForSending(any()) } returns KonsistensavstemmingBatchStatus.KLARGJORT
         val fullførteBatcher = mutableSetOf<Int>()
         every { konsistensavstemmingStatusService.fullførBatch(any()) } answers {
-            fullførteBatcher.add(firstArg<ForberedKonsistensavstemmingBatchTaskData>().batchnummer)
+            fullførteBatcher.add(firstArg<KonsistensavstemmingBatchTaskData>().batchnummer)
             fullførteBatcher.size == konsistensavstemmingsplan.behandlingIderPerBatch.size
         }
         val produsent = mockk<TaskProdusent>(relaxed = true)

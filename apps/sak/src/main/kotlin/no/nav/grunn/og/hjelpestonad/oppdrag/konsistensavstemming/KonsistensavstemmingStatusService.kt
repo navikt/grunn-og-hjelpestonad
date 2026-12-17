@@ -18,20 +18,20 @@ class KonsistensavstemmingStatusService(
 
     fun markerStartet(transaksjonId: UUID) = konsistensavstemmingStatusRepository.oppdaterAvstemming(transaksjonId, KonsistensavstemmingStatus.STARTET)
 
-    fun hentOgLåsBatchstatusForKlargjøring(batch: ForberedKonsistensavstemmingBatchTaskData): KonsistensavstemmingBatchStatus {
+    fun hentOgLåsBatchstatusForKlargjøring(batch: KonsistensavstemmingBatchTaskData): KonsistensavstemmingBatchStatus {
         konsistensavstemmingStatusRepository.hentOgLåsAvstemming(batch.transaksjonId)
         return konsistensavstemmingStatusRepository.hentOgLåsBatch(batch)
     }
 
     fun setKonsistensavstemmingBatchTilKlargjort(
-        batch: ForberedKonsistensavstemmingBatchTaskData,
+        batch: KonsistensavstemmingBatchTaskData,
         konsistensavstemmingRequest: KonsistensavstemmingRequest,
     ) = konsistensavstemmingStatusRepository.setKonsistensavstemmingBatchTilKlargjort(batch, konsistensavstemmingRequest)
 
-    fun hentAvstemmingsgrunnlag(batch: ForberedKonsistensavstemmingBatchTaskData) = konsistensavstemmingStatusRepository.hentAvstemmingsgrunnlag(batch)
+    fun hentAvstemmingsgrunnlag(batch: KonsistensavstemmingBatchTaskData) = konsistensavstemmingStatusRepository.hentAvstemmingsgrunnlag(batch)
 
     // Låsen holdes gjennom sendingen. Mottakerens mellomlagring får dermed én datasending om gangen.
-    fun hentOgLåsBatchstatusForSending(batch: ForberedKonsistensavstemmingBatchTaskData): KonsistensavstemmingBatchStatus {
+    fun hentOgLåsBatchstatusForSending(batch: KonsistensavstemmingBatchTaskData): KonsistensavstemmingBatchStatus {
         val avstemmingsstatus = konsistensavstemmingStatusRepository.hentOgLåsAvstemming(batch.transaksjonId)
         check(avstemmingsstatus != KonsistensavstemmingStatus.OPPRETTET) { "Konsistensavstemming er ikke startet" }
         val batchstatus = konsistensavstemmingStatusRepository.hentOgLåsBatch(batch)
@@ -39,7 +39,7 @@ class KonsistensavstemmingStatusService(
         return batchstatus
     }
 
-    fun fullførBatch(batch: ForberedKonsistensavstemmingBatchTaskData): Boolean {
+    fun fullførBatch(batch: KonsistensavstemmingBatchTaskData): Boolean {
         konsistensavstemmingStatusRepository.hentOgLåsAvstemming(batch.transaksjonId)
         konsistensavstemmingStatusRepository.fullførBatch(batch)
         return konsistensavstemmingStatusRepository.erAlleBatcherFullført(batch.transaksjonId)

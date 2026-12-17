@@ -13,14 +13,15 @@ import kotlin.time.Duration
 class SendKonsistensavstemmingBatchTask(
     private val oppdragClient: OppdragClient,
     private val konsistensavstemmingStatusService: KonsistensavstemmingStatusService,
-) : TaskStep<SendKonsistensavstemmingBatchTaskData> {
+) : TaskStep<KonsistensavstemmingBatchTaskData> {
+    private val logger = LoggerFactory.getLogger(SendKonsistensavstemmingBatchTask::class.java)
     override val type = TYPE
 
     // Undersøk usikker leveringsstatus før manuell omkjøring. Reaper kan fortsatt gjenopprette etter krasj, se ADR-0019.
     override val retry = RetryPolicy(maxAntallFeil = 1, backoff = { Duration.ZERO })
 
-    override fun utfor(kontekst: TaskKontekst<SendKonsistensavstemmingBatchTaskData>) {
-        val konsistensavstemmingBatchData = kontekst.payload.batch
+    override fun utfor(kontekst: TaskKontekst<KonsistensavstemmingBatchTaskData>) {
+        val konsistensavstemmingBatchData = kontekst.payload
         val batchstatus = konsistensavstemmingStatusService.hentOgLåsBatchstatusForSending(konsistensavstemmingBatchData)
         if (batchstatus == KonsistensavstemmingBatchStatus.FULLFØRT) return
         val konsistensavstemmingRequest = konsistensavstemmingStatusService.hentAvstemmingsgrunnlag(konsistensavstemmingBatchData)
@@ -42,11 +43,6 @@ class SendKonsistensavstemmingBatchTask(
     }
 
     companion object {
-        val TYPE = lagTaskType<SendKonsistensavstemmingBatchTaskData>("konsistensavstemming")
-        private val logger = LoggerFactory.getLogger(SendKonsistensavstemmingBatchTask::class.java)
+        val TYPE = lagTaskType<KonsistensavstemmingBatchTaskData>("konsistensavstemming")
     }
 }
-
-data class SendKonsistensavstemmingBatchTaskData(
-    val batch: ForberedKonsistensavstemmingBatchTaskData,
-)

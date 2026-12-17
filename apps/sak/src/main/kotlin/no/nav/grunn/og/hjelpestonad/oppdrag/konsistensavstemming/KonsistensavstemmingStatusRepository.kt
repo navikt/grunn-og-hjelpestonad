@@ -57,7 +57,7 @@ class KonsistensavstemmingStatusRepository(
             mapOf("transaksjonId" to transaksjonId),
         ) { rad, _ -> rad.getInt("batchnummer") }
 
-    fun hentBehandlingIder(batch: ForberedKonsistensavstemmingBatchTaskData): List<UUID> =
+    fun hentBehandlingIder(batch: KonsistensavstemmingBatchTaskData): List<UUID> =
         jdbcTemplate
             .query(
                 """
@@ -89,7 +89,7 @@ class KonsistensavstemmingStatusRepository(
             ) { rad, _ -> KonsistensavstemmingStatus.valueOf(rad.getString("status")) }
             .single()
 
-    fun hentOgLåsBatch(batch: ForberedKonsistensavstemmingBatchTaskData): KonsistensavstemmingBatchStatus =
+    fun hentOgLåsBatch(batch: KonsistensavstemmingBatchTaskData): KonsistensavstemmingBatchStatus =
         jdbcTemplate
             .query(
                 "SELECT status FROM konsistensavstemming_batch WHERE transaksjon_id = :transaksjonId AND batchnummer = :batchnummer FOR UPDATE",
@@ -109,7 +109,7 @@ class KonsistensavstemmingStatusRepository(
         ) { "Mangler konsistensavstemming id=$transaksjonId" }
     }
 
-    fun hentAvstemmingsgrunnlag(batch: ForberedKonsistensavstemmingBatchTaskData): KonsistensavstemmingRequest =
+    fun hentAvstemmingsgrunnlag(batch: KonsistensavstemmingBatchTaskData): KonsistensavstemmingRequest =
         checkNotNull(
             jdbcTemplate
                 .query(
@@ -124,7 +124,7 @@ class KonsistensavstemmingStatusRepository(
             .let { objectMapper.readValue(it, KonsistensavstemmingRequest::class.java) }
 
     fun setKonsistensavstemmingBatchTilKlargjort(
-        batch: ForberedKonsistensavstemmingBatchTaskData,
+        batch: KonsistensavstemmingBatchTaskData,
         konsistensavstemmingRequest: KonsistensavstemmingRequest,
     ) {
         check(
@@ -143,7 +143,7 @@ class KonsistensavstemmingStatusRepository(
         ) { "Mangler konsistensavstemmingsbatch id=${batch.transaksjonId} batchnummer=${batch.batchnummer}" }
     }
 
-    fun fullførBatch(batch: ForberedKonsistensavstemmingBatchTaskData) {
+    fun fullførBatch(batch: KonsistensavstemmingBatchTaskData) {
         check(
             jdbcTemplate.update(
                 """
