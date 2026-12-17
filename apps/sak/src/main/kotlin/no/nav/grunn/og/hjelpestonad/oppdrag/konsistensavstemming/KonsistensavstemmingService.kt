@@ -44,9 +44,9 @@ class KonsistensavstemmingService(
         val avstemmingstidspunkt = konsistensavstemmingStatusRepository.hentAvstemmingstidspunkt(forberedKonsistensavstemmingBatchTaskData.transaksjonId)
         val avstemmingsdato = avstemmingstidspunkt.toLocalDate()
         val behandlingIder = konsistensavstemmingStatusRepository.hentBehandlingIder(forberedKonsistensavstemmingBatchTaskData)
-        val sisteOppdragPerFagsak = hentOgKontrollerOppdragTilBatch(behandlingIder)
+        val oppdragTilBehandlingIder = hentOgKontrollerOppdragTilBehandlingIder(behandlingIder)
         val kildeBehandlingIder =
-            sisteOppdragPerFagsak
+            oppdragTilBehandlingIder
                 .flatMap { it.andeler }
                 .filter { (it.tom == null || !it.tom.isBefore(avstemmingsdato)) && it.beløp != 0 }
                 .map { it.kildeBehandlingId }
@@ -54,14 +54,14 @@ class KonsistensavstemmingService(
         val kildeOppdragPerBehandlingId = oppdragResultatRepository.findAllById(kildeBehandlingIder).associateBy { it.behandlingId }
         val utbetalingsoppdrag =
             lagOgKontrollerAvstemmingsoppdrag(
-                sisteOppdragPerFagsak = sisteOppdragPerFagsak,
+                oppdragResultatForBehandlingIder = oppdragTilBehandlingIder,
                 kildeOppdragPerBehandlingId = kildeOppdragPerBehandlingId,
                 avstemmingsdato = avstemmingsdato,
             )
         return KonsistensavstemmingRequest(GrunnOgHjelpFagsystem.IT28.kode, utbetalingsoppdrag, avstemmingstidspunkt)
     }
 
-    private fun hentOgKontrollerOppdragTilBatch(behandlingIder: List<UUID>): List<OppdragResultat> {
+    private fun hentOgKontrollerOppdragTilBehandlingIder(behandlingIder: List<UUID>): List<OppdragResultat> {
         val oppdragPerBehandlingId = oppdragResultatRepository.findAllById(behandlingIder).associateBy { it.behandlingId }
         return behandlingIder.map { behandlingId ->
             checkNotNull(oppdragPerBehandlingId[behandlingId]) { "Mangler oppdrag i avstemmingsbatch for behandling=$behandlingId" }
@@ -69,16 +69,16 @@ class KonsistensavstemmingService(
     }
 
     private fun lagOgKontrollerAvstemmingsoppdrag(
-        sisteOppdragPerFagsak: List<OppdragResultat>,
+        oppdragResultatForBehandlingIder: List<OppdragResultat>,
         kildeOppdragPerBehandlingId: Map<UUID, OppdragResultat>,
         avstemmingsdato: LocalDate,
     ): List<Utbetalingsoppdrag> {
         val utbetalingsoppdrag =
-            sisteOppdragPerFagsak.mapNotNull { sisteOppdragResultat ->
+            oppdragResultatForBehandlingIder.mapNotNull { oppdragResultat ->
                 lagKonsistensavstemmingsoppdrag(
-                    sisteOppdragResultat,
+                    oppdragResultat,
                     kildeOppdragPerBehandlingId,
-                    fagsakService.hentAktivIdent(sisteOppdragResultat.fagsakId),
+                    fagsakService.hentAktivIdent(oppdragResultat.fagsakId),
                     avstemmingsdato,
                 )
             }
