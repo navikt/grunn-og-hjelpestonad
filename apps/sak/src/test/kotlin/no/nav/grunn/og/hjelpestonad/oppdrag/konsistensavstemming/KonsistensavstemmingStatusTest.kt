@@ -92,6 +92,26 @@ class KonsistensavstemmingStatusTest : SpringContextTest() {
         verify(exactly = 1) { oppdragClient.konsistensavstem(any(), false, true, konsistensavstemmingsplan.transaksjonId) }
     }
 
+    @Test
+    fun `avslutning uten neste dato feiler før sluttmeldingen sendes`() {
+        val konsistensavstemmingsplan = konsistensavstemmingsplan(antallBatcher = 1).copy(avstemmingstidspunkt = LocalDateTime.of(2027, 1, 7, 22, 0))
+        opprettOgStart(konsistensavstemmingsplan)
+        sendBatch(KonsistensavstemmingBatchTaskData(konsistensavstemmingsplan.transaksjonId, batchnummer = 1))
+        val avsluttKonsistensavstemmingTask = avsluttTaskMedReellPlanlegging()
+
+        assertThatThrownBy {
+            taskRepository.iEgenTransaksjon { transaksjon ->
+                avsluttKonsistensavstemmingTask.utfor(kontekst(transaksjon, KonsistensavstemmingAvsluttData(konsistensavstemmingsplan.transaksjonId)))
+            }
+        }.isInstanceOf(TaskStegFeiletException::class.java)
+
+        taskRepository.iEgenTransaksjon {
+            assertThat(konsistensavstemmingStatusRepository.hentOgLåsAvstemming(konsistensavstemmingsplan.transaksjonId)).isEqualTo(KonsistensavstemmingStatus.STARTET)
+        }
+        assertThat(antallTasker(LagKonsistensavstemmingsplanTask.TYPE.navn)).isZero()
+        verify(exactly = 0) { oppdragClient.konsistensavstem(any(), false, true, any()) }
+    }
+
     private fun avsluttTaskMedReellPlanlegging() =
         AvsluttKonsistensavstemmingTask(
             oppdragClient = oppdragClient,

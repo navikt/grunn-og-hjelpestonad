@@ -19,7 +19,7 @@ prosesseringsrollen. Vellykket aktivering gir `204 No Content`.
 Endepunktet skal senere begrenses til forvaltere. Inntil da gjelder prosesseringsrollen.
 
 Aktiveringen oppretter bare første kommende plan-task med triggertid klokken 22 på datoen.
-Etter fullført avstemming leser avslutnings-tasken datolisten på nytt og oppretter én ny plan-task
+Når alle batchene er fullført, leser avslutnings-tasken datolisten på nytt og oppretter én ny plan-task
 for den første datoen som er større enn den fullførte avstemmingsdatoen.
 Nye og endrede fremtidige datoer fanges dermed opp uten ny aktivering. En task som allerede er
 opprettet, beholder avstemmingstidspunktet i payloaden og sin triggertid, også hvis datoen fjernes
@@ -32,12 +32,12 @@ erstattes med 2028-datoene når siste 2027-kjøring er opprettet og ingen andre 
 
 Planleggingen leser siste planlagte dato fra plan-taskenes payload i `prosessering_task`.
 Taskhistorikken må beholdes for at kontrollen av tidligere aktivering skal fungere. Taskene beholdes
-ved omstart. Det er ingen scheduler eller ventende kontrolltask. Listen må utvides før siste
-kjøring fullføres, ellers stopper kjeden.
+ved omstart. Det er ingen scheduler eller ventende kontrolltask. Hvis ingen senere kjøring er
+planlagt og datolisten ikke har en senere dato, feiler avslutnings-tasken før den sender sluttmeldingen.
 Ved første aktivering utelates passerte kjøretidspunkter. Hvis ingen kommende datoer finnes,
 svarer endepunktet med `409 Conflict`. Aktivering av en kjede som allerede er startet, gjør ingenting.
-Hvis kjeden har avsluttet fordi den gikk tom for datoer, starter den ikke igjen ved deploy av nye
-datoer eller et nytt aktiveringskall. Taskhistorikken viser fortsatt at kjeden tidligere er aktivert.
+Hvis avslutnings-tasken feilet fordi datolisten var tom for senere datoer, må den kjøres på nytt
+etter at nye datoer er deployet.
 
 ### Påminnelse om nye datoer
 
@@ -89,12 +89,14 @@ flowchart TD
     P --> Q{"Er alle batcher fullført?"}
     Q -- Nei --> R["Vent på resterende batcher"]
     Q -- Ja --> S["Opprett avslutnings-task"]
-    S --> T["Send avsluttmelding til Oppdrag"]
-    T --> U["Marker avstemmingen FULLFØRT"]
-    U --> Y{"Finnes en dato etter fullført dato<br/>i gjeldende datoliste?"}
-    Y -- Ja --> Z["Opprett neste plan-task<br/>i samme transaksjon som fullføringen"]
+    S --> V{"Er neste kjøring allerede planlagt?"}
+    V -- Ja --> U["Marker avstemmingen FULLFØRT"]
+    V -- Nei --> Y{"Finnes en senere dato i datolisten?"}
+    Y -- Ja --> Z["Opprett neste plan-task i samme transaksjon"]
+    Z --> U
     Z --> I
-    Y -- Nei --> SLUTT["Kjeden er avsluttet"]
+    U --> T["Send avsluttmelding til Oppdrag"]
+    Y -- Nei --> SLUTT["Stopp avslutnings-tasken med feil"]
 ```
 
 Feil før commit ruller tilbake taskopprettelsen. Aktiveringskallet kan
@@ -133,11 +135,10 @@ KonsistensavstemmingPlanleggingService.opprettTaskForDato(avstemmingsdato)
 4. **Send batchen.** Sende-tasken leser grunnlaget fra batchraden. Etter vellykket svar markerer den
     batchen som `FULLFØRT` og fjerner det lagrede grunnlaget. Batchen som fullfører sist, oppretter
     avslutnings-tasken.
-5. **Avslutt.** Avslutnings-tasken bruker `transaksjonId` til å kontrollere at alle batcher er fullført
-     og hente avstemmingstidspunktet. Den sender en tom forespørsel med `sendAvsluttmelding = true`,
-     markerer kjøringen som `FULLFØRT` og oppretter neste kjøring fra gjeldende datoliste.
-     Taskopprettelse og lokal fullføring
-    skjer i samme transaksjon.
+5. **Avslutt.** Avslutnings-tasken kontrollerer at alle batcher er fullført og henter avstemmingstidspunktet.
+     Den planlegger neste kjøring hvis den ikke allerede er planlagt. Finnes det ingen senere dato,
+     feiler tasken. Ellers markerer den kjøringen som `FULLFØRT` og sender en tom forespørsel med
+     `sendAvsluttmelding = true`. Taskopprettelsen og den lokale fullføringen skjer i samme transaksjon.
 
 En plan uten batcher avvises før status lagres og start-tasken opprettes. En batch uten
 avstemmingsoppdrag stopper forberedelses-tasken uten å fullføre batchen eller opprette avslutnings-tasken.

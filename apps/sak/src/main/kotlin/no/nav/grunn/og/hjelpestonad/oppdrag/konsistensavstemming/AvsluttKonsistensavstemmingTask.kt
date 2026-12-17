@@ -26,14 +26,14 @@ class AvsluttKonsistensavstemmingTask(
         if (avstemmingsstatus == KonsistensavstemmingStatus.FULLFØRT) return
         konsistensavstemmingStatusService.kontrollerAtAlleBatcherErFullført(konsistensavstemmingAvsluttData.transaksjonId)
         val avstemmingstidspunkt = konsistensavstemmingStatusService.hentAvstemmingstidspunkt(konsistensavstemmingAvsluttData.transaksjonId)
+        konsistensavstemmingPlanleggingService.opprettNesteKjøring(avstemmingstidspunkt.toLocalDate())
+        konsistensavstemmingStatusService.markerAvstemmingFullført(konsistensavstemmingAvsluttData.transaksjonId)
         oppdragClient.konsistensavstem(
             KonsistensavstemmingRequest(GrunnOgHjelpFagsystem.IT28.kode, emptyList(), avstemmingstidspunkt),
             sendStartmelding = false,
             sendAvsluttmelding = true,
             transaksjonId = konsistensavstemmingAvsluttData.transaksjonId,
         )
-        konsistensavstemmingStatusService.markerAvstemmingFullført(konsistensavstemmingAvsluttData.transaksjonId)
-        konsistensavstemmingPlanleggingService.opprettNesteKjøring(avstemmingstidspunkt.toLocalDate())
         logger.info("Fullført konsistensavstemming id=${konsistensavstemmingAvsluttData.transaksjonId}")
     }
 

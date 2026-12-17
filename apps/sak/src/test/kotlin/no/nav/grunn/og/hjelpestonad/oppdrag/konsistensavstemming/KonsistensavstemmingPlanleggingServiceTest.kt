@@ -69,10 +69,12 @@ class KonsistensavstemmingPlanleggingServiceTest {
     }
 
     @Test
-    fun `siste dato avslutter kjeden uten ny task`() {
+    fun `siste dato gir feil når neste kjøring ikke er planlagt`() {
         every { konsistensavstemmingPlanleggingRepository.hentSistePlanlagteAvstemmingsdato() } returns avstemmingsdatoer.last()
 
-        planleggingService("2027-02-02T22:00:00Z").opprettNesteKjøring(avstemmingsdatoer.last())
+        assertThatThrownBy { planleggingService("2027-02-02T22:00:00Z").opprettNesteKjøring(avstemmingsdatoer.last()) }
+            .isInstanceOf(IllegalStateException::class.java)
+            .hasMessage("Ingen konsistensavstemmingsdato er definert etter 2027-02-02")
 
         verify { taskService wasNot Called }
     }

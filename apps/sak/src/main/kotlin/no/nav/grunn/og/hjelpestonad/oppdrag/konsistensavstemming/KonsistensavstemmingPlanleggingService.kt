@@ -31,7 +31,10 @@ class KonsistensavstemmingPlanleggingService(
     fun opprettNesteKjøring(fullførtAvstemmingsdato: LocalDate) {
         val sistePlanlagteAvstemmingsdato = konsistensavstemmingPlanleggingRepository.hentSistePlanlagteAvstemmingsdato()
         if (sistePlanlagteAvstemmingsdato != null && sistePlanlagteAvstemmingsdato.isAfter(fullførtAvstemmingsdato)) return
-        val nesteAvstemmingsdato = finnNesteKonsistensavstemmingsdato(fullførtAvstemmingsdato, avstemmingsdatoer) ?: return
+        val nesteAvstemmingsdato =
+            checkNotNull(finnNesteKonsistensavstemmingsdato(fullførtAvstemmingsdato, avstemmingsdatoer)) {
+                "Ingen konsistensavstemmingsdato er definert etter $fullførtAvstemmingsdato"
+            }
         opprettTaskForDato(nesteAvstemmingsdato)
     }
 
