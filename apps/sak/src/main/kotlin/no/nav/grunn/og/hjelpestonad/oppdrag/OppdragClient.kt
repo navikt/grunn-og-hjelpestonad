@@ -6,6 +6,7 @@ import no.nav.grunn.og.hjelpestonad.infrastruktur.http.Ressurs
 import no.nav.grunn.og.hjelpestonad.infrastruktur.http.VellykketSvar
 import no.nav.grunn.og.hjelpestonad.infrastruktur.http.kallEksternTjenesteMedRessurs
 import no.nav.grunn.og.hjelpestonad.oppdrag.grensesnittavstemming.GrensesnittavstemmingRequest
+import no.nav.grunn.og.hjelpestonad.oppdrag.konsistensavstemming.KonsistensavstemmingRequest
 import no.nav.grunn.og.hjelpestonad.texas.TexasClient
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.http.HttpStatus
@@ -15,6 +16,7 @@ import org.springframework.web.client.RestClient
 import org.springframework.web.client.RestClientResponseException
 import org.springframework.web.client.body
 import tools.jackson.databind.JsonNode
+import java.util.UUID
 
 /**
  * Klient mot `familie-oppdrag-backend` (teamfamilie), som sender videre til Oppdragsystemet (OS).
@@ -80,6 +82,20 @@ class OppdragClient(
             path = GRENSESNITTAVSTEMMING_PATH,
             body = grensesnittavstemmingRequest,
             handling = "Grensesnittavstemming mot oppdrag",
+            token = Token.APP,
+        ) { }
+    }
+
+    fun konsistensavstem(
+        konsistensavstemmingRequest: KonsistensavstemmingRequest,
+        sendStartmelding: Boolean,
+        sendAvsluttmelding: Boolean,
+        transaksjonId: UUID,
+    ) {
+        post<String, Unit>(
+            path = "/api/konsistensavstemming?sendStartmelding=$sendStartmelding&sendAvsluttmelding=$sendAvsluttmelding&transaksjonId=$transaksjonId",
+            body = konsistensavstemmingRequest,
+            handling = "Konsistensavstemming mot oppdrag",
             token = Token.APP,
         ) { }
     }

@@ -11,6 +11,7 @@ import org.springframework.data.relational.core.mapping.MappedCollection
 import org.springframework.data.relational.core.mapping.Table
 import org.springframework.stereotype.Repository
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.util.UUID
 
 /** Status på oppdraget. Verdiene fra OS er navnene på `OppdragStatus` i familie-kontrakter. */
@@ -58,6 +59,41 @@ data class Utbetalingsandel(
 interface OppdragResultatRepository :
     RepositoryInterface<OppdragResultat, UUID>,
     InsertUpdateRepository<OppdragResultat> {
+    /** Velger siste oppdrag før andelene filtreres, slik at et fullt opphør ikke gir treff på et eldre oppdrag. */
+    @Query(
+        """
+        SELECT siste_oppdrag_resultat_paa_fagsak.behandling_id FROM (
+            SELECT DISTINCT ON (fagsak_id) fagsak_id, behandling_id FROM oppdrag_resultat
+            WHERE opprettet_tid <= :avstemmingstidspunkt
+            ORDER BY fagsak_id, opprettet_tid DESC
+        ) siste_oppdrag_resultat_paa_fagsak
+        WHERE EXISTS (
+            SELECT 1 FROM utbetalingsandel
+            WHERE behandling_id = siste_oppdrag_resultat_paa_fagsak.behandling_id
+              AND belop <> 0
+              AND (tom IS NULL OR tom >= CAST(:avstemmingstidspunkt AS DATE))
+        )
+        ORDER BY siste_oppdrag_resultat_paa_fagsak.fagsak_id
+        """,
+    )
+    fun finnBehandlingerMedLøpendeOppdragOpprettetFørAvstemming(avstemmingstidspunkt: LocalDateTime): List<UUID>
+
+    @Query(
+        """
+        SELECT EXISTS (
+            SELECT 1 FROM (
+                SELECT DISTINCT ON (fagsak_id) status FROM oppdrag_resultat
+                WHERE opprettet_tid <= :avstemmingstidspunkt
+                ORDER BY fagsak_id, opprettet_tid DESC
+            ) siste WHERE status NOT IN (:ferdigeStatuser)
+        )
+        """,
+    )
+    fun harUavklarteOppdragTilAvstemming(
+        avstemmingstidspunkt: LocalDateTime,
+        ferdigeStatuser: Set<String>,
+    ): Boolean
+
     /**
      * Status på siste oppdrag på fagsaken, eller `null` når fagsaken ikke har noe oppdrag. Brukes til å stoppe et nytt
      * oppdrag til det forrige er kvittert. Fjernes når behandlingen først blir `FERDIGSTILT` ved `KVITTERT_OK`.
