@@ -23,10 +23,10 @@ class KonsistensavstemmingStatusService(
         return konsistensavstemmingStatusRepository.hentOgLåsBatch(batch)
     }
 
-    fun klargjørBatch(
+    fun setKonsistensavstemmingBatchTilKlargjort(
         batch: ForberedKonsistensavstemmingBatchTaskData,
         konsistensavstemmingRequest: KonsistensavstemmingRequest,
-    ) = konsistensavstemmingStatusRepository.klargjørBatch(batch, konsistensavstemmingRequest)
+    ) = konsistensavstemmingStatusRepository.setKonsistensavstemmingBatchTilKlargjort(batch, konsistensavstemmingRequest)
 
     fun hentAvstemmingsgrunnlag(batch: ForberedKonsistensavstemmingBatchTaskData) = konsistensavstemmingStatusRepository.hentAvstemmingsgrunnlag(batch)
 

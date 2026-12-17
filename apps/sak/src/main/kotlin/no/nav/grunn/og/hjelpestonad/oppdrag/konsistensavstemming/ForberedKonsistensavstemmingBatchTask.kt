@@ -21,7 +21,7 @@ class ForberedKonsistensavstemmingBatchTask(
         check(konsistensavstemmingRequest.utbetalingsoppdrag.isNotEmpty()) {
             "Konsistensavstemmingsbatch kan ikke være uten data"
         }
-        konsistensavstemmingStatusService.klargjørBatch(batch, konsistensavstemmingRequest)
+        konsistensavstemmingStatusService.setKonsistensavstemmingBatchTilKlargjort(batch, konsistensavstemmingRequest)
         kontekst.opprettNesteTask(TYPE.nesteKonsistensavstemmingTask(), SendKonsistensavstemmingBatchTaskData(batch))
     }
 

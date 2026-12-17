@@ -123,7 +123,7 @@ class KonsistensavstemmingStatusRepository(
         ) { "Mangler avstemmingsgrunnlag id=${batch.transaksjonId} batchnummer=${batch.batchnummer}" }
             .let { objectMapper.readValue(it, KonsistensavstemmingRequest::class.java) }
 
-    fun klargjørBatch(
+    fun setKonsistensavstemmingBatchTilKlargjort(
         batch: ForberedKonsistensavstemmingBatchTaskData,
         konsistensavstemmingRequest: KonsistensavstemmingRequest,
     ) {

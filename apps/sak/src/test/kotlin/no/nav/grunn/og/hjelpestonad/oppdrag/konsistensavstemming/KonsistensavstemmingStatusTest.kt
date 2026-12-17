@@ -192,7 +192,7 @@ class KonsistensavstemmingStatusTest : SpringContextTest() {
         val konsistensavstemmingsplan = konsistensavstemmingsplan(antallBatcher = 1)
         val batch = ForberedKonsistensavstemmingBatchTaskData(konsistensavstemmingsplan.transaksjonId, batchnummer = 1)
         opprettOgStart(konsistensavstemmingsplan)
-        taskRepository.iEgenTransaksjon { konsistensavstemmingStatusService.klargjørBatch(batch, tomForespørsel(batch)) }
+        taskRepository.iEgenTransaksjon { konsistensavstemmingStatusService.setKonsistensavstemmingBatchTilKlargjort(batch, tomForespørsel(batch)) }
 
         assertThatThrownBy {
             taskRepository.iEgenTransaksjon { transaksjon ->
@@ -289,7 +289,7 @@ class KonsistensavstemmingStatusTest : SpringContextTest() {
     private fun sendBatch(batch: ForberedKonsistensavstemmingBatchTaskData) {
         taskRepository.iEgenTransaksjon {
             val batchstatus = konsistensavstemmingStatusService.hentOgLåsBatchstatusForKlargjøring(batch)
-            if (batchstatus == KonsistensavstemmingBatchStatus.OPPRETTET) konsistensavstemmingStatusService.klargjørBatch(batch, tomForespørsel(batch))
+            if (batchstatus == KonsistensavstemmingBatchStatus.OPPRETTET) konsistensavstemmingStatusService.setKonsistensavstemmingBatchTilKlargjort(batch, tomForespørsel(batch))
         }
         taskRepository.iEgenTransaksjon { transaksjon ->
             SendKonsistensavstemmingBatchTask(oppdragClient, konsistensavstemmingStatusService).utfor(kontekst(transaksjon, SendKonsistensavstemmingBatchTaskData(batch)))

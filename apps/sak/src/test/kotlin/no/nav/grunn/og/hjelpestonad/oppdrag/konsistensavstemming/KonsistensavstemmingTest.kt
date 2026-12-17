@@ -237,7 +237,7 @@ class KonsistensavstemmingTest {
         forberedBatchTask.utfor(TaskKontekst(mockk(), opprettedeBatcher[0], mockk(), produsent))
 
         assertThat(opprettedeSendinger).containsExactly(SendKonsistensavstemmingBatchTaskData(førsteBatch))
-        verify(exactly = 1) { konsistensavstemmingStatusService.klargjørBatch(førsteBatch, førsteForespørsel) }
+        verify(exactly = 1) { konsistensavstemmingStatusService.setKonsistensavstemmingBatchTilKlargjort(førsteBatch, førsteForespørsel) }
         verify(exactly = 0) { oppdragClient.konsistensavstem(any(), false, false, any()) }
 
         sendBatchTask.utfor(TaskKontekst(mockk(), opprettedeSendinger[0], mockk(), produsent))
@@ -254,7 +254,7 @@ class KonsistensavstemmingTest {
             SendKonsistensavstemmingBatchTaskData(førsteBatch),
             SendKonsistensavstemmingBatchTaskData(andreBatch),
         )
-        verify(exactly = 1) { konsistensavstemmingStatusService.klargjørBatch(andreBatch, andreForespørsel) }
+        verify(exactly = 1) { konsistensavstemmingStatusService.setKonsistensavstemmingBatchTilKlargjort(andreBatch, andreForespørsel) }
 
         sendBatchTask.utfor(TaskKontekst(mockk(), opprettedeSendinger[1], mockk(), produsent))
 
