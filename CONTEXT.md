@@ -80,7 +80,7 @@ Steget saksbehandler skal fullføre nå. Alle steg før det er fullført. Saksbe
 _Avoid_: Aktivt steg, fremdrift
 
 **Migrering**:
-At en løpende sak flyttes fra Infotrygd til ny løsning, slik at Infotrygd slutter å utbetale og ny løsning overtar utbetalingen fra inneværende måned. Systemet gjør det med ett klikk fra saksbehandler, uten vedtaksbrev og uten beslutter, som i EF. Endrer ikke hva stønadsmottaker får utbetalt.
+At en løpende sak flyttes fra Infotrygd til ny løsning, slik at Infotrygd slutter å utbetale og ny løsning overtar utbetalingen fra inneværende måned. Kan startes av saksbehandler, av forvalter eller maskinelt for personer som er klare til å migreres. Skjer uten vedtaksbrev og uten beslutter, som i EF. Endrer ikke hva stønadsmottaker får utbetalt.
 _Avoid_: Konvertering, overføring
 
 **Førstegangsvedtak**:
