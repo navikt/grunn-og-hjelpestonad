@@ -12,12 +12,14 @@ fun lagKonsistensavstemmingsoppdrag(
     kildeOppdragPerBehandlingId: Map<UUID, OppdragResultat>,
     aktivPersonident: String,
     avstemmingsdato: LocalDate,
-): Utbetalingsoppdrag? {
+): Utbetalingsoppdrag {
     check(sisteOppdragResultat.status in OppdragStatus.FERDIG) {
         "Uavklart oppdragsstatus for behandling=${sisteOppdragResultat.behandlingId}"
     }
     val utbetalingsandelerTilAvstemming = sisteOppdragResultat.andeler.filter { (it.tom == null || !it.tom.isBefore(avstemmingsdato)) && it.beløp != 0 }
-    if (utbetalingsandelerTilAvstemming.isEmpty()) return null
+    check(utbetalingsandelerTilAvstemming.isNotEmpty()) {
+        "Planlagt oppdrag mangler andeler til konsistensavstemming for behandling=${sisteOppdragResultat.behandlingId}"
+    }
 
     val kontrollerteKildeOppdragPerBehandlingId =
         hentOgKontrollerKildeOppdrag(

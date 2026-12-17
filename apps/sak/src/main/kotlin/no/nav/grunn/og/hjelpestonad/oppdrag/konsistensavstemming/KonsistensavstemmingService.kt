@@ -1,6 +1,7 @@
 package no.nav.grunn.og.hjelpestonad.oppdrag.konsistensavstemming
 
 import no.nav.familie.felles.utbetalingsgenerator.domain.Utbetalingsoppdrag
+import no.nav.familie.tidslinje.isSameOrAfter
 import no.nav.grunn.og.hjelpestonad.fagsak.FagsakService
 import no.nav.grunn.og.hjelpestonad.oppdrag.GrunnOgHjelpFagsystem
 import no.nav.grunn.og.hjelpestonad.oppdrag.OppdragResultat
@@ -44,24 +45,24 @@ class KonsistensavstemmingService(
         val avstemmingstidspunkt = konsistensavstemmingStatusRepository.hentAvstemmingstidspunkt(forberedKonsistensavstemmingBatchTaskData.transaksjonId)
         val avstemmingsdato = avstemmingstidspunkt.toLocalDate()
         val behandlingIder = konsistensavstemmingStatusRepository.hentBehandlingIder(forberedKonsistensavstemmingBatchTaskData)
-        val oppdragTilBehandlingIder = hentOgKontrollerOppdragTilBehandlingIder(behandlingIder)
+        val oppdragResultater = hentOgKontrollerOppdragResultatTilBehandlingIder(behandlingIder)
         val kildeBehandlingIder =
-            oppdragTilBehandlingIder
+            oppdragResultater
                 .flatMap { it.andeler }
-                .filter { (it.tom == null || !it.tom.isBefore(avstemmingsdato)) && it.beløp != 0 }
+                .filter { (it.tom == null || it.tom.isSameOrAfter(avstemmingsdato)) && it.beløp != 0 }
                 .map { it.kildeBehandlingId }
                 .toSet()
         val kildeOppdragPerBehandlingId = oppdragResultatRepository.findAllById(kildeBehandlingIder).associateBy { it.behandlingId }
         val utbetalingsoppdrag =
             lagOgKontrollerAvstemmingsoppdrag(
-                oppdragResultatForBehandlingIder = oppdragTilBehandlingIder,
+                oppdragResultatForBehandlingIder = oppdragResultater,
                 kildeOppdragPerBehandlingId = kildeOppdragPerBehandlingId,
                 avstemmingsdato = avstemmingsdato,
             )
         return KonsistensavstemmingRequest(GrunnOgHjelpFagsystem.IT28.kode, utbetalingsoppdrag, avstemmingstidspunkt)
     }
 
-    private fun hentOgKontrollerOppdragTilBehandlingIder(behandlingIder: List<UUID>): List<OppdragResultat> {
+    private fun hentOgKontrollerOppdragResultatTilBehandlingIder(behandlingIder: List<UUID>): List<OppdragResultat> {
         val oppdragPerBehandlingId = oppdragResultatRepository.findAllById(behandlingIder).associateBy { it.behandlingId }
         return behandlingIder.map { behandlingId ->
             checkNotNull(oppdragPerBehandlingId[behandlingId]) { "Mangler oppdrag i avstemmingsbatch for behandling=$behandlingId" }
@@ -74,7 +75,7 @@ class KonsistensavstemmingService(
         avstemmingsdato: LocalDate,
     ): List<Utbetalingsoppdrag> {
         val utbetalingsoppdrag =
-            oppdragResultatForBehandlingIder.mapNotNull { oppdragResultat ->
+            oppdragResultatForBehandlingIder.map { oppdragResultat ->
                 lagKonsistensavstemmingsoppdrag(
                     oppdragResultat,
                     kildeOppdragPerBehandlingId,

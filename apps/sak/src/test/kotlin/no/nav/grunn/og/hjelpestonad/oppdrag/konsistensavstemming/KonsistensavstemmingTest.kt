@@ -120,7 +120,7 @@ class KonsistensavstemmingTest {
                 utbetalingsoppdrag = utbetalingsoppdrag.copy(utbetalingsperiode = emptyList()),
             )
 
-        val avstemmingsoppdrag = lagKonsistensavstemmingsoppdrag(sisteOppdragResultat, mapOf(kildeBehandlingId to kildeOppdragResultat), "02020299998", avstemmingsdato)!!
+        val avstemmingsoppdrag = lagKonsistensavstemmingsoppdrag(sisteOppdragResultat, mapOf(kildeBehandlingId to kildeOppdragResultat), "02020299998", avstemmingsdato)
 
         assertThat(avstemmingsoppdrag.aktoer).isEqualTo("02020299998")
         assertThat(avstemmingsoppdrag.utbetalingsperiode).containsExactly(
@@ -136,14 +136,42 @@ class KonsistensavstemmingTest {
                 andeler = setOf(fremtidigAndel, utbetalingsandel.copy(tom = avstemmingsdato.minusDays(1)), utbetalingsandel.copy(beløp = 0)),
             )
 
-        val avstemmingsoppdrag = lagKonsistensavstemmingsoppdrag(sisteOppdragResultat, mapOf(kildeBehandlingId to kildeOppdragResultat), "01010199997", avstemmingsdato)!!
+        val avstemmingsoppdrag = lagKonsistensavstemmingsoppdrag(sisteOppdragResultat, mapOf(kildeBehandlingId to kildeOppdragResultat), "01010199997", avstemmingsdato)
 
         assertThat(avstemmingsoppdrag.utbetalingsperiode).containsExactly(kildeperiode.copy(vedtakdatoFom = fremtidigAndel.fom, vedtakdatoTom = fremtidigAndel.tom))
     }
 
     @Test
-    fun `fullt opphør gir ikke avstemmingsoppdrag`() {
-        assertThat(lagKonsistensavstemmingsoppdrag(kildeOppdragResultat.copy(andeler = emptySet()), emptyMap(), "01010199997", avstemmingsdato)).isNull()
+    fun `fullt opphør avvises hvis oppdraget er valgt til avstemming`() {
+        assertThatThrownBy {
+            lagKonsistensavstemmingsoppdrag(kildeOppdragResultat.copy(andeler = emptySet()), emptyMap(), "01010199997", avstemmingsdato)
+        }.isInstanceOf(IllegalStateException::class.java)
+            .hasMessage("Planlagt oppdrag mangler andeler til konsistensavstemming for behandling=$kildeBehandlingId")
+    }
+
+    @Test
+    fun `batchen feiler hvis ett planlagt oppdrag ikke har andeler til avstemming`() {
+        val oppdragMedUtløptAndel =
+            kildeOppdragResultat.copy(
+                behandlingId = UUID.randomUUID(),
+                fagsakId = UUID.randomUUID(),
+                andeler = setOf(utbetalingsandel.copy(tom = avstemmingsdato.minusDays(1))),
+            )
+        val behandlingIder = listOf(kildeBehandlingId, oppdragMedUtløptAndel.behandlingId)
+        val batch = ForberedKonsistensavstemmingBatchTaskData(UUID.randomUUID(), batchnummer = 1)
+        val oppdragResultatRepository = mockk<OppdragResultatRepository>()
+        every { oppdragResultatRepository.findAllById(behandlingIder) } returns listOf(kildeOppdragResultat, oppdragMedUtløptAndel)
+        every { oppdragResultatRepository.findAllById(setOf(kildeBehandlingId)) } returns listOf(kildeOppdragResultat)
+        val konsistensavstemmingStatusRepository = mockk<KonsistensavstemmingStatusRepository>()
+        every { konsistensavstemmingStatusRepository.hentAvstemmingstidspunkt(batch.transaksjonId) } returns avstemmingsdato.atStartOfDay()
+        every { konsistensavstemmingStatusRepository.hentBehandlingIder(batch) } returns behandlingIder
+        val fagsakService = mockk<FagsakService>()
+        every { fagsakService.hentAktivIdent(any()) } returns "01010199997"
+        val konsistensavstemmingService = KonsistensavstemmingService(oppdragResultatRepository, fagsakService, konsistensavstemmingStatusRepository)
+
+        assertThatThrownBy { konsistensavstemmingService.lagAvstemmingsgrunnlagForBatch(batch) }
+            .isInstanceOf(IllegalStateException::class.java)
+            .hasMessage("Planlagt oppdrag mangler andeler til konsistensavstemming for behandling=${oppdragMedUtløptAndel.behandlingId}")
     }
 
     @Test
@@ -341,7 +369,7 @@ class KonsistensavstemmingTest {
 
     @Test
     fun `åpen utbetalingsandel tas med i avstemmingen`() {
-        val avstemmingsoppdrag = lagKonsistensavstemmingsoppdrag(kildeOppdragResultat.copy(andeler = setOf(utbetalingsandel.copy(tom = null))), mapOf(kildeBehandlingId to kildeOppdragResultat), "01010199997", avstemmingsdato)!!
+        val avstemmingsoppdrag = lagKonsistensavstemmingsoppdrag(kildeOppdragResultat.copy(andeler = setOf(utbetalingsandel.copy(tom = null))), mapOf(kildeBehandlingId to kildeOppdragResultat), "01010199997", avstemmingsdato)
 
         assertThat(avstemmingsoppdrag.utbetalingsperiode.single().vedtakdatoTom).isNull()
     }
