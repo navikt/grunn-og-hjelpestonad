@@ -1,5 +1,6 @@
 package no.nav.grunn.og.hjelpestonad.prosessering
 
+import no.nav.grunn.og.hjelpestonad.oppdrag.konsistensavstemming.KonsistensavstemmingController
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.core.annotation.Order
@@ -19,7 +20,7 @@ class ProsesseringSecurityConfig(
     @Order(1)
     fun prosesseringSecurityFilterChain(http: HttpSecurity): SecurityFilterChain {
         http
-            .securityMatcher("/api/prosessering/**")
+            .securityMatcher("/api/prosessering/**", KonsistensavstemmingController.AKTIVERINGSSTI)
             .authorizeHttpRequests { it.anyRequest().access(harTilgangTilProsessering()) }
             .oauth2ResourceServer { it.jwt {} }
             .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }

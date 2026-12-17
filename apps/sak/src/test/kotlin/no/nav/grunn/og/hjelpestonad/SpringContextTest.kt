@@ -40,6 +40,8 @@ open class SpringContextTest {
     }
 
     private fun resetDatabase() {
+        jdbcTemplate.update("DELETE FROM konsistensavstemming_batch")
+        jdbcTemplate.update("DELETE FROM konsistensavstemming")
         jdbcAggregateOperations.deleteAll(OppdragResultat::class.java)
         jdbcTemplate.update("DELETE FROM simulering")
         jdbcAggregateOperations.deleteAll(TilkjentYtelse::class.java)
