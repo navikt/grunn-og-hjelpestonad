@@ -12,6 +12,9 @@ Denne appen er én av tre i monorepoet — se [rot-README](../../README.md) for 
 [navikt/familie-ba-sak](https://github.com/navikt/familie-ba-sak) som referanser. Vi velger det vi mener er best
 fra hver. EF skal eie løsningen, så kode som ligner EF er et pluss, men kodekvalitet og arkitektur veier tyngst.
 
+Se [konsistensavstemming og forskjeller fra BA](../../docs/konsistensavstemming.md) for task-flyten,
+datagrunnlaget og koordineringen av batcher.
+
 ## Forutsetninger
 
 - **Colima** må være installert og kjøre

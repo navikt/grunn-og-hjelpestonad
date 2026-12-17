@@ -16,6 +16,7 @@ import io.mockk.verify
 import no.nav.grunn.og.hjelpestonad.config.testRestClientBuilder
 import no.nav.grunn.og.hjelpestonad.infrastruktur.exception.Feil
 import no.nav.grunn.og.hjelpestonad.oppdrag.grensesnittavstemming.GrensesnittavstemmingRequest
+import no.nav.grunn.og.hjelpestonad.oppdrag.konsistensavstemming.KonsistensavstemmingRequest
 import no.nav.grunn.og.hjelpestonad.texas.TexasClient
 import no.nav.grunn.og.hjelpestonad.tilkjentytelse.AndelTilkjentYtelse
 import org.junit.jupiter.api.AfterAll
@@ -288,6 +289,36 @@ class OppdragClientTest {
         val svar = client.hentStatus(OppdragId(fagsystem = "IT28", personIdent = "12345678910", behandlingsId = "1"))
 
         assertEquals(OppdragStatusSvar(status = "LAGT_PÅ_KØ", melding = null), svar)
+    }
+
+    @Test
+    fun `konsistensavstemming bruker EF-kontrakten med maskintoken og transaksjonId i query`() {
+        val transaksjonId = UUID.randomUUID()
+        val path = "/api/konsistensavstemming?sendStartmelding=false&sendAvsluttmelding=false&transaksjonId=$transaksjonId"
+        stubSvar("""{"data":"Konsistensavstemming sendt ok","status":"SUKSESS"}""", path = path)
+        val forespørsel = KonsistensavstemmingRequest("IT28", listOf(utbetalingsoppdrag), LocalDate.of(2026, 12, 1).atTime(22, 0))
+
+        client.konsistensavstem(forespørsel, false, false, transaksjonId)
+
+        wireMockServer.verify(
+            1,
+            postRequestedFor(urlEqualTo(path))
+                .withHeader("Authorization", equalTo("Bearer app-token"))
+                .withRequestBody(equalToJson(jacksonObjectMapper().writeValueAsString(forespørsel))),
+        )
+        verify(exactly = 0) { texasClient.hentOboToken(any()) }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["", "{}", "{\"status\":\"FEILET\",\"melding\":\"Avvist\"}"])
+    fun `konsistensavstemming avviser tomme eller feilede svar`(body: String) {
+        val transaksjonId = UUID.randomUUID()
+        val path = "/api/konsistensavstemming?sendStartmelding=true&sendAvsluttmelding=false&transaksjonId=$transaksjonId"
+        stubSvar(body, path = path)
+
+        assertThrows(Feil::class.java) {
+            client.konsistensavstem(KonsistensavstemmingRequest("IT28", emptyList(), LocalDate.of(2026, 12, 1).atTime(22, 0)), true, false, transaksjonId)
+        }
     }
 
     @Test
