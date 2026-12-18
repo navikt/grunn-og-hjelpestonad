@@ -6,7 +6,9 @@ import no.nav.grunn.og.hjelpestonad.behandling.BehandlingSteg
 import no.nav.grunn.og.hjelpestonad.behandling.BehandlingStegService
 import no.nav.grunn.og.hjelpestonad.endringshistorikk.EndringType
 import no.nav.grunn.og.hjelpestonad.endringshistorikk.EndringshistorikkService
+import no.nav.grunn.og.hjelpestonad.infrastruktur.exception.Feil
 import no.nav.grunn.og.hjelpestonad.oppgave.AnsvarligSaksbehandlerService
+import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
@@ -20,6 +22,21 @@ class ÅrsakBehandlingService(
     private val ansvarligSaksbehandlerService: AnsvarligSaksbehandlerService,
 ) {
     fun hentÅrsakBehandling(behandlingId: UUID): ÅrsakBehandling? = årsakBehandlingRepository.findById(behandlingId).orElse(null)
+
+    fun erMigrering(behandlingId: UUID): Boolean = hentÅrsakBehandling(behandlingId)?.årsak == Årsak.MIGRERING
+
+    /**
+     * Migrering iverksettes uten beslutter og vedtaksbrev. Saksbehandler kan derfor ikke sette årsaken `MIGRERING`,
+     * men kan beholde den på en migreringsbehandling.
+     */
+    fun validerKanSettesAvSaksbehandler(
+        behandlingId: UUID,
+        årsak: Årsak,
+    ) {
+        if (årsak == Årsak.MIGRERING && !erMigrering(behandlingId)) {
+            throw Feil(melding = "Årsaken MIGRERING kan bare settes av systemet", httpStatus = HttpStatus.BAD_REQUEST)
+        }
+    }
 
     @Transactional
     fun lagreÅrsakForBehandling(

@@ -10,6 +10,9 @@ enum class Årsak {
     SØKNAD,
     NYE_OPPLYSNINGER,
     ANNET,
+
+    /** Settes bare av systemet når en sak flyttes fra Infotrygd. Saksbehandler kan ikke velge den. */
+    MIGRERING,
 }
 
 @Table("arsak_behandling")

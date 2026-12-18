@@ -171,6 +171,12 @@ export type MigreringValideringRequest = {
     personident: string;
 };
 
+export type MigreringResponse = {
+    id: string;
+    status: 'AVVIST' | 'STARTET';
+    blokkeringer: Array<'DØD' | 'FALSK_IDENTITET' | 'INGEN_GRUNNSTØNAD' | 'FLERE_VEDTAK' | 'IKKE_FØRSTEGANGSVEDTAK' | 'IKKE_LØPENDE' | 'HAR_LØPENDE_HJELPESTØNAD' | 'MANGLENDE_GODKJENT_HJEMMEL' | 'MANGLENDE_GODKJENT_SATS' | 'MANGLENDE_TRYGDETID' | 'MANGLENDE_GODKJENT_DIAGNOSE'>;
+};
+
 export type MigreringValideringResponse = {
     blokkeringer: Array<'DØD' | 'FALSK_IDENTITET' | 'INGEN_GRUNNSTØNAD' | 'FLERE_VEDTAK' | 'IKKE_FØRSTEGANGSVEDTAK' | 'IKKE_LØPENDE' | 'HAR_LØPENDE_HJELPESTØNAD' | 'MANGLENDE_GODKJENT_HJEMMEL' | 'MANGLENDE_GODKJENT_SATS' | 'MANGLENDE_TRYGDETID' | 'MANGLENDE_GODKJENT_DIAGNOSE'>;
     kanMigreres: boolean;
@@ -302,6 +308,21 @@ export type DiagnosekodeSøkRequest = {
 export type DiagnosekodeResponse = {
     kode: string;
     tekst: string;
+};
+
+export type ManuellMigreringRequest = {
+    personident: string;
+    diagnosekode?: string | null;
+    sats?: 'SATS_1' | 'SATS_2' | 'SATS_3' | 'SATS_4' | 'SATS_5' | 'SATS_6' | null;
+    trygdetidIÅr?: number | null;
+    hjemmelbokstav?: 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H' | null;
+};
+
+export type ManuellMigreringResponse = {
+    fagsakPersonId: string;
+    behandlingId: string;
+    behandlingStatus: 'OPPRETTET' | 'UTREDES' | 'FATTER_VEDTAK' | 'IVERKSETTER_VEDTAK' | 'FERDIGSTILT';
+    gjeldendeSteg: 'ÅRSAK' | 'INNGANGSVILKÅR' | 'SATS_OG_TRYGDETID' | 'VEDTAK_OG_BREV';
 };
 
 export type BrevmottakerRequest = {
@@ -488,14 +509,14 @@ export type HenleggRequest = {
 
 export type ÅrsakBehandlingRequest = {
     kravdato: string;
-    årsak: 'SØKNAD' | 'NYE_OPPLYSNINGER' | 'ANNET';
+    årsak: 'SØKNAD' | 'NYE_OPPLYSNINGER' | 'ANNET' | 'MIGRERING';
     beskrivelse: string;
 };
 
 export type ÅrsakBehandlingResponse = {
     behandlingId: string;
     kravdato: string;
-    årsak: 'SØKNAD' | 'NYE_OPPLYSNINGER' | 'ANNET';
+    årsak: 'SØKNAD' | 'NYE_OPPLYSNINGER' | 'ANNET' | 'MIGRERING';
     beskrivelse: string;
 };
 
@@ -544,7 +565,7 @@ export type OppdragStatusSvar = {
 export type BehandlingEndringResponse = {
     id: string;
     behandlingId: string;
-    endringType: 'BEHANDLING_OPPRETTET' | 'SENDT_TIL_BESLUTTER' | 'VILKÅR_VURDERING_OPPRETTET' | 'VILKÅR_VURDERING_OPPDATERT' | 'VILKÅR_VURDERING_SLETTET' | 'VILKÅR_VURDERING_FULLFØRT' | 'INNGANGSVILKÅR_VURDERING_FULLFØRT' | 'SATS_OG_TRYGDETID_FULLFØRT' | 'VEDTAK_LAGRET' | 'ÅRSAK_LAGRET' | 'ÅRSAK_OPPDATERT' | 'BESLUTTER_GODKJENT' | 'BESLUTTER_UNDERKJENT' | 'BEHANDLING_HENLAGT' | 'TRYGDETID_OPPRETTET' | 'TRYGDETID_OPPDATERT' | 'TRYGDETID_SLETTET';
+    endringType: 'BEHANDLING_OPPRETTET' | 'SENDT_TIL_BESLUTTER' | 'VILKÅR_VURDERING_OPPRETTET' | 'VILKÅR_VURDERING_OPPDATERT' | 'VILKÅR_VURDERING_SLETTET' | 'VILKÅR_VURDERING_FULLFØRT' | 'INNGANGSVILKÅR_VURDERING_FULLFØRT' | 'SATS_OG_TRYGDETID_FULLFØRT' | 'VEDTAK_LAGRET' | 'ÅRSAK_LAGRET' | 'ÅRSAK_OPPDATERT' | 'BESLUTTER_GODKJENT' | 'BESLUTTER_UNDERKJENT' | 'BEHANDLING_HENLAGT' | 'TRYGDETID_OPPRETTET' | 'TRYGDETID_OPPDATERT' | 'TRYGDETID_SLETTET' | 'MIGRERT';
     utførtAv: string;
     utførtTid: string;
     detaljer?: string | null;
@@ -748,6 +769,19 @@ export type IverksettMotOppdragResponses = {
 
 export type IverksettMotOppdragResponse = IverksettMotOppdragResponses[keyof IverksettMotOppdragResponses];
 
+export type StartMigreringData = {
+    body: MigreringValideringRequest;
+    path?: never;
+    query?: never;
+    url: '/api/migrering';
+};
+
+export type StartMigreringResponses = {
+    200: MigreringResponse;
+};
+
+export type StartMigreringResponse = StartMigreringResponses[keyof StartMigreringResponses];
+
 export type ValiderMigreringData = {
     body: MigreringValideringRequest;
     path?: never;
@@ -812,6 +846,19 @@ export type SøkDiagnosekoderResponses = {
 };
 
 export type SøkDiagnosekoderResponse = SøkDiagnosekoderResponses[keyof SøkDiagnosekoderResponses];
+
+export type OpprettManuellMigreringData = {
+    body: ManuellMigreringRequest;
+    path?: never;
+    query?: never;
+    url: '/api/migrering/manuell';
+};
+
+export type OpprettManuellMigreringResponses = {
+    201: ManuellMigreringResponse;
+};
+
+export type OpprettManuellMigreringResponse = OpprettManuellMigreringResponses[keyof OpprettManuellMigreringResponses];
 
 export type FyllUtBehandlingData = {
     body?: never;

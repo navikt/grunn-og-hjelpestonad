@@ -49,6 +49,7 @@ open class SpringContextTest {
         // Periodene peker til behandlingen de sist ble endret i, som kan være en annen enn sin egen.
         // De må slettes før behandlingene, ellers stopper fremmednøkkelen slettingen.
         PERIODETABELLER.forEach { jdbcTemplate.update("DELETE FROM $it") }
+        jdbcTemplate.update("DELETE FROM behandling_endring")
         jdbcAggregateOperations.deleteAll(Behandling::class.java)
         jdbcTemplate.update("DELETE FROM prosessering_task_hendelse")
         jdbcTemplate.update("DELETE FROM prosessering_task")

@@ -4,7 +4,10 @@ import com.ninjasquad.springmockk.MockkBean
 import io.mockk.every
 import io.mockk.justRun
 import io.mockk.verify
+import io.mockk.verifyOrder
 import no.nav.grunn.og.hjelpestonad.ApplicationLocalSetup
+import no.nav.grunn.og.hjelpestonad.behandling.BehandlingStatus
+import no.nav.grunn.og.hjelpestonad.behandling.BehandlingSteg
 import no.nav.grunn.og.hjelpestonad.tilgangskontroll.ManglerTilgangTilPersonFeil
 import no.nav.grunn.og.hjelpestonad.tilgangskontroll.TilgangService
 import org.hamcrest.Matchers.containsInAnyOrder
@@ -25,8 +28,9 @@ import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.ContextConfiguration
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.post
+import java.util.UUID
 
-/** Kontrakten frontend bruker: JSON-svaret med kanMigreres og blokkeringskodene, og at svaret ikke caches. */
+/** Kontraktene for validering, asynkron start og manuell opprettelse. */
 @WebMvcTest(MigreringController::class)
 @ContextConfiguration(classes = [ApplicationLocalSetup::class])
 @Import(MigreringControllerTest.MetodesikkerhetConfig::class)
@@ -45,6 +49,9 @@ class MigreringControllerTest {
 
     @MockkBean
     private lateinit var startMigreringService: StartMigreringService
+
+    @MockkBean
+    private lateinit var migreringService: MigreringService
 
     @MockkBean
     private lateinit var tilgangService: TilgangService
@@ -154,5 +161,65 @@ class MigreringControllerTest {
 
         verify(exactly = 0) { tilgangService.validerTilgangTilPerson(any()) }
         verify(exactly = 0) { startMigreringService.start(any()) }
+    }
+
+    @Test
+    @WithMockUser(roles = ["SAKSBEHANDLER"])
+    fun `manuell migrering svarer 201 med behandlings-id etter personsjekk`() {
+        val manuellMigreringRequest = ManuellMigreringRequest(personident = personident)
+        val manuellMigreringResponse =
+            ManuellMigreringResponse(
+                fagsakPersonId = UUID.randomUUID(),
+                behandlingId = UUID.randomUUID(),
+                behandlingStatus = BehandlingStatus.UTREDES,
+                gjeldendeSteg = BehandlingSteg.INNGANGSVILKÅR,
+            )
+        every { migreringService.opprettMigreringsbehandling(manuellMigreringRequest) } returns manuellMigreringResponse
+
+        mockMvc
+            .post("/api/migrering/manuell") {
+                with(csrf())
+                contentType = MediaType.APPLICATION_JSON
+                content = """{"personident":"$personident"}"""
+            }.andExpect {
+                status { isCreated() }
+                header { string(HttpHeaders.CACHE_CONTROL, containsString("no-store")) }
+                jsonPath("$.behandlingId") { value(manuellMigreringResponse.behandlingId.toString()) }
+                jsonPath("$.personident") { doesNotExist() }
+            }
+
+        verifyOrder {
+            tilgangService.validerTilgangTilPerson(personident)
+            migreringService.opprettMigreringsbehandling(manuellMigreringRequest)
+        }
+    }
+
+    @Test
+    @WithMockUser(roles = ["LESETILGANG"])
+    fun `krever saksbehandlerrolle for manuell migrering`() {
+        mockMvc
+            .post("/api/migrering/manuell") {
+                with(csrf())
+                contentType = MediaType.APPLICATION_JSON
+                content = """{"personident":"$personident"}"""
+            }.andExpect { status { isForbidden() } }
+
+        verify(exactly = 0) { tilgangService.validerTilgangTilPerson(any()) }
+        verify(exactly = 0) { migreringService.opprettMigreringsbehandling(any()) }
+    }
+
+    @Test
+    @WithMockUser(roles = ["SAKSBEHANDLER"])
+    fun `tilgangsavslag stopper manuell opprettelse`() {
+        every { tilgangService.validerTilgangTilPerson(personident) } throws ManglerTilgangTilPersonFeil(null)
+
+        mockMvc
+            .post("/api/migrering/manuell") {
+                with(csrf())
+                contentType = MediaType.APPLICATION_JSON
+                content = """{"personident":"$personident"}"""
+            }.andExpect { status { isForbidden() } }
+
+        verify(exactly = 0) { migreringService.opprettMigreringsbehandling(any()) }
     }
 }

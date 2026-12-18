@@ -47,6 +47,25 @@ class ÅrsakBehandlingServiceTest {
     }
 
     @Test
+    fun `saksbehandler kan ikke sette årsaken MIGRERING på en vanlig behandling`() {
+        val behandlingId = UUID.randomUUID()
+        every { årsakBehandlingRepository.findById(behandlingId) } returns Optional.empty()
+
+        assertThatThrownBy { årsakBehandlingService.validerKanSettesAvSaksbehandler(behandlingId, Årsak.MIGRERING) }
+            .isInstanceOf(Feil::class.java)
+            .hasMessage("Årsaken MIGRERING kan bare settes av systemet")
+    }
+
+    @Test
+    fun `saksbehandler kan beholde årsaken MIGRERING på en migreringsbehandling`() {
+        val behandlingId = UUID.randomUUID()
+        every { årsakBehandlingRepository.findById(behandlingId) } returns
+            Optional.of(ÅrsakBehandling(behandlingId = behandlingId, kravdato = LocalDate.now(), årsak = Årsak.MIGRERING))
+
+        årsakBehandlingService.validerKanSettesAvSaksbehandler(behandlingId, Årsak.MIGRERING)
+    }
+
+    @Test
     fun `lagreÅrsakForBehandling kaster og skriver ingenting når behandlingen er FATTER_VEDTAK`() {
         val behandlingId = UUID.randomUUID()
         every { behandlingStegService.validerKanEndreSteg(behandlingId, BehandlingSteg.ÅRSAK) } throws

@@ -67,6 +67,24 @@ class IverksettingsflytTest {
     }
 
     @Test
+    fun `kvittert oppdrag for migrering hopper over vedtaksbrevet og ferdigstiller behandlingen`() {
+        assertThat(hentNesteIverksettingstask(fullførtTasktype = HentOppdragStatusTask.TYPE.navn, erMigrering = true))
+            .isEqualTo(NesteIverksettingstask(FerdigstillBehandlingTask.TYPE))
+    }
+
+    @Test
+    fun `migrering uten oppdrag å sende er en systemfeil`() {
+        assertThatThrownBy {
+            hentNesteIverksettingstask(
+                fullførtTasktype = IverksettOppdragTask.TYPE.navn,
+                iverksettingsresultat = Iverksettingsresultat.IngentingÅSende,
+                erMigrering = true,
+            )
+        }.isInstanceOf(IllegalStateException::class.java)
+            .hasMessage("Migrering fikk iverksettingsresultat=IngentingÅSende, men skal alltid sende oppdrag")
+    }
+
+    @Test
     fun `ukjent tasktype avvises uten å opprette neste task`() {
         val kontekst =
             mockk<TaskKontekst<IverksettingTaskData>>(relaxed = true) {

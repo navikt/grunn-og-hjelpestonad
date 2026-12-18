@@ -48,6 +48,7 @@ class ÅrsakBehandlingController(
         @RequestBody årsakBehandlingRequest: ÅrsakBehandlingRequest,
     ): ResponseEntity<ÅrsakBehandlingResponse> {
         tilgangService.validerTilgangTilBehandling(behandlingId)
+        årsakBehandlingService.validerKanSettesAvSaksbehandler(behandlingId, årsakBehandlingRequest.årsak)
         val årsak = årsakBehandlingService.lagreÅrsakForBehandling(behandlingId, årsakBehandlingRequest)
         return ResponseEntity.ok(årsak.tilResponse())
     }

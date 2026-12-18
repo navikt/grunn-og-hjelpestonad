@@ -121,6 +121,12 @@ export const endringMeta: Record<EndringType, EndringMeta> = {
     farge: "warning",
     erMilepæl: false,
   },
+  MIGRERT: {
+    tekst: "Migrert og sendt til iverksetting",
+    ikon: CheckmarkCircleIcon,
+    farge: "success",
+    erMilepæl: true,
+  },
 };
 
 export interface EndringGruppe {

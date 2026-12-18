@@ -17,4 +17,8 @@ interface FagsakRepository :
         fagsakPersonId: UUID,
         stønadstype: StønadType,
     ): Fagsak?
+
+    /** Låser fagsaken til transaksjonen er ferdig, slik at to samtidige kall ikke oppretter hver sin behandling. */
+    @Query("SELECT * FROM fagsak WHERE id = :fagsakId FOR UPDATE")
+    fun låsFagsak(fagsakId: UUID): Fagsak?
 }

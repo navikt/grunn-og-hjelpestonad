@@ -5,6 +5,7 @@ import io.mockk.MockKVerificationScope
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import no.nav.grunn.og.hjelpestonad.behandling.årsak.ÅrsakBehandlingService
 import no.nav.grunn.og.hjelpestonad.beslutter.TotrinnskontrollService
 import no.nav.grunn.og.hjelpestonad.oppdrag.Iverksettingsresultat
 import no.nav.grunn.og.hjelpestonad.oppdrag.OppdragIverksettingService
@@ -29,7 +30,30 @@ class IverksettOppdragTaskTest {
     private val vedtakService = mockk<VedtakService>()
     private val oppdragIverksettingService = mockk<OppdragIverksettingService>()
     private val totrinnskontrollService = mockk<TotrinnskontrollService>()
-    private val task = IverksettOppdragTask(oppdragIverksettingService, vedtakService, totrinnskontrollService)
+    private val årsakBehandlingService = mockk<ÅrsakBehandlingService> { every { erMigrering(any()) } returns false }
+    private val task = IverksettOppdragTask(oppdragIverksettingService, vedtakService, totrinnskontrollService, årsakBehandlingService)
+
+    @Test
+    fun `migrering sender oppdraget med systemet som saksbehandler`() {
+        val behandlingId = UUID.randomUUID()
+        val kontekst = kontekst(behandlingId, "Z123456")
+        every { årsakBehandlingService.erMigrering(behandlingId) } returns true
+        every { vedtakService.hentVedtakEllerKast(behandlingId) } returns vedtak(behandlingId)
+        every { oppdragIverksettingService.iverksett(behandlingId, "VL") } returns
+            Iverksettingsresultat.Sendt(oppdragResultat = oppdragResultat())
+
+        task.utfor(kontekst)
+
+        verify(exactly = 1) { oppdragIverksettingService.iverksett(behandlingId, "VL") }
+        verify(exactly = 0) { totrinnskontrollService.hentSaksbehandlerSomSendteTilBeslutter(any()) }
+        verify(exactly = 1) {
+            kontekst.opprettNesteTask(
+                type = HentOppdragStatusTask.TYPE,
+                payload = IverksettingTaskData(behandlingId),
+                triggerTid = forventerTrettiSekundersDelayTriggertid(),
+            )
+        }
+    }
 
     @Test
     fun `feil ved sending prøves igjen etter 15 minutter uten å opprette statustask`() {

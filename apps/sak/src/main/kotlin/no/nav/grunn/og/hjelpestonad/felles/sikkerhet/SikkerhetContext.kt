@@ -4,7 +4,7 @@ import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken
 
 object SikkerhetContext {
-    private const val SYSTEM_FORKORTELSE = "VL"
+    const val SYSTEM_FORKORTELSE = "VL"
     private const val NAVIDENT_CLAIM = "NAVident"
 
     fun hentSaksbehandlerEllerSystembruker(): String =

@@ -211,6 +211,24 @@ export const zMigreringValideringRequest = z.object({
     personident: z.string()
 });
 
+export const zMigreringResponse = z.object({
+    id: z.uuid(),
+    status: z.enum(['AVVIST', 'STARTET']),
+    blokkeringer: z.array(z.enum([
+        'DØD',
+        'FALSK_IDENTITET',
+        'INGEN_GRUNNSTØNAD',
+        'FLERE_VEDTAK',
+        'IKKE_FØRSTEGANGSVEDTAK',
+        'IKKE_LØPENDE',
+        'HAR_LØPENDE_HJELPESTØNAD',
+        'MANGLENDE_GODKJENT_HJEMMEL',
+        'MANGLENDE_GODKJENT_SATS',
+        'MANGLENDE_TRYGDETID',
+        'MANGLENDE_GODKJENT_DIAGNOSE'
+    ]))
+});
+
 export const zMigreringValideringResponse = z.object({
     blokkeringer: z.array(z.enum([
         'DØD',
@@ -356,6 +374,48 @@ export const zDiagnosekodeSøkRequest = z.object({
 export const zDiagnosekodeResponse = z.object({
     kode: z.string(),
     tekst: z.string()
+});
+
+export const zManuellMigreringRequest = z.object({
+    personident: z.string(),
+    diagnosekode: z.string().nullish(),
+    sats: z.enum([
+        'SATS_1',
+        'SATS_2',
+        'SATS_3',
+        'SATS_4',
+        'SATS_5',
+        'SATS_6'
+    ]).nullish(),
+    trygdetidIÅr: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullish(),
+    hjemmelbokstav: z.enum([
+        'A',
+        'B',
+        'C',
+        'D',
+        'E',
+        'F',
+        'G',
+        'H'
+    ]).nullish()
+});
+
+export const zManuellMigreringResponse = z.object({
+    fagsakPersonId: z.uuid(),
+    behandlingId: z.uuid(),
+    behandlingStatus: z.enum([
+        'OPPRETTET',
+        'UTREDES',
+        'FATTER_VEDTAK',
+        'IVERKSETTER_VEDTAK',
+        'FERDIGSTILT'
+    ]),
+    gjeldendeSteg: z.enum([
+        'ÅRSAK',
+        'INNGANGSVILKÅR',
+        'SATS_OG_TRYGDETID',
+        'VEDTAK_OG_BREV'
+    ])
 });
 
 export const zBrevmottakerRequest = z.object({
@@ -594,7 +654,8 @@ export const zÅrsakBehandlingRequest = z.object({
     årsak: z.enum([
         'SØKNAD',
         'NYE_OPPLYSNINGER',
-        'ANNET'
+        'ANNET',
+        'MIGRERING'
     ]),
     beskrivelse: z.string()
 });
@@ -605,7 +666,8 @@ export const zÅrsakBehandlingResponse = z.object({
     årsak: z.enum([
         'SØKNAD',
         'NYE_OPPLYSNINGER',
-        'ANNET'
+        'ANNET',
+        'MIGRERING'
     ]),
     beskrivelse: z.string()
 });
@@ -687,7 +749,8 @@ export const zBehandlingEndringResponse = z.object({
         'BEHANDLING_HENLAGT',
         'TRYGDETID_OPPRETTET',
         'TRYGDETID_OPPDATERT',
-        'TRYGDETID_SLETTET'
+        'TRYGDETID_SLETTET',
+        'MIGRERT'
     ]),
     utførtAv: z.string(),
     utførtTid: z.iso.datetime({ local: true }),
@@ -865,6 +928,13 @@ export const zIverksettMotOppdragPath = z.object({
  */
 export const zIverksettMotOppdragResponse = zOppdragIverksettingResponse;
 
+export const zStartMigreringBody = zMigreringValideringRequest;
+
+/**
+ * OK
+ */
+export const zStartMigreringResponse = zMigreringResponse;
+
 export const zValiderMigreringBody = zMigreringValideringRequest;
 
 /**
@@ -899,6 +969,13 @@ export const zSøkDiagnosekoderBody = zDiagnosekodeSøkRequest;
  * OK
  */
 export const zSøkDiagnosekoderResponse = z.array(zDiagnosekodeResponse);
+
+export const zOpprettManuellMigreringBody = zManuellMigreringRequest;
+
+/**
+ * Migreringsbehandlingen er opprettet.
+ */
+export const zOpprettManuellMigreringResponse = zManuellMigreringResponse;
 
 export const zFyllUtBehandlingPath = z.object({
     behandlingId: z.uuid()

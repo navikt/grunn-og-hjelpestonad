@@ -27,6 +27,7 @@ enum class EndringType {
     TRYGDETID_OPPRETTET,
     TRYGDETID_OPPDATERT,
     TRYGDETID_SLETTET,
+    MIGRERT,
 }
 
 @Table("behandling_endring")

@@ -30,9 +30,14 @@ private val journalførVedtaksbrevTask = NesteIverksettingstask(JournalførVedta
 private val distribuerVedtaksbrevTask = NesteIverksettingstask(DistribuerVedtaksbrevTask.TYPE)
 private val ferdigstillBehandlingTask = NesteIverksettingstask(FerdigstillBehandlingTask.TYPE)
 
+/**
+ * En migrering har ikke vedtaksbrev. Den går derfor rett fra kvittert oppdrag til ferdigstilling, og den må alltid
+ * sende et oppdrag.
+ */
 fun hentNesteIverksettingstask(
     fullførtTasktype: String,
     iverksettingsresultat: Iverksettingsresultat? = null,
+    erMigrering: Boolean = false,
 ): NesteIverksettingstask =
     when (fullførtTasktype) {
         LagPdfTask.TYPE.navn -> {
@@ -43,13 +48,21 @@ fun hentNesteIverksettingstask(
             val påkrevdIverksettingsresultat =
                 checkNotNull(iverksettingsresultat) { "Iverksettingsresultat mangler for tasktype=$fullførtTasktype" }
             when (påkrevdIverksettingsresultat.erResultatIverksatt()) {
-                true -> hentOppdragStatusTaskOm30Sekunder
-                false -> journalførVedtaksbrevTask
+                true -> {
+                    hentOppdragStatusTaskOm30Sekunder
+                }
+
+                false -> {
+                    check(!erMigrering) {
+                        "Migrering fikk iverksettingsresultat=${påkrevdIverksettingsresultat::class.simpleName}, men skal alltid sende oppdrag"
+                    }
+                    journalførVedtaksbrevTask
+                }
             }
         }
 
         HentOppdragStatusTask.TYPE.navn -> {
-            journalførVedtaksbrevTask
+            if (erMigrering) ferdigstillBehandlingTask else journalførVedtaksbrevTask
         }
 
         JournalførVedtaksbrevTask.TYPE.navn -> {
@@ -67,8 +80,14 @@ fun hentNesteIverksettingstask(
 
 fun TaskKontekst<IverksettingTaskData>.opprettNesteIverksettingstask(
     iverksettingsresultat: Iverksettingsresultat? = null,
+    erMigrering: Boolean = false,
 ) {
-    val nesteIverksettingstask = hentNesteIverksettingstask(fullførtTasktype = task.type, iverksettingsresultat = iverksettingsresultat)
+    val nesteIverksettingstask =
+        hentNesteIverksettingstask(
+            fullførtTasktype = task.type,
+            iverksettingsresultat = iverksettingsresultat,
+            erMigrering = erMigrering,
+        )
 
     opprettNesteTask(
         type = nesteIverksettingstask.type,

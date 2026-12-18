@@ -1,6 +1,7 @@
 package no.nav.grunn.og.hjelpestonad.migrering
 
 import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.tags.Tag
 import no.nav.grunn.og.hjelpestonad.fagsak.validerErPersonident
 import no.nav.grunn.og.hjelpestonad.tilgangskontroll.TilgangService
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController
 class MigreringController(
     private val migreringValideringService: MigreringValideringService,
     private val startMigreringService: StartMigreringService,
+    private val migreringService: MigreringService,
     private val tilgangService: TilgangService,
 ) {
     @PostMapping
@@ -27,7 +29,7 @@ class MigreringController(
         summary = "Start migrering av person",
         description = "Validerer personen og lagrer resultatet. Godkjent validering oppretter en task som ikke gjennomfører migreringen ennå.",
     )
-    fun startMigrering(
+    fun startAsyncMigrering(
         @RequestBody migreringValideringRequest: MigreringValideringRequest,
     ): ResponseEntity<MigreringResponse> {
         validerErPersonident(migreringValideringRequest.personident)
@@ -37,6 +39,28 @@ class MigreringController(
             .status(if (opprettMigreringResultat.opprettet) HttpStatus.CREATED else HttpStatus.OK)
             .cacheControl(CacheControl.noStore())
             .body(MigreringResponse(opprettMigreringResultat.migrering))
+    }
+
+    @PostMapping("/manuell")
+    @ApiResponse(responseCode = "201", description = "Migreringsbehandlingen er opprettet.")
+    @PreAuthorize("hasRole('SAKSBEHANDLER')")
+    @Operation(
+        summary = "Opprett migreringsbehandling fra manuelt grunnlag",
+        description =
+            "Oppretter en migreringsbehandling og fyller ut stegene med grunnlaget som er sendt inn. " +
+                "Med fullt grunnlag og utbetaling neste måned iverksettes behandlingen mot Oppdrag uten simulering, " +
+                "totrinnskontroll og vedtaksbrev.",
+    )
+    fun opprettManuellMigrering(
+        @RequestBody manuellMigreringRequest: ManuellMigreringRequest,
+    ): ResponseEntity<ManuellMigreringResponse> {
+        validerErPersonident(manuellMigreringRequest.personident)
+        tilgangService.validerTilgangTilPerson(manuellMigreringRequest.personident)
+        val manuellMigreringResponse = migreringService.opprettMigreringsbehandling(manuellMigreringRequest)
+        return ResponseEntity
+            .status(HttpStatus.CREATED)
+            .cacheControl(CacheControl.noStore())
+            .body(manuellMigreringResponse)
     }
 
     @PostMapping("/valider")

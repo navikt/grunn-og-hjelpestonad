@@ -4,6 +4,8 @@ import efterlatte.prosessering.TaskKontekst
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import no.nav.grunn.og.hjelpestonad.behandling.FerdigstillBehandlingTask
+import no.nav.grunn.og.hjelpestonad.behandling.årsak.ÅrsakBehandlingService
 import no.nav.grunn.og.hjelpestonad.oppdrag.OppdragIverksettingService
 import no.nav.grunn.og.hjelpestonad.oppdrag.OppdragStatus
 import no.nav.grunn.og.hjelpestonad.oppdrag.OppdragStatusSvar
@@ -18,7 +20,23 @@ import kotlin.time.Duration.Companion.seconds
 
 class HentOppdragStatusTaskTest {
     private val oppdragIverksettingService = mockk<OppdragIverksettingService>()
-    private val task = HentOppdragStatusTask(oppdragIverksettingService)
+    private val årsakBehandlingService = mockk<ÅrsakBehandlingService> { every { erMigrering(any()) } returns false }
+    private val task = HentOppdragStatusTask(oppdragIverksettingService, årsakBehandlingService)
+
+    @Test
+    fun `KVITTERT_OK for migrering ferdigstiller behandlingen uten vedtaksbrev`() {
+        val behandlingId = UUID.randomUUID()
+        val kontekst = kontekst(IverksettingTaskData(behandlingId))
+        every { årsakBehandlingService.erMigrering(behandlingId) } returns true
+        every { oppdragIverksettingService.hentStatus(behandlingId) } returns OppdragStatusSvar(OppdragStatus.KVITTERT_OK, null)
+
+        task.utfor(kontekst)
+
+        verify(exactly = 1) {
+            kontekst.opprettNesteTask(FerdigstillBehandlingTask.TYPE, IverksettingTaskData(behandlingId), any(), any())
+        }
+        verifiserIngenJournalføringstask(kontekst)
+    }
 
     @Test
     fun `KVITTERT_OK oppretter journalføringstask uten ny statustask`() {

@@ -80,7 +80,7 @@ Steget saksbehandler skal fullføre nå. Alle steg før det er fullført. Saksbe
 _Avoid_: Aktivt steg, fremdrift
 
 **Migrering**:
-At en løpende sak flyttes fra Infotrygd til ny løsning, slik at Infotrygd slutter å utbetale og ny løsning overtar utbetalingen fra inneværende måned. Kan startes av saksbehandler, av forvalter eller maskinelt for personer som er klare til å migreres. Skjer uten vedtaksbrev og uten beslutter, som i EF. Endrer ikke hva stønadsmottaker får utbetalt.
+At en løpende sak flyttes fra Infotrygd til ny løsning, slik at Infotrygd slutter å utbetale og ny løsning overtar utbetalingen fra måneden etter migreringen. Kan startes av saksbehandler, av forvalter eller maskinelt for personer som er klare til å migreres. Skjer uten vedtaksbrev og uten beslutter, som i EF. Endrer ikke hva stønadsmottaker får utbetalt.
 _Avoid_: Konvertering, overføring
 
 **Førstegangsvedtak**:
@@ -88,10 +88,10 @@ Vedtaket i Infotrygd som innvilget en stønad første gang, merket med endringsk
 _Avoid_: Førstegangsbehandling (det er den første behandlingen i en sak i ny løsning)
 
 **Migreringsbehandling**:
-Den første behandlingen i en migrert sak, med årsak `MIGRERING`. Vilkårene er satt til oppfylt av systemet og er ikke vurdert av noen.
+Behandlingen med årsak `MIGRERING` som overtar utbetalingen fra Infotrygd. Fagsaken har ikke hatt utbetaling i ny løsning før. Vilkårene er satt til oppfylt av systemet og er ikke vurdert av noen.
 
 **Migrert sak**:
-En sak der den første behandlingen er en migreringsbehandling.
+En sak med en migreringsbehandling.
 
 **Startmåned**:
 Den første måneden ny løsning eier utbetalingen for en sak. Er den tidligste av første andel og forrige behandlings startmåned. En vanlig revurdering kan flytte den bakover og ta over måneder Infotrygd har utbetalt for. Tilsvarer `startdato` i EF.

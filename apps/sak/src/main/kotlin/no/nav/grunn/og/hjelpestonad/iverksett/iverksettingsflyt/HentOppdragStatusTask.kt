@@ -3,6 +3,7 @@ package no.nav.grunn.og.hjelpestonad.iverksett.iverksettingsflyt
 import efterlatte.prosessering.RetryPolicy
 import efterlatte.prosessering.TaskKontekst
 import efterlatte.prosessering.TaskStep
+import no.nav.grunn.og.hjelpestonad.behandling.årsak.ÅrsakBehandlingService
 import no.nav.grunn.og.hjelpestonad.oppdrag.OppdragIverksettingService
 import no.nav.grunn.og.hjelpestonad.oppdrag.OppdragStatus
 import no.nav.grunn.og.hjelpestonad.task.lagTaskType
@@ -20,6 +21,7 @@ import kotlin.time.Duration.Companion.seconds
 @Service
 class HentOppdragStatusTask(
     private val oppdragIverksettingService: OppdragIverksettingService,
+    private val årsakBehandlingService: ÅrsakBehandlingService,
 ) : TaskStep<IverksettingTaskData> {
     private val logger = LoggerFactory.getLogger(this::class.java)
 
@@ -33,7 +35,7 @@ class HentOppdragStatusTask(
         when (oppdragStatusSvar.status) {
             OppdragStatus.KVITTERT_OK -> {
                 logger.info("Oppdrag for behandling={} er kvittert OK", behandlingId)
-                kontekst.opprettNesteIverksettingstask()
+                kontekst.opprettNesteIverksettingstask(erMigrering = årsakBehandlingService.erMigrering(behandlingId))
             }
 
             OppdragStatus.LAGT_PÅ_KØ -> {

@@ -32,6 +32,9 @@ const ÅRSAK_ALTERNATIVER = [
   { verdi: "ANNET", label: "Annet" },
 ] as const;
 
+// Bare systemet kan sette årsaken migrering, så den vises bare på en migreringsbehandling.
+const MIGRERING_ALTERNATIV = { verdi: "MIGRERING", label: "Migrering" } as const;
+
 export default function ArsakBehandling() {
   const erLesevisning = useErLesevisning();
   const iDag = new Date();
@@ -100,7 +103,10 @@ export default function ArsakBehandling() {
               <option value="" disabled>
                 Velg årsak
               </option>
-              {ÅRSAK_ALTERNATIVER.map(({ verdi, label }) => (
+              {(årsak === "MIGRERING"
+                ? [...ÅRSAK_ALTERNATIVER, MIGRERING_ALTERNATIV]
+                : ÅRSAK_ALTERNATIVER
+              ).map(({ verdi, label }) => (
                 <option key={verdi} value={verdi}>
                   {label}
                 </option>
