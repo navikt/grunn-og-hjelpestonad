@@ -42,14 +42,14 @@
     </scm>
     <properties>
         <java.version>25</java.version>
-        <kotlin.version>2.4.21</kotlin.version>
+        <kotlin.version>2.5.0</kotlin.version>
         <ktlint.version>1.8.0</ktlint.version>
         <springdoc.version>3.2.1</springdoc.version>
         <flyway.version>13.5.0</flyway.version>
-        <unleash.version>12.3.2</unleash.version>
+        <unleash.version>12.3.3</unleash.version>
         <mockk.version>1.14.12</mockk.version>
         <efterlatte-prosessering.version>1.20261214131710_a654465</efterlatte-prosessering.version>
-        <familie-felles.version>4.20261204101615_9511bdb</familie-felles.version>
+        <familie-felles.version>4.20261214132834_f07f34a</familie-felles.version>
         <familie-utbetalingsgenerator.version>1.0_20261130080842_2bdbe90</familie-utbetalingsgenerator.version>
         <openapi-generator.version>7.28.0</openapi-generator.version>
         <diagnosekoder.version>1.2026.0</diagnosekoder.version>
