@@ -87,6 +87,7 @@ SDK for prosjektet.
 | Kommando | Hva den gjør |
 |----------|--------------|
 | `mise run verify` | Bygger og tester alle appene. Mottak kan bygges parallelt med de andre. |
+| `mise run --force verify` | Bygger og tester alle appene på nytt, også mottak. `--force` gjelder alle deloppgavene, også dem mise ellers ville hoppet over. |
 | `mise run sak:dev` | Starter mock-miljøet og kjører sak lokalt på http://localhost:8082, som `ApplicationLocalMock` i IntelliJ |
 | `mise run sak:mock` | Starter PostgreSQL, mock-oauth2-server og WireMock |
 | `mise run sak:mock:stopp` | Stopper mock-miljøet og beholder dataene |

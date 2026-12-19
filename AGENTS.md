@@ -3,11 +3,14 @@ Tilbakemeldingen fra PR-er er at variabelnavn ofte er for korte og forklarer for
 - En variabel som holder svaret fra en metode, heter som typen den holder: `val iverksettingsresultat = …` når metoden returnerer `Iverksettingsresultat`, ikke `resultat`, `res` eller `r`.
 - Ta med det som skiller verdien fra lignende verdier i samme kode: `andelerTilkjentYtelse` og `utbetalingsandelerForrigeBehandling`, ikke `andeler` og `forrigeAndeler`. `lagretOppdrag`, ikke `lagret`.
 - Det samme gjelder parametre, felt og boolske egenskaper: `harEndringFraForrigeBehandling`, ikke `harEndring`.
+- Bruk samme etablerte domenenavn for en verdi så lenge den har samme betydning. Når du skriver eller gjennomgår kode, følg verdien fra kalleren til mottakeren og sjekk navnet også i SQL-parametre og tester. Bruk for eksempel `avstemmingstidspunkt` også når spørringen bruker tidspunktet som øvre grense for `opprettet_tid`.
 - Ikke forkort ord. Unntaket er vanlige forkortelser i domenet, som `fnr` og `id`.
+- Filnavnet skal samsvare med klassenavnet, med mindre noe annet er spesifisert. Når du gir en klasse nytt navn, gi også filen nytt navn. Klassenavnet til en Task med tilhørende Data klasse skal alltid hete det samme som task-klassen, men med Data som postfix med mindre noe annet blir spesifisert.
 
 # Lesbarhet
 - Når ansvaret til en funksjon endres, kontroller også filnavn, testklasse, testnavn og kommentarer. De skal beskrive dagens oppførsel.
 - Bruk navngitte argumenter når flere parametre av samme type har ulike roller, særlig i testoppsett.
+- Bruk strenginterpolering i Kotlin-loggmeldinger, for eksempel `logger.info("Behandler batchnummer=$batchnummer")`, fremfor plassholdere med separate argumenter som `logger.info("Behandler batchnummer={}", batchnummer)`. Hold verdien ved teksten den tilhører, slik at loggkallet er lettere å lese.
 
 # Scope og ansvar
 - Les oppgavens avgrensning og relevante ADR-er før implementering. Legg bare til logikk, parametre og tester som oppgaven trenger. Ikke implementer deler av fremtidige flyter «for sikkerhets skyld».
@@ -29,6 +32,7 @@ Tilbakemeldingen fra PR-er er at variabelnavn ofte er for korte og forklarer for
 
 # Backend
 (`apps/sak`): Kotlin 2.4 på Java 25 med Spring Boot 4 (web, security/OAuth2, Data JDBC), PostgreSQL med Flyway-migrasjoner, springdoc-openapi for API-spesifikasjonen, og bygg med Maven.
+- Foretrekk `LocalDateTime` fremfor `Instant` for lokale tidspunkter i applikasjonskoden. Bruk `Instant` når tidspunktet må være entydig på tvers av tidssoner eller en kontrakt krever det. Konverter ved grensen der typen trengs, og angi tidssonen eksplisitt.
 - Bruk alltid `TIMESTAMP` uten eksplisitt presisjon i SQL, aldri `TIMESTAMP(3)`. Dette gjelder alle appene i repoet.
 - Kall lokal backend (profil `local-mock`, port 8082) med token fra mock-oauth2 i én pipeline. Lagring av tokenet i fil via `curl -o` virker ikke i sandboxen: `curl -s -X POST http://localhost:8089/default/token -d "grant_type=client_credentials&code=x&client_id=mock-client-id&client_secret=s&scope=default" | jq -r '"Authorization: Bearer " + .access_token' | curl -s -i -H @- http://localhost:8082/api/<sti>`.
 - Deterministisk logikk (regler, utledning, rangering) skrives som rene funksjoner uten Spring, og servicen henter, kaller og lagrer. Se [ADR-0008](docs/adr/ADR-0008-deterministisk-logikk-utenfor-spring.md) for når koden skal flyttes ut, og bruk `UgyldigInput`, ikke `Feil`, i ren kode.
