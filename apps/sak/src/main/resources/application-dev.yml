@@ -16,6 +16,9 @@ inst2-hendelser:
     # q2 passer med inst2-q2, som vi henter institusjonsopphold fra.
     topic: team-rocket.institusjon-opphold-hendelser-q2
 
+pdl-personhendelser:
+    enabled: true
+
 unleash:
     enabled: true
     api:

@@ -392,6 +392,48 @@ class PdlClientWiremockTest {
             pdlClient.hentFalskIdentitetOgDødsfallMaskinToken(PdlRequest(query = "query {}", variables = mapOf("ident" to "123")))
         }
     }
+
+    @Test
+    fun `hentDødsfallMaskinToken bruker maskintoken og leser dødsfall`() {
+        stubForGraphql(
+            """
+            {
+              "data": {
+                "hentPerson": {
+                  "doedsfall": [ { "doedsdato": "2025-11-20" } ]
+                }
+              }
+            }
+            """.trimIndent(),
+        )
+
+        val personMedDødsfall = pdlClient.hentDødsfallMaskinToken(PdlRequest(query = "query {}", variables = mapOf("ident" to "123")))
+
+        assertThat(personMedDødsfall!!.dødsfall.single().dødsdato).isEqualTo(LocalDate.of(2025, 11, 20))
+        assertEquals(listOf("pdlScope"), texasClient.requestedMaskinAudiences)
+        assertThat(texasClient.requestedOboAudiences).isEmpty()
+    }
+
+    @Test
+    fun `hentDødsfallMaskinToken gir tom liste når personen ikke er registrert som død`() {
+        stubForGraphql("""{ "data": { "hentPerson": { "doedsfall": [] } } }""")
+
+        val personMedDødsfall = pdlClient.hentDødsfallMaskinToken(PdlRequest(query = "query {}", variables = mapOf("ident" to "123")))
+
+        assertThat(personMedDødsfall!!.dødsfall).isEmpty()
+    }
+
+    @Test
+    fun `hentDødsfallMaskinToken kaster PdlException ved teknisk feil`() {
+        wireMockServer.stubFor(
+            post(urlEqualTo("/graphql"))
+                .willReturn(serverError()),
+        )
+
+        assertThrows<PdlException> {
+            pdlClient.hentDødsfallMaskinToken(PdlRequest(query = "query {}", variables = emptyMap()))
+        }
+    }
 }
 
 private fun PdlResponseHentPersonData.mapToJsonString() = jacksonObjectMapper().writeValueAsString(this)

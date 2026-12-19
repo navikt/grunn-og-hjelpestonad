@@ -140,6 +140,7 @@ class OppgaveService(
 
     fun opprettVurderKonsekvensForYtelseOppgave(
         behandlingId: UUID,
+        beskrivelse: String,
         idempotensUuid: UUID,
     ) {
         logger.info("Oppretter vurder konsekvens for ytelse oppgave for behandling=$behandlingId")
@@ -158,7 +159,7 @@ class OppgaveService(
                 fristFerdigstillelse = OppgaveUtil.lagFristForOppgave().format(DateTimeFormatter.ISO_DATE),
                 aktivDato = LocalDate.now().format(DateTimeFormatter.ISO_DATE),
                 oppgavetype = OppgavetypeGRU.VUR_KONS_YTE,
-                beskrivelse = "Bruker har fått registrert institusjonsopphold",
+                beskrivelse = beskrivelse,
                 tilordnetRessurs = null,
                 behandlesAvApplikasjon = "grunn-og-hjelpestonad",
                 tildeltEnhetsnr = null,
