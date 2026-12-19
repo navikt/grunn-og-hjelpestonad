@@ -53,6 +53,25 @@ updates:
                 patterns:
                     - "*"
 
+    # ------------------------------------------------------------- apps/mottak
+    -   package-ecosystem: maven
+        directory: "/apps/mottak"
+        schedule:
+            interval: weekly
+            day: "monday"
+            time: "06:00"
+            timezone: "Europe/Oslo"
+        cooldown:
+            default-days: 7
+        open-pull-requests-limit: 10
+        labels:
+            - "dependencies"
+            - "mottak"
+        groups:
+            mottak-alle-avhengigheter:
+                patterns:
+                    - "*"
+
     # ----------------------------------------------------------- apps/frontend
     -   package-ecosystem: npm
         directory: "/apps/frontend"
