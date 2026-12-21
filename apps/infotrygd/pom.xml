@@ -17,9 +17,9 @@
 
     <properties>
         <java.version>25</java.version>
-        <kotlin.version>2.4.21</kotlin.version>
+        <kotlin.version>2.5.0</kotlin.version>
         <ktlint.version>1.8.0</ktlint.version>
-        <springdoc.version>3.2.1</springdoc.version>
+        <springdoc.version>3.3.0</springdoc.version>
     </properties>
 
     <dependencies>
