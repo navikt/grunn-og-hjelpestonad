@@ -62,25 +62,23 @@ class OppdragClientTest {
     private lateinit var client: OppdragClient
 
     private val utbetalingsoppdrag =
-        lagUtbetalingsoppdrag(
-            Oppdragsgrunnlag(
-                behandlingId = UUID.randomUUID(),
-                eksternBehandlingId = 1L,
-                eksternFagsakId = 2L,
-                personIdent = "12345678910",
-                saksbehandlerId = "Z123456",
-                vedtaksdato = LocalDate.of(2026, 1, 15),
-                andelerTilkjentYtelse =
-                    listOf(
-                        AndelTilkjentYtelse(
-                            beløp = 1234.toBigDecimal(),
-                            fom = LocalDate.of(2026, 1, 1),
-                            tom = LocalDate.of(2026, 6, 30),
-                            kildeBehandlingId = UUID.randomUUID(),
-                        ),
+        OppdragTestdata.utbetalingsoppdrag(
+            behandlingId = UUID.randomUUID(),
+            eksternBehandlingId = 1L,
+            eksternFagsakId = 2L,
+            personIdent = "12345678910",
+            saksbehandlerId = "Z123456",
+            vedtaksdato = LocalDate.of(2026, 1, 15),
+            andelerTilkjentYtelse =
+                listOf(
+                    AndelTilkjentYtelse(
+                        beløp = 1234.toBigDecimal(),
+                        fom = LocalDate.of(2026, 1, 1),
+                        tom = LocalDate.of(2026, 6, 30),
+                        kildeBehandlingId = UUID.randomUUID(),
                     ),
-            ),
-        ).utbetalingsoppdrag
+                ),
+        )
 
     @BeforeEach
     fun setup() {

@@ -430,14 +430,14 @@ internal class OppdragResultatRepositoryTest : SpringContextTest() {
 
         val revurdering = opprettBehandling(fagsak)
         lagreTilkjentYtelse(revurdering, andelTilkjentYtelse(revurdering, 1000, "2025-01-01", "2025-03-31"))
-        val revurderingOppdrag = utbetalingsoppdragService.lagOgLagreUtbetalingsoppdrag(revurdering.id, "Z999999")!!.oppdragResultat
-        val nyttForsøk = utbetalingsoppdragService.lagOgLagreUtbetalingsoppdrag(revurdering.id, "Z999999")!!
+        val revurderingOppdrag = utbetalingsoppdragService.lagOgLagreUtbetalingsoppdrag(revurdering.id, "Z999999")
+        val nyttForsøk = utbetalingsoppdragService.lagOgLagreUtbetalingsoppdrag(revurdering.id, "Z999999")
 
         assertThat(førsteOppdrag.utbetalingsoppdrag.utbetalingsperiode.map { it.periodeId }).containsExactly(0L)
         val opphør = revurderingOppdrag.utbetalingsoppdrag.utbetalingsperiode.single()
         assertThat(opphør.periodeId).isEqualTo(0L)
         assertThat(opphør.opphør?.opphørDatoFom).isEqualTo(LocalDate.parse("2025-04-01"))
-        assertThat(nyttForsøk.oppdragResultat.utbetalingsoppdrag).isEqualTo(revurderingOppdrag.utbetalingsoppdrag)
+        assertThat(nyttForsøk.utbetalingsoppdrag).isEqualTo(revurderingOppdrag.utbetalingsoppdrag)
         assertThat(oppdragResultatRepository.finnAndelerFraForrigeBehandling(fagsak.id, unntattBehandlingId = UUID.randomUUID()).map { it.tom })
             .containsExactly(LocalDate.parse("2025-03-31"))
     }
@@ -489,7 +489,7 @@ internal class OppdragResultatRepositoryTest : SpringContextTest() {
     }
 
     private fun iverksettOgKvitter(behandling: Behandling): OppdragResultat {
-        val oppdrag = utbetalingsoppdragService.lagOgLagreUtbetalingsoppdrag(behandling.id, "Z999999")!!.oppdragResultat
+        val oppdrag = utbetalingsoppdragService.lagOgLagreUtbetalingsoppdrag(behandling.id, "Z999999")
         oppdragResultatRepository.oppdaterStatus(behandling.id, OppdragStatus.KVITTERT_OK, kvitteringsmelding = null)
         return oppdrag
     }
@@ -527,25 +527,23 @@ internal class OppdragResultatRepositoryTest : SpringContextTest() {
     )
 
     private fun oppdrag(behandling: Behandling): Utbetalingsoppdrag =
-        lagUtbetalingsoppdrag(
-            Oppdragsgrunnlag(
-                behandlingId = behandling.id,
-                eksternBehandlingId = behandling.eksternId,
-                eksternFagsakId = 1L,
-                personIdent = PERSONIDENT,
-                saksbehandlerId = "Z999999",
-                vedtaksdato = LocalDate.parse("2025-07-01"),
-                andelerTilkjentYtelse =
-                    listOf(
-                        AndelTilkjentYtelse(
-                            beløp = 1000.toBigDecimal(),
-                            fom = LocalDate.parse("2025-01-01"),
-                            tom = LocalDate.parse("2025-06-30"),
-                            kildeBehandlingId = behandling.id,
-                        ),
+        OppdragTestdata.utbetalingsoppdrag(
+            behandlingId = behandling.id,
+            eksternBehandlingId = behandling.eksternId,
+            eksternFagsakId = 1L,
+            personIdent = PERSONIDENT,
+            saksbehandlerId = "Z999999",
+            vedtaksdato = LocalDate.parse("2025-07-01"),
+            andelerTilkjentYtelse =
+                listOf(
+                    AndelTilkjentYtelse(
+                        beløp = 1000.toBigDecimal(),
+                        fom = LocalDate.parse("2025-01-01"),
+                        tom = LocalDate.parse("2025-06-30"),
+                        kildeBehandlingId = behandling.id,
                     ),
-            ),
-        ).utbetalingsoppdrag
+                ),
+        )
 
     private fun andel(behandling: Behandling) =
         Utbetalingsandel(

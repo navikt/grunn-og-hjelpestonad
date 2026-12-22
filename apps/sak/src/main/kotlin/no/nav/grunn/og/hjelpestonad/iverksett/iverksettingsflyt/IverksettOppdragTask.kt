@@ -4,8 +4,6 @@ import efterlatte.prosessering.RetryPolicy
 import efterlatte.prosessering.TaskKontekst
 import efterlatte.prosessering.TaskStep
 import no.nav.grunn.og.hjelpestonad.beslutter.TotrinnskontrollService
-import no.nav.grunn.og.hjelpestonad.oppdrag.Iverksettingsresultat
-import no.nav.grunn.og.hjelpestonad.oppdrag.Iverksettingsresultat.IngentingÅSende
 import no.nav.grunn.og.hjelpestonad.oppdrag.OppdragIverksettingService
 import no.nav.grunn.og.hjelpestonad.task.lagTaskType
 import no.nav.grunn.og.hjelpestonad.vedtak.VedtakService
@@ -17,7 +15,7 @@ import kotlin.time.Duration.Companion.minutes
 
 /**
  * Sender oppdraget for en godkjent behandling til OS hvis vedtaket endrer utbetalingen. Iverksettingsflyten velger
- * neste task ut fra [Iverksettingsresultat], se [hentNesteIverksettingstask].
+ * neste task ut fra om oppdraget ble iverksatt, se [hentNesteIverksettingstask].
  *
  * Et nytt forsøk etter feil sender det lagrede oppdraget på nytt bare når statusen fortsatt er `OPPRETTET`. Var det
  * sendt før, svarer `familie-oppdrag-backend` med 409, og tasken går videre som om sendingen lyktes. Er statusen
@@ -35,20 +33,19 @@ class IverksettOppdragTask(
 
     override fun utfor(kontekst: TaskKontekst<IverksettingTaskData>) {
         val behandlingId = kontekst.payload.behandlingId
-
-        val iverksettingsresultat = iverksettingsresultat(behandlingId)
-        logger.info("Behandling={} fikk iverksettingsresultat={}", behandlingId, iverksettingsresultat::class.simpleName)
-
-        kontekst.opprettNesteIverksettingstask(iverksettingsresultat = iverksettingsresultat)
-    }
-
-    private fun iverksettingsresultat(behandlingId: UUID): Iverksettingsresultat {
         val vedtak = vedtakService.hentVedtakEllerKast(behandlingId)
 
-        return when (vedtak.resultatType.endrerUtbetaling()) {
-            true -> oppdragIverksettingService.iverksett(behandlingId, hentSaksbehandlerSomSendteTilBeslutter(behandlingId))
-            false -> IngentingÅSende
-        }
+        val erOppdragIverksatt =
+            if (vedtak.resultatType.endrerUtbetaling()) {
+                val iverksettingsresultat = oppdragIverksettingService.iverksett(behandlingId, hentSaksbehandlerSomSendteTilBeslutter(behandlingId))
+                logger.info("Behandling={} fikk iverksettingsresultat={}", behandlingId, iverksettingsresultat::class.simpleName)
+                iverksettingsresultat.erResultatIverksatt()
+            } else {
+                logger.info("Behandling={} har vedtak som ikke endrer utbetaling, hopper over oppdrag", behandlingId)
+                false
+            }
+
+        kontekst.opprettNesteIverksettingstask(erOppdragIverksatt = erOppdragIverksatt)
     }
 
     /**

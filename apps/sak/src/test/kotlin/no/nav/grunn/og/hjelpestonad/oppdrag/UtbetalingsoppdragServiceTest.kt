@@ -2,6 +2,7 @@ package no.nav.grunn.og.hjelpestonad.oppdrag
 
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import no.nav.grunn.og.hjelpestonad.behandling.Behandling
 import no.nav.grunn.og.hjelpestonad.behandling.BehandlingResultat
 import no.nav.grunn.og.hjelpestonad.behandling.BehandlingService
@@ -10,7 +11,6 @@ import no.nav.grunn.og.hjelpestonad.fagsak.FagsakRepository
 import no.nav.grunn.og.hjelpestonad.fagsak.FagsakService
 import no.nav.grunn.og.hjelpestonad.fagsak.domain.Fagsak
 import no.nav.grunn.og.hjelpestonad.fagsak.domain.StønadType
-import no.nav.grunn.og.hjelpestonad.infrastruktur.exception.Feil
 import no.nav.grunn.og.hjelpestonad.tilkjentytelse.AndelTilkjentYtelse
 import no.nav.grunn.og.hjelpestonad.tilkjentytelse.TilkjentYtelse
 import no.nav.grunn.og.hjelpestonad.tilkjentytelse.TilkjentYtelseService
@@ -18,7 +18,6 @@ import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.springframework.http.HttpStatus
 import java.time.Clock
 import java.time.LocalDate
 import java.time.YearMonth
@@ -47,6 +46,8 @@ class UtbetalingsoppdragServiceTest {
         every { behandlingService.hentBehandlingEllerKast(behandling.id) } returns behandling
         every { fagsakRepository.findById(fagsak.id) } returns Optional.of(fagsak)
         every { fagsakService.hentAktivIdent(fagsak.id) } returns "12345678910"
+        every { oppdragResultatRepository.findById(behandling.id) } returns Optional.empty()
+        every { oppdragResultatRepository.finnStatusPåSisteOppdrag(fagsak.id, behandling.id) } returns null
         every { oppdragResultatRepository.finnAndelerFraForrigeBehandling(fagsak.id, behandling.id) } returns emptyList()
         every { oppdragResultatRepository.finnSisteAndelPerKjede(fagsak.id, behandling.id) } returns emptyList()
     }
@@ -66,7 +67,14 @@ class UtbetalingsoppdragServiceTest {
         every { tilkjentYtelseService.hentTilkjentYtelse(behandling.id) } returns
             TilkjentYtelse(behandlingId = behandling.id, startmåned = YearMonth.of(2026, 11), andelerTilkjentYtelse = emptySet())
 
-        assertThat(service().lagUtbetalingsoppdrag(behandling.id, "Z123456")).isNull()
+        assertThat(service().lagUtbetalingsoppdragForSimulering(behandling.id, "Z123456")).isNull()
+    }
+
+    @Test
+    fun `manglende tilkjent ytelse uten tidligere kjede gir null i simulering`() {
+        every { tilkjentYtelseService.hentTilkjentYtelse(behandling.id) } returns null
+
+        assertThat(service().lagUtbetalingsoppdragForSimulering(behandling.id, "Z123456")).isNull()
     }
 
     @Test
@@ -86,21 +94,13 @@ class UtbetalingsoppdragServiceTest {
                     ),
             )
 
-        val utbetalingsoppdragForBehandling = requireNotNull(service().lagUtbetalingsoppdrag(behandling.id, "Z123456"))
+        val utbetalingsoppdrag = requireNotNull(service().lagUtbetalingsoppdragForSimulering(behandling.id, "Z123456"))
 
         assertThat(
-            utbetalingsoppdragForBehandling.utbetalingsoppdrag.utbetalingsperiode
+            utbetalingsoppdrag.utbetalingsperiode
                 .single()
                 .sats,
         ).isEqualByComparingTo("2500")
-    }
-
-    @Test
-    fun `kaster bad request når tilkjent ytelse mangler`() {
-        every { tilkjentYtelseService.hentTilkjentYtelse(behandling.id) } returns null
-
-        assertThatThrownBy { service().lagUtbetalingsoppdrag(behandling.id, "Z123456") }
-            .isInstanceOfSatisfying(Feil::class.java) { assertThat(it.httpStatus).isEqualTo(HttpStatus.BAD_REQUEST) }
     }
 
     @Test
@@ -122,13 +122,13 @@ class UtbetalingsoppdragServiceTest {
         val service = service()
 
         val oppdragId = service.lagOppdragId(behandling.id)
-        val oppdrag = requireNotNull(service.lagUtbetalingsoppdrag(behandling.id, "Z123456")).utbetalingsoppdrag
+        val utbetalingsoppdrag = requireNotNull(service.lagUtbetalingsoppdragForSimulering(behandling.id, "Z123456"))
 
         assertThat(oppdragId).isEqualTo(OppdragId(fagsystem = "IT28", personIdent = "12345678910", behandlingsId = "1"))
-        assertThat(oppdragId.fagsystem).isEqualTo(oppdrag.fagSystem)
-        assertThat(oppdragId.personIdent).isEqualTo(oppdrag.aktoer)
+        assertThat(oppdragId.fagsystem).isEqualTo(utbetalingsoppdrag.fagSystem)
+        assertThat(oppdragId.personIdent).isEqualTo(utbetalingsoppdrag.aktoer)
         assertThat(oppdragId.behandlingsId).isEqualTo(
-            oppdrag.utbetalingsperiode
+            utbetalingsoppdrag.utbetalingsperiode
                 .first()
                 .behandlingId
                 .toString(),
@@ -151,21 +151,14 @@ class UtbetalingsoppdragServiceTest {
         every { oppdragResultatRepository.finnSisteAndelPerKjede(fagsak.id, behandling.id) } returns listOf(sisteAndel)
         every { tilkjentYtelseService.hentTilkjentYtelse(behandling.id) } returns tilkjentYtelseUtenAndeler()
 
-        val utbetalingsoppdragForBehandling = requireNotNull(service().lagUtbetalingsoppdrag(behandling.id, "Z123456"))
+        val utbetalingsoppdrag = requireNotNull(service().lagUtbetalingsoppdragForSimulering(behandling.id, "Z123456"))
 
         assertThat(
-            utbetalingsoppdragForBehandling.utbetalingsoppdrag.utbetalingsperiode
+            utbetalingsoppdrag.utbetalingsperiode
                 .single()
                 .opphør
                 ?.opphørDatoFom,
         ).isEqualTo(LocalDate.of(2026, 1, 1))
-    }
-
-    @Test
-    fun `tilkjent ytelse uten andeler og uten kjede gir null i simulering`() {
-        every { tilkjentYtelseService.hentTilkjentYtelse(behandling.id) } returns tilkjentYtelseUtenAndeler()
-
-        assertThat(service().lagUtbetalingsoppdrag(behandling.id, "Z123456")).isNull()
     }
 
     @Test
@@ -197,10 +190,50 @@ class UtbetalingsoppdragServiceTest {
                     ),
             )
 
-        assertThat(service().lagUtbetalingsoppdrag(behandling.id, "Z123456")).isNull()
+        assertThat(service().lagUtbetalingsoppdragForSimulering(behandling.id, "Z123456")).isNull()
+    }
+
+    @Test
+    fun `lagOgLagreUtbetalingsoppdrag kaster IllegalStateException når behandlingen mangler både andeler og kjede`() {
+        every { tilkjentYtelseService.hentTilkjentYtelse(behandling.id) } returns null
+
+        assertThatThrownBy { service().lagOgLagreUtbetalingsoppdrag(behandling.id, "Z123456") }
+            .isInstanceOf(IllegalStateException::class.java)
+        verify(exactly = 0) { oppdragResultatRepository.insert(any()) }
+    }
+
+    @Test
+    fun `lagUtbetalingsoppdragForSimulering kaster IllegalStateException når tilkjent ytelse mangler og fagsaken har en kjede`() {
+        every { tilkjentYtelseService.hentTilkjentYtelse(behandling.id) } returns null
+        every { oppdragResultatRepository.finnSisteAndelPerKjede(fagsak.id, behandling.id) } returns listOf(kjedeFraForrigeBehandling())
+
+        assertThatThrownBy { service().lagUtbetalingsoppdragForSimulering(behandling.id, "Z123456") }
+            .isInstanceOf(IllegalStateException::class.java)
+        verify(exactly = 0) { oppdragResultatRepository.insert(any()) }
+    }
+
+    @Test
+    fun `lagOgLagreUtbetalingsoppdrag kaster IllegalStateException når tilkjent ytelse mangler og fagsaken har en kjede`() {
+        every { tilkjentYtelseService.hentTilkjentYtelse(behandling.id) } returns null
+        every { oppdragResultatRepository.finnSisteAndelPerKjede(fagsak.id, behandling.id) } returns listOf(kjedeFraForrigeBehandling())
+
+        assertThatThrownBy { service().lagOgLagreUtbetalingsoppdrag(behandling.id, "Z123456") }
+            .isInstanceOf(IllegalStateException::class.java)
+        verify(exactly = 0) { oppdragResultatRepository.insert(any()) }
     }
 
     private val forrigeBehandlingId = java.util.UUID.randomUUID()
 
     private fun tilkjentYtelseUtenAndeler() = TilkjentYtelse(behandlingId = behandling.id, startmåned = YearMonth.of(2026, 1), andelerTilkjentYtelse = emptySet())
+
+    private fun kjedeFraForrigeBehandling() =
+        Utbetalingsandel(
+            fom = LocalDate.of(2026, 1, 1),
+            tom = LocalDate.of(2026, 6, 30),
+            beløp = 1000,
+            ytelsestype = GrunnOgHjelpYtelsestype.GRUNNSTØNAD,
+            periodeId = 0,
+            forrigePeriodeId = null,
+            kildeBehandlingId = forrigeBehandlingId,
+        )
 }

@@ -32,14 +32,7 @@ class OppdragIverksettingService(
         behandlingId: UUID,
         saksbehandlerId: String,
     ): Iverksettingsresultat {
-        val lagretUtbetalingsoppdrag = utbetalingsoppdragService.lagOgLagreUtbetalingsoppdrag(behandlingId, saksbehandlerId)
-        if (lagretUtbetalingsoppdrag == null) {
-            logger.info("Ingenting å sende til oppdrag for behandling={}", behandlingId)
-            tellIverksetting("ingenting_aa_sende")
-            return Iverksettingsresultat.IngentingÅSende
-        }
-
-        val oppdragResultat = lagretUtbetalingsoppdrag.oppdragResultat
+        val oppdragResultat = utbetalingsoppdragService.lagOgLagreUtbetalingsoppdrag(behandlingId, saksbehandlerId)
         if (oppdragResultat.status == OppdragStatus.INGEN_ENDRING) {
             logger.info("Behandling={} endrer ikke utbetalingen, sender ikke oppdrag", behandlingId)
             tellIverksetting("ingen_endring")
@@ -93,12 +86,11 @@ private fun Utbetalingsoppdrag.tilOppdragId(): OppdragId? =
     }
 
 sealed interface Iverksettingsresultat {
-    /** Behandlingen har ingen andeler å utbetale, og fagsaken har ingen kjede å opphøre. Ingenting er lagret eller sendt. */
-    data object IngentingÅSende : Iverksettingsresultat
+    val oppdragResultat: OppdragResultat
 
     /** Generatoren fant ingen endring mot forrige behandling. Oppdraget er lagret med status `INGEN_ENDRING`, men ikke sendt. */
     data class IngenEndring(
-        val oppdragResultat: OppdragResultat,
+        override val oppdragResultat: OppdragResultat,
     ) : Iverksettingsresultat
 
     /**
@@ -106,7 +98,7 @@ sealed interface Iverksettingsresultat {
      * oppdraget, men rakk ikke å lagre statusen. Kvitteringen kommer asynkront.
      */
     data class Sendt(
-        val oppdragResultat: OppdragResultat,
+        override val oppdragResultat: OppdragResultat,
     ) : Iverksettingsresultat
 
     /**
@@ -114,15 +106,14 @@ sealed interface Iverksettingsresultat {
      * Ingenting er sendt nå.
      */
     data class AlleredeIverksatt(
-        val oppdragResultat: OppdragResultat,
+        override val oppdragResultat: OppdragResultat,
     ) : Iverksettingsresultat
 
-    fun erResultatIverksatt(): Boolean {
+    fun erResultatIverksatt(): Boolean =
         when (this) {
-            is IngentingÅSende, is IngenEndring -> return false
-            is Sendt, is AlleredeIverksatt -> return true
+            is IngenEndring -> false
+            is Sendt, is AlleredeIverksatt -> true
         }
-    }
 }
 
 data class OppdragIverksettingResponse(

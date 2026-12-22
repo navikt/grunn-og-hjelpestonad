@@ -10,9 +10,7 @@ import no.nav.grunn.og.hjelpestonad.oppdrag.Iverksettingsresultat
 import no.nav.grunn.og.hjelpestonad.oppdrag.OppdragIverksettingService
 import no.nav.grunn.og.hjelpestonad.oppdrag.OppdragResultat
 import no.nav.grunn.og.hjelpestonad.oppdrag.OppdragStatus
-import no.nav.grunn.og.hjelpestonad.oppdrag.Oppdragsgrunnlag
-import no.nav.grunn.og.hjelpestonad.oppdrag.lagUtbetalingsoppdrag
-import no.nav.grunn.og.hjelpestonad.tilkjentytelse.AndelTilkjentYtelse
+import no.nav.grunn.og.hjelpestonad.oppdrag.OppdragTestdata
 import no.nav.grunn.og.hjelpestonad.vedtak.ResultatType
 import no.nav.grunn.og.hjelpestonad.vedtak.Vedtak
 import no.nav.grunn.og.hjelpestonad.vedtak.VedtakService
@@ -21,7 +19,6 @@ import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import java.time.Clock
 import java.time.Instant
-import java.time.LocalDate
 import java.util.UUID
 import kotlin.time.Duration.Companion.minutes
 
@@ -132,20 +129,6 @@ class IverksettOppdragTaskTest {
     ): Vedtak = Vedtak(behandlingId = behandlingId, resultatType = resultatType, saksbehandlerIdent = "Z123456", opprettetAv = "Z123456")
 
     @Test
-    fun `ingenting å sende går rett til journalføring uten statustask`() {
-        val behandlingId = UUID.randomUUID()
-        val saksbehandlerId = "Z123456"
-        val kontekst = kontekst(behandlingId, saksbehandlerId)
-        every { vedtakService.hentVedtakEllerKast(behandlingId) } returns vedtak(behandlingId)
-        every { oppdragIverksettingService.iverksett(behandlingId, saksbehandlerId) } returns Iverksettingsresultat.IngentingÅSende
-
-        task.utfor(kontekst)
-
-        verifiserJournalføringstaskOpprettet(kontekst, behandlingId)
-        verifiserIngenStatustask(kontekst)
-    }
-
-    @Test
     fun `oppdrag uten endring går rett til journalføring uten statustask`() {
         val behandlingId = UUID.randomUUID()
         val kontekst = kontekst(behandlingId, "Z123456")
@@ -185,7 +168,7 @@ class IverksettOppdragTaskTest {
         val saksbehandlerId = "Z654321"
         val kontekst = kontekst(behandlingId, saksbehandlerId)
         every { vedtakService.hentVedtakEllerKast(behandlingId) } returns vedtak(behandlingId)
-        every { oppdragIverksettingService.iverksett(behandlingId, saksbehandlerId) } returns Iverksettingsresultat.IngentingÅSende
+        every { oppdragIverksettingService.iverksett(behandlingId, saksbehandlerId) } returns Iverksettingsresultat.Sendt(oppdragResultat())
 
         task.utfor(kontekst)
 
@@ -223,26 +206,7 @@ class IverksettOppdragTaskTest {
 
     private fun oppdragResultat(status: String = OppdragStatus.OPPRETTET): OppdragResultat {
         val behandlingId = UUID.randomUUID()
-        val utbetalingsoppdrag =
-            lagUtbetalingsoppdrag(
-                Oppdragsgrunnlag(
-                    behandlingId = behandlingId,
-                    eksternBehandlingId = 1L,
-                    eksternFagsakId = 2L,
-                    personIdent = "12345678910",
-                    saksbehandlerId = "Z123456",
-                    vedtaksdato = LocalDate.of(2026, 11, 1),
-                    andelerTilkjentYtelse =
-                        listOf(
-                            AndelTilkjentYtelse(
-                                beløp = 1000.toBigDecimal(),
-                                fom = LocalDate.of(2026, 11, 1),
-                                tom = LocalDate.of(2026, 11, 30),
-                                kildeBehandlingId = behandlingId,
-                            ),
-                        ),
-                ),
-            ).utbetalingsoppdrag
+        val utbetalingsoppdrag = OppdragTestdata.utbetalingsoppdrag(behandlingId = behandlingId)
         return OppdragResultat(
             behandlingId = behandlingId,
             fagsakId = UUID.randomUUID(),
