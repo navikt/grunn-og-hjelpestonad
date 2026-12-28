@@ -50,7 +50,7 @@ jobs:
         run: |
           pnpm run build
           pnpm run build:server
-      - uses: nais/docker-build-push@3e42fae6ac1ea2bd479af6e343f711cc0a47f6ef
+      - uses: nais/docker-build-push@2cbd64fdee88210aa12d6e871b4672f036a55ee7
         id: docker-push
         with:
           team: grunn-og-hjelp
